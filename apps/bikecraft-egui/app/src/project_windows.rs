@@ -178,7 +178,7 @@ impl BikeCraftApp {
     #[cfg(not(target_family = "wasm"))]
     pub fn archive_current(&mut self) -> Result<(archive::Row, bool), String> {
         let (document, note) = self.archive_input()?;
-        let result = archive::save(self.store.as_mut(), &document, &note, archive::iso_time(crate::app::unix_now_ms()));
+        let result = archive::save_interactive(self.store.as_mut(), &document, &note, archive::iso_time(crate::app::unix_now_ms()));
         self.finish_archive_save(result, note.trim().is_empty())
     }
 

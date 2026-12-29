@@ -1,0 +1,11 @@
+{
+  "python_tool": "beam_document_build",
+  "rust_tool": "beam_document_build",
+  "mode": "tolerance",
+  "arguments": {
+    "study": {
+      "$file": "examples/beam-plate-path-study.json"
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/beam_document_build.python.json"
+}

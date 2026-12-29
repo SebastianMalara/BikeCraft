@@ -1,0 +1,14 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "parameters": {
+      "length_mm": 100
+    },
+    "context": {}
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Mount a front end before changing the stem."
+}

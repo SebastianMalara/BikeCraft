@@ -2,10 +2,13 @@
 import json
 import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
 import sys
+
+import pytest
 
 EGUI = Path(__file__).resolve().parents[1] / 'apps' / 'bikecraft-egui'
 
@@ -105,3 +108,73 @@ def test_parts_split_only_follows_private_calls(tmp_path):
     assert subprocess.check_output(command, text=True).splitlines() == ['picker', 'diagram', 'private', 'helper']
     graph.write_text(nodes + calls.replace('filled, rounded', 'unknown'))
     assert subprocess.run(command, capture_output=True).returncode != 0
+
+
+def test_packaged_cli_mcp(tmp_path):
+    """Use the DMG mount, extracted Linux root, or Windows install folder."""
+    package = os.environ.get('BIKECRAFT_PACKAGE_ROOT')
+    if not package:
+        pytest.skip('Set BIKECRAFT_PACKAGE_ROOT to the mounted or extracted package root')
+
+    root = Path(package).resolve()
+    studio_to_cli = {
+        'BikeCraft.app/Contents/MacOS/BikeCraft': 'bikecraft-cli',
+        'usr/bin/bikecraft': 'bikecraft-cli',
+        'BikeCraft.exe': 'bikecraft-cli.exe',
+    }
+    studios = [root / path for path in studio_to_cli if (root / path).is_file()]
+    assert len(studios) == 1, f'Expected one Studio executable in {root}'
+    studio, = studios
+    cli = studio.with_name(studio_to_cli[studio.relative_to(root).as_posix()])
+    assert cli.is_file(), f'Missing packaged CLI at {cli}'
+
+    command = [str(cli)]
+    env = {**os.environ, 'BIKECRAFT_PARTS_DIR': str(tmp_path / 'parts')}
+    if cli.suffix == '.exe' and os.name != 'nt':
+        wine = shutil.which('wine')
+        assert wine, 'Run on Windows or install Wine to verify the Windows package'
+        command.insert(0, wine)
+    else:
+        assert os.access(cli, os.X_OK)
+        env['PATH'] = str(tmp_path)
+
+    options = dict(cwd=tmp_path, env=env, text=True, capture_output=True, check=True, timeout=30)
+    version = subprocess.run([*command, '--version'], **options).stdout.strip()
+    plist = studio.parents[1] / 'Info.plist'
+    expected = os.environ.get('BIKECRAFT_PACKAGE_VERSION')
+    if plist.is_file():
+        expected = plistlib.loads(plist.read_bytes())['CFBundleShortVersionString']
+    if not expected:
+        expected = re.search(r'^version = "([^"]+)"', (EGUI / 'Cargo.toml').read_text(), re.M)[1]
+    assert version == f'bikecraft-cli {expected}', version
+
+    guide = subprocess.run([*command, 'skill', 'bikecraft-mcp'], **options).stdout
+    assert guide.startswith('# Driving BikeCraft over MCP\n')
+
+    protocol = '2025-11-25'
+    requests = [
+        {'id': 1, 'method': 'initialize', 'params': {
+            'protocolVersion': protocol, 'capabilities': {},
+            'clientInfo': {'name': 'package-check', 'version': '1'},
+        }},
+        {'method': 'notifications/initialized'},
+        {'id': 2, 'method': 'tools/list'},
+        {'id': 3, 'method': 'tools/call', 'params': {
+            'name': 'frame_solve', 'arguments': {'spec': {'reach': 402}},
+        }},
+    ]
+    wire = ''.join(json.dumps({'jsonrpc': '2.0', **request}) + '\n' for request in requests)
+    result = subprocess.run([*command, 'mcp'], input=wire, **options)
+    initialized, listing, solved = map(json.loads, result.stdout.splitlines())
+    assert initialized['id'] == 1
+    assert initialized['result']['protocolVersion'] == protocol
+    assert 'bikecraft-cli skill bikecraft-mcp' in initialized['result']['instructions']
+    assert initialized['result']['serverInfo']['version'] == version.split()[1]
+    assert listing['id'] == 2
+    tools = {tool['name'] for tool in listing['result']['tools']}
+    assert len(tools) >= 90
+    assert {'frame_solve', 'parts_list'} <= tools
+    assert solved['id'] == 3
+    assert not solved['result']['isError'], solved
+    frame = json.loads(solved['result']['content'][0]['text'])
+    assert frame['points']['head_top'][0] == 402

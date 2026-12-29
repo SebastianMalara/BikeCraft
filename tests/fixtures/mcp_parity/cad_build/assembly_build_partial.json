@@ -1,0 +1,11 @@
+{
+  "python_tool": "assembly_build",
+  "rust_tool": "assembly_build",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "examples/gravel-seating.json"
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/assembly_build_partial.python.json"
+}

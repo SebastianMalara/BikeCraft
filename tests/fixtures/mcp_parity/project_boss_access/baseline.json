@@ -1,0 +1,16 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "configuration": {
+      "tool_radius_mm": 4,
+      "approach_length_mm": 25
+    }
+  },
+  "expected": {
+    "scope": "modeled_bottle_pairs_only",
+    "rows": []
+  }
+}

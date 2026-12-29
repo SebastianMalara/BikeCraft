@@ -1,0 +1,10 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Tandem CAD study requires a frame document, not an assembly"
+}

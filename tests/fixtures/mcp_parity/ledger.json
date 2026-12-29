@@ -1,0 +1,535 @@
+{
+  "assembly_build": {
+    "decision": "port",
+    "lane": "L12",
+    "status": "done",
+    "target": "assembly_build"
+  },
+  "bakfiets_build": {
+    "decision": "port",
+    "lane": "L9",
+    "status": "done",
+    "target": "bakfiets_build"
+  },
+  "bakfiets_document_build": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "bakfiets_document_build"
+  },
+  "bakfiets_document_create": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "bakfiets_document_create"
+  },
+  "bakfiets_document_load": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "bakfiets_document_load"
+  },
+  "bakfiets_document_solve": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "bakfiets_document_solve"
+  },
+  "beam_document_build": {
+    "decision": "port",
+    "lane": "L9",
+    "status": "done",
+    "target": "beam_document_build"
+  },
+  "beam_document_create": {
+    "decision": "port",
+    "lane": "L2",
+    "status": "done",
+    "target": "beam_document_create"
+  },
+  "beam_document_load": {
+    "decision": "port",
+    "lane": "L2",
+    "status": "done",
+    "target": "beam_document_load"
+  },
+  "beam_document_solve": {
+    "decision": "port",
+    "lane": "L2",
+    "status": "done",
+    "target": "beam_document_solve"
+  },
+  "brake_bolt_projection_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_boss_spacing_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_front_flat_mount_bracket": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_front_flat_thru_slots": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_is_fork_axle_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_is_fork_hole_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_is_fork_thickness_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_is_rear_mount_report": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_paul_racer_reach_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_post_mount_lateral_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_post_mount_thread_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_rear_flat_mount_height": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_rear_flat_mount_lateral": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_rear_flat_mount_report": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_rear_flat_mount_thickness": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "brake_zipp_rotor_seat_check": {
+    "decision": "merge",
+    "lane": "L8",
+    "status": "done",
+    "target": "brake_mount_check"
+  },
+  "build_job_bodies": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "build_job_bodies"
+  },
+  "build_job_body_step": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "build_job_body_step"
+  },
+  "build_job_cancel": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "build_job_cancel"
+  },
+  "build_job_retry": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "build_job_retry"
+  },
+  "build_job_start": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "build_job_start"
+  },
+  "build_job_status": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "build_job_status"
+  },
+  "catalog_export_database": {
+    "decision": "retire",
+    "lane": "L14",
+    "status": "done",
+    "target": null
+  },
+  "catalog_source_verify": {
+    "decision": "port",
+    "lane": "L4",
+    "status": "done",
+    "target": "catalog_source_verify"
+  },
+  "catalog_validate": {
+    "decision": "port",
+    "lane": "L4",
+    "status": "done",
+    "target": "catalog_validate"
+  },
+  "component_asset_verify": {
+    "decision": "port",
+    "lane": "L4",
+    "status": "done",
+    "target": "component_asset_verify"
+  },
+  "document_build": {
+    "decision": "port",
+    "lane": "L9",
+    "status": "done",
+    "target": "document_build"
+  },
+  "frame_build": {
+    "decision": "port",
+    "lane": "L9",
+    "status": "done",
+    "target": "frame_build"
+  },
+  "frame_plan": {
+    "decision": "retire",
+    "lane": "L9",
+    "status": "done",
+    "target": null,
+    "notes": "Use project_cad_plan in Rust MCP. Kept in Python as a reference."
+  },
+  "frame_to_graph": {
+    "decision": "port",
+    "lane": "L4",
+    "status": "done",
+    "target": "frame_to_graph",
+    "refusal_parity": "distinct_error",
+    "notes": "Successful graphs match Python exactly. Rust exposes conversion refusal reasons that Python reports as a generic error."
+  },
+  "freecad_build": {
+    "decision": "retire",
+    "lane": "L9",
+    "status": "done",
+    "target": null,
+    "notes": "Use project_cad_step in Rust MCP. Kept in Python as a reference."
+  },
+  "freecad_step": {
+    "decision": "retire",
+    "lane": "L9",
+    "status": "done",
+    "target": null,
+    "notes": "Use project_cad_step in Rust MCP. Kept in Python as a reference."
+  },
+  "geometry_import_bcad": {
+    "decision": "port",
+    "lane": "L5",
+    "status": "done",
+    "target": "geometry_import_bcad"
+  },
+  "geometry_import_csv": {
+    "decision": "port",
+    "lane": "L5",
+    "status": "done",
+    "target": "geometry_import_csv"
+  },
+  "geometry_import_preset": {
+    "decision": "port",
+    "lane": "L5",
+    "status": "done",
+    "target": "geometry_import_preset"
+  },
+  "import_preset_list": {
+    "decision": "port",
+    "lane": "L5",
+    "status": "done",
+    "target": "import_preset_list"
+  },
+  "import_preset_save": {
+    "decision": "port",
+    "lane": "L5",
+    "status": "done",
+    "target": "import_preset_save"
+  },
+  "power_unit_build": {
+    "decision": "port",
+    "lane": "L12",
+    "status": "done",
+    "target": "power_unit_build"
+  },
+  "power_unit_document_apply_battery": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "power_unit_document_apply_battery"
+  },
+  "power_unit_document_apply_housing": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "power_unit_document_apply_housing"
+  },
+  "power_unit_document_create": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "power_unit_document_create"
+  },
+  "power_unit_document_load": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "power_unit_document_load"
+  },
+  "power_unit_document_solve": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "power_unit_document_solve"
+  },
+  "project_archive_get": {
+    "decision": "port",
+    "lane": "L6",
+    "status": "done",
+    "target": "project_archive_get"
+  },
+  "project_archive_list": {
+    "decision": "port",
+    "lane": "L6",
+    "status": "done",
+    "target": "project_archive_list"
+  },
+  "project_archive_save": {
+    "decision": "port",
+    "lane": "L6",
+    "status": "done",
+    "target": "project_archive_save"
+  },
+  "project_joining": {
+    "decision": "port",
+    "lane": "L2",
+    "status": "done",
+    "target": "project_joining"
+  },
+  "project_public_list": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_public_open": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_public_publish": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_public_unpublish": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_export": {
+    "decision": "port",
+    "lane": "L7",
+    "status": "done",
+    "target": "project_share_export"
+  },
+  "project_share_fetch": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_grant": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_grants": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_index": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_open": {
+    "decision": "port",
+    "lane": "L7",
+    "status": "done",
+    "target": "project_share_open"
+  },
+  "project_share_publish": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_revoke": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_revoke_grant": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_search": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_share_unindex": {
+    "decision": "retire",
+    "lane": "L7",
+    "status": "done",
+    "target": null
+  },
+  "project_task_change_stem": {
+    "decision": "port",
+    "lane": "L6",
+    "status": "done",
+    "target": "project_task_change_stem"
+  },
+  "project_task_check_cage": {
+    "decision": "port",
+    "lane": "L6",
+    "status": "done",
+    "target": "project_task_check_cage"
+  },
+  "project_task_get": {
+    "decision": "port",
+    "lane": "L6",
+    "status": "done",
+    "target": "project_task_get"
+  },
+  "project_task_import_yoke": {
+    "decision": "port",
+    "lane": "L11",
+    "status": "done",
+    "target": "project_task_import_yoke",
+    "notes": "Measured with the native STEP kernel. archive=true keeps the report and the STEP in the task archive, as in Python."
+  },
+  "project_task_mount_catalog_reference": {
+    "decision": "port",
+    "lane": "L11",
+    "status": "done",
+    "target": "project_task_mount_catalog_reference",
+    "notes": "Native STEP study only, with the reviewed asset embedded in the CLI. Projects whose CAD build omits parts (seat sleeves) or has attached sections are refused. See docs/MCP.md."
+  },
+  "project_task_mount_supplied_accessory": {
+    "decision": "port",
+    "lane": "L11",
+    "status": "done",
+    "target": "project_task_mount_supplied_accessory",
+    "notes": "Native STEP study only. Projects whose CAD build omits parts (seat sleeves) or has attached sections are refused. See docs/MCP.md."
+  },
+  "project_task_mount_supplied_yoke": {
+    "decision": "port",
+    "lane": "L11",
+    "status": "done",
+    "target": "project_task_mount_supplied_yoke",
+    "notes": "Native STEP study only. The drivetrain clearance options are refused until the native CAD build models the drivetrain, and projects whose CAD build omits parts (seat sleeves) or has attached sections are refused. See docs/MCP.md."
+  },
+  "project_wizard": {
+    "decision": "retire",
+    "lane": "L14",
+    "status": "done",
+    "target": null
+  },
+  "tandem_build": {
+    "decision": "port",
+    "lane": "L9",
+    "status": "done",
+    "target": "tandem_build"
+  },
+  "tandem_document_build": {
+    "decision": "port",
+    "lane": "L10",
+    "status": "done",
+    "target": "tandem_document_build"
+  },
+  "tandem_document_create": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "tandem_document_create"
+  },
+  "tandem_document_load": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "tandem_document_load"
+  },
+  "tandem_document_solve": {
+    "decision": "port",
+    "lane": "L3",
+    "status": "done",
+    "target": "tandem_document_solve"
+  },
+  "tube_interior_check": {
+    "decision": "port",
+    "lane": "L11",
+    "status": "done",
+    "target": "tube_interior_check",
+    "notes": "Native STEP witness only, on a bundle written by the native build tools inside an allowed directory. See docs/MCP.md."
+  },
+  "tube_interior_check_stations": {
+    "decision": "port",
+    "lane": "L11",
+    "status": "done",
+    "target": "tube_interior_check_stations",
+    "notes": "Native STEP witnesses only, on a bundle written by the native build tools inside an allowed directory. See docs/MCP.md."
+  }
+}

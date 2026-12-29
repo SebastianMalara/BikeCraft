@@ -1,0 +1,10 @@
+{
+  "python_tool": "brake_post_mount_lateral_check",
+  "arguments": {
+    "configuration": "sram_rear_post_mount",
+    "hub_standard": "12x142",
+    "offset_mm": "nine"
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

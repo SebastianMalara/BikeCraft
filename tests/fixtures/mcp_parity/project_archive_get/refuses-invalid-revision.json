@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "revision": "../outside"
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Identificatore di revisione non valido."
+}

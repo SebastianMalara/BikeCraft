@@ -1,0 +1,37 @@
+{
+  "python_tool": "brake_is_fork_axle_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_hole": {
+        "point_mm": [
+          87.3,
+          4.0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_uncertainty_mm": 0.02,
+      "lower_uncertainty_mm": 0.02,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

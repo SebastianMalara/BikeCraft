@@ -29,13 +29,17 @@ OCCT_ROOT="$kit/occt-relinked-$target" CARGO_TARGET_DIR="$kit/target-relinked" \
 CARGO_BUILD_JOBS=3 CMAKE_BUILD_PARALLEL_LEVEL=3 \
   cargo build --offline --locked --release --features step-source --target "$target" \
     -p bikecraft-egui --bin bikecraft
+MACOSX_DEPLOYMENT_TARGET=11.0 OCCT_ROOT="$kit/occt-relinked-$target" \
+  cargo build --manifest-path "$kit/bikecraft-source/Cargo.toml" --offline --locked --release \
+    -p bikecraft-cli --bin bikecraft-cli --features step-source --target "$target" --target-dir "$kit/target-relinked/cli"
 ```
 
 If you already built an ABI-compatible OCCT using the same cadrum install
 layout, set `OCCT_ROOT` to that install and omit `CADRUM_SOURCE_URL` and
 `CADRUM_SOURCE_PATCHED`. The app will link the libraries in that install.
 
-Copy the resulting `target-relinked/<target>/release/bikecraft` to
-`Contents/MacOS/BikeCraft` in a writable copy of the app bundle. Then sign
-that copy locally with `codesign --force --sign - /path/to/BikeCraft.app`.
+Copy `target-relinked/<target>/release/bikecraft` to `Contents/MacOS/BikeCraft`
+and `target-relinked/cli/<target>/release/bikecraft-cli` to `Contents/MacOS/bikecraft-cli`
+in a writable copy of the app bundle. Sign `Contents/MacOS/bikecraft-cli` locally
+with `codesign --force --sign -`, then sign the app bundle the same way.
 Open a model and export a STEP to exercise your rebuilt library.

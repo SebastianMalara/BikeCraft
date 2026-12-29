@@ -1,0 +1,8 @@
+{
+  "mode": "exact",
+  "error": true,
+  "arguments": {
+    "document": []
+  },
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

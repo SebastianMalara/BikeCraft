@@ -1,0 +1,48 @@
+{
+  "python_tool": "brake_bolt_projection_check",
+  "arguments": {},
+  "expected": {
+    "check": "sram_rear_flat_mount_bolt_projection",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "Disc Brake Caliper Mounting Specifications for Road and MTB",
+      "document": "GEN.0000000005232",
+      "revision": "V",
+      "year": 2025,
+      "page": 3,
+      "figure": "Flat Mount Frame and Thru Bolt Fork",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/aftermarket/disc-brake-caliper-mounting-specifications-for-road-and-mtb.pdf#page=3",
+      "pdf_sha256": "4d5e2aeaab3bb93364ba749e44006d961dbee9fc188479939fe2e379c5bee93e"
+    },
+    "configuration": null,
+    "supported_configuration": "sram_rear_flat_mount_fd0",
+    "applicable": false,
+    "datum": "Along each bolt axis, from the caliper-side mating face of the rear frame boss to the threaded bolt tip, positive toward the caliper, with the bolt seated in the declared FD0 hardware stack.",
+    "published_range_mm": [
+      5.0,
+      7.0
+    ],
+    "bolts": {
+      "bolt_1": {
+        "measurement": {
+          "projection_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      },
+      "bolt_2": {
+        "measurement": {
+          "projection_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      }
+    },
+    "status": "unknown",
+    "scope": "Comparison of user-declared projection intervals only. Usable thread engagement, bottoming, clamping, compatibility and installation safety are outside this check."
+  }
+}

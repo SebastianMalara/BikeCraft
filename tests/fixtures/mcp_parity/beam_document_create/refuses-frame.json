@@ -1,0 +1,10 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-m.json"
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Beam study requires a reference assembly"
+}

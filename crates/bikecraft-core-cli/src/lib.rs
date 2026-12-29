@@ -1,5 +1,8 @@
 //! Native host only. The core library never reads these paths or stdin.
+pub mod fastmcp;
+
 use bikecraft_core::{execute_json_bytes, CoreError, CoreResult, Resources};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
@@ -421,69 +424,129 @@ fn rider_gif_payload(payload: &Value, resources: &Resources) -> CoreResult<Value
     )
 }
 
-// Host presentation extension, separate from the pure domain operation list.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BcadRequest<'a> {
+    bcad_text: &'a str,
+    preset: &'a str,
+    name: Option<&'a str>,
+}
+
+fn import_bcad(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let args: BcadRequest<'_> = BcadRequest::deserialize(payload).map_err(|_| {
+        CoreError::new(
+            "validation_error",
+            "/payload",
+            "Expected .bcad text, a preset and an optional name.",
+        )
+    })?;
+    let imported = bikecraft_host::bcad::import(
+        args.bcad_text,
+        args.preset,
+        args.name.or(Some("Progetto .bcad")),
+        resources,
+    )
+    .map_err(|error| {
+        if error.key.starts_with("import.") {
+            CoreError::new(
+                "import_bcad_input",
+                "/payload/bcad_text",
+                error.message.replacen(" BCAD", " .bcad", 1),
+            )
+        } else {
+            CoreError::new(error.key, "/payload", error.message)
+        }
+    })?;
+    let mut result = imported.report;
+    // Keep Studio-only preview fields out of the versioned import reports.
+    result
+        .as_object_mut()
+        .expect("BCAD report")
+        .shift_remove("file_values");
+    result["document"] = imported.document;
+    Ok(result)
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CsvRequest<'a> {
+    csv_text: &'a str,
+    preset: Value,
+    rows: Option<Vec<usize>>,
+}
+
+fn import_csv(payload: &Value, resources: &Resources) -> CoreResult<Value> {
+    let args: CsvRequest<'_> = CsvRequest::deserialize(payload).map_err(|_| {
+        CoreError::new(
+            "validation_error",
+            "/payload",
+            "Expected CSV text, a preset object and optional row indices.",
+        )
+    })?;
+    let preset = bikecraft_host::csv_import::validate_preset(&args.preset)
+        .map_err(|error| CoreError::new("validation_error", "/payload/preset", error.message))?;
+    let mut result =
+        bikecraft_host::csv_import::import(args.csv_text, &preset, args.rows.as_deref(), resources)
+            .map_err(|error| {
+                CoreError::new("import_csv_input", "/payload/csv_text", error.message)
+            })?;
+    // The versioned host import contract uses the original Python recipe report.
+    result
+        .as_object_mut()
+        .expect("CSV report")
+        .shift_remove("imported_fields");
+    for row in result["results"].as_array_mut().expect("CSV result rows") {
+        row.as_object_mut()
+            .expect("CSV result row")
+            .shift_remove("source_values");
+    }
+    Ok(result)
+}
+
+// Native imports and presentation, separate from the pure domain operation list.
 pub fn execute_host(input: &[u8], resources: &Resources) -> Value {
     let mut response = execute_json_bytes(input, resources);
     let Ok(request) = serde_json::from_slice::<Value>(input) else {
         return response;
     };
-    if !matches!(
+    let render: fn(&Value, &Resources) -> CoreResult<Value> = match (
+        response["errors"][0]["code"].as_str(),
         request["operation"].as_str(),
-        Some(
-            "project.size_run"
-                | "studio.preview"
-                | "studio.sheet"
-                | "studio.pdf"
-                | "studio.frame_bag_pdf"
-                | "studio.dxf"
-                | "studio.raster"
-                | "studio.batch"
-                | "studio.construction"
-                | "studio.construction_fields"
-                | "studio.compare"
-                | "studio.calibrate_photo"
-                | "studio.morph"
-                | "studio.morph_gif"
-                | "studio.steering_animation"
-                | "studio.steering_gif"
-                | "studio.rider_animation"
-                | "studio.rider_gif"
-        )
-    ) || response["errors"][0]["code"] != "unknown_operation"
-    {
-        return response;
-    }
-    let render = match request["operation"].as_str() {
-        Some("project.size_run") => bikecraft_core::size_run::run,
-        Some("studio.pdf") => pdf_payload,
-        Some("studio.frame_bag_pdf") => bag_pdf_payload,
-        Some("studio.dxf") => dxf_payload,
-        Some("studio.raster") => raster_payload,
-        Some("studio.batch") => batch_payload,
-        Some("studio.construction") => bikecraft_presentation::construction::from_payload,
-        Some("studio.construction_fields") => |payload: &Value, _: &Resources| {
-            if payload.as_object().is_some_and(|fields| fields.is_empty()) {
-                Ok(bikecraft_presentation::construction::catalog())
-            } else {
-                Err(CoreError::new(
-                    "validation_error",
-                    "/payload",
-                    "Expected empty object",
-                ))
-            }
+    ) {
+        (Some("host_operation"), Some("import.bcad")) => import_bcad,
+        (Some("host_operation"), Some("import.csv")) => import_csv,
+        (Some("unknown_operation"), Some(operation)) => match operation {
+            "project.size_run" => bikecraft_core::size_run::run,
+            "studio.preview" => preview_payload,
+            "studio.pdf" => pdf_payload,
+            "studio.frame_bag_pdf" => bag_pdf_payload,
+            "studio.dxf" => dxf_payload,
+            "studio.raster" => raster_payload,
+            "studio.batch" => batch_payload,
+            "studio.construction" => bikecraft_presentation::construction::from_payload,
+            "studio.construction_fields" => |payload, _| {
+                if payload.as_object().is_some_and(|fields| fields.is_empty()) {
+                    Ok(bikecraft_presentation::construction::catalog())
+                } else {
+                    Err(CoreError::new(
+                        "validation_error",
+                        "/payload",
+                        "Expected empty object",
+                    ))
+                }
+            },
+            "studio.morph" => bikecraft_presentation::morph::from_payload,
+            "studio.morph_gif" => morph_gif_payload,
+            "studio.steering_animation" => bikecraft_presentation::steering_animation::from_payload,
+            "studio.steering_gif" => steering_gif_payload,
+            "studio.rider_animation" => bikecraft_presentation::rider_animation::from_payload,
+            "studio.rider_gif" => rider_gif_payload,
+            "studio.compare" => bikecraft_presentation::comparison::from_payload,
+            "studio.calibrate_photo" => bikecraft_presentation::comparison::calibration,
+            "studio.sheet" => bikecraft_presentation::sheet::from_payload,
+            _ => return response,
         },
-        Some("studio.morph") => bikecraft_presentation::morph::from_payload,
-        Some("studio.morph_gif") => morph_gif_payload,
-        Some("studio.steering_animation") => {
-            bikecraft_presentation::steering_animation::from_payload
-        }
-        Some("studio.steering_gif") => steering_gif_payload,
-        Some("studio.rider_animation") => bikecraft_presentation::rider_animation::from_payload,
-        Some("studio.rider_gif") => rider_gif_payload,
-        Some("studio.compare") => bikecraft_presentation::comparison::from_payload,
-        Some("studio.calibrate_photo") => bikecraft_presentation::comparison::calibration,
-        Some("studio.sheet") => bikecraft_presentation::sheet::from_payload,
-        _ => preview_payload,
+        _ => return response,
     };
     match render(&request["payload"], resources) {
         Ok(result) => {

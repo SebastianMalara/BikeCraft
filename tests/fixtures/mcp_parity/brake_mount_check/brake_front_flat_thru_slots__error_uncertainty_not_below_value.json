@@ -1,0 +1,16 @@
+{
+  "python_tool": "brake_front_flat_thru_slots",
+  "arguments": {
+    "datums": {
+      "upper_slot": {
+        "minor_dimension": {
+          "value_mm": 0.1,
+          "uncertainty_mm": 0.1,
+          "evidence": "caliper and surface plate"
+        }
+      }
+    }
+  },
+  "expected": null,
+  "expected_error": "uncertainty interval must remain positive"
+}

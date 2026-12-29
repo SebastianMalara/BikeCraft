@@ -204,6 +204,122 @@ pub enum Shape {
     /// Native builds only: the web leaves fillets out (decision Q170).
     #[cfg(not(target_family = "wasm"))]
     JointFillet { sections: Vec<Vec<Vector>> },
+    /// A base body with round tools subtracted, as Python cuts a rear
+    /// bridge's brake hole and nut recess. `removed_volume_mm3` is the
+    /// producer's integral of the material the tools take away; the base
+    /// body's bounds are kept. The preview draws the base alone.
+    /// Native builds only (the web preview refuses such a bridge).
+    #[cfg(not(target_family = "wasm"))]
+    Bored {
+        base: Box<Shape>,
+        bores: Vec<Bore>,
+        removed_volume_mm3: f64,
+    },
+    /// A solid ruled loft through ellipse sections with flat end caps. Python lofts a
+    /// saddle smoothly; the saddle's sections are dense enough for the ruled solid to
+    /// match it (see `saddle_shell`). Native builds only.
+    #[cfg(not(target_family = "wasm"))]
+    SolidLoft { sections: Vec<EllipseSection> },
+    /// A closed meridian polygon `[axial, radius]` swept `sweep_deg` about the axis
+    /// through `start_mm`, from the unit `radial` direction towards `axis x radial`
+    /// (right-handed about `axis`). Every radius must be positive: a profile touching
+    /// the axis has no clean sweep and is refused by the mesh and the STEP alike.
+    /// Python's fender shell.
+    #[cfg(not(target_family = "wasm"))]
+    SweptRevolution {
+        start_mm: Vector,
+        axis: Vector,
+        radial: Vector,
+        profile: Vec<Point2>,
+        sweep_deg: f64,
+    },
+}
+
+/// One ellipse of a [Shape::SolidLoft]: semi-axes `a` along `axis_u` and `b` along
+/// `axis_v` about `origin_mm`.
+#[cfg(not(target_family = "wasm"))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct EllipseSection {
+    pub origin_mm: Vector,
+    pub axis_u: Vector,
+    pub axis_v: Vector,
+    pub a: f64,
+    pub b: f64,
+}
+
+/// The volume of the ruled solid loft through `sections`, exactly: the ellipses of
+/// consecutive sections are joined point to point by straight lines, so between two
+/// sections `h` apart along the common normal the semi-axes run linearly and the
+/// cross-section area `pi a(t) b(t)` is quadratic in `t`:
+/// `pi h ((a0 b0 + a1 b1) / 2 - (a1 - a0)(b1 - b0) / 6)`. An endpoint trapezoid of
+/// the areas overstates a taper where both semi-axes change.
+///
+/// The sections must share their axes (unit, orthogonal; parallel planes, aligned
+/// ellipses) and advance
+/// strictly in one direction along the normal; anything else has no such formula.
+#[cfg(not(target_family = "wasm"))]
+pub fn solid_loft_volume(sections: &[EllipseSection]) -> Result<f64, String> {
+    let first = sections.first().ok_or("a solid loft needs two or more ellipses")?;
+    let dot = |a: Vector, b: Vector| (0..3).map(|k| a[k] * b[k]).sum::<f64>();
+    let [u, v] = [first.axis_u, first.axis_v];
+    let normal = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let length = dot(normal, normal).sqrt();
+    if sections.len() < 2 || !length.is_finite() || length <= 1e-9 {
+        return Err("a solid loft needs two or more ellipses".into());
+    }
+    // The semi-axes are lengths along unit, orthogonal axes: the cross-section area is
+    // pi a b only then, and the stations are distances only along a unit normal.
+    if (dot(u, u) - 1.).abs() > 1e-6 || (dot(v, v) - 1.).abs() > 1e-6 || dot(u, v).abs() > 1e-6 {
+        return Err("the ellipse axes of a solid loft must be orthogonal unit vectors".into());
+    }
+    if sections.iter().any(|s| {
+        (0..3).any(|k| (s.axis_u[k] - u[k]).abs() > 1e-6 || (s.axis_v[k] - v[k]).abs() > 1e-6)
+    }) {
+        return Err("the sections of a solid loft must lie in parallel planes with aligned axes".into());
+    }
+    let station = |s: &EllipseSection| dot(s.origin_mm, normal) / length;
+    let direction = (station(&sections[1]) - station(&sections[0])).signum();
+    sections
+        .windows(2)
+        .map(|pair| {
+            let height = (station(&pair[1]) - station(&pair[0])) * direction;
+            if !height.is_finite() || height <= 1e-9 {
+                return Err("the sections of a solid loft must advance along one direction".to_string());
+            }
+            let ([a0, b0], [a1, b1]) = ([pair[0].a, pair[0].b], [pair[1].a, pair[1].b]);
+            Ok(std::f64::consts::PI
+                * height
+                * ((a0 * b0 + a1 * b1) / 2. - (a1 - a0) * (b1 - b0) / 6.))
+        })
+        .sum()
+}
+
+/// The bounds of the ellipses themselves, as Python's seating check measures a saddle.
+#[cfg(not(target_family = "wasm"))]
+pub fn solid_loft_bounds(sections: &[EllipseSection]) -> Bounds {
+    let (mut lower, mut upper) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for s in sections {
+        for k in 0..3 {
+            let extent = (s.a * s.axis_u[k]).hypot(s.b * s.axis_v[k]);
+            lower[k] = lower[k].min(s.origin_mm[k] - extent);
+            upper[k] = upper[k].max(s.origin_mm[k] + extent);
+        }
+    }
+    [lower, upper]
+}
+
+/// A round cutting tool: `height_mm` long from `base_mm` along the unit `axis`.
+#[cfg(not(target_family = "wasm"))]
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct Bore {
+    pub base_mm: Vector,
+    pub axis: Vector,
+    pub diameter_mm: f64,
+    pub height_mm: f64,
 }
 
 /// The volume of the faceted ring through closed `sections` of equal size,

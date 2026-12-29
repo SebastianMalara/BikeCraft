@@ -1,0 +1,11 @@
+{
+  "mode": "exact",
+  "error": true,
+  "arguments": {
+    "file_base64": "QmlrZUNyYWZ0IHNoYXJlIHYxCgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "key": {
+      "discard": "test"
+    }
+  },
+  "expected_error": "Il file Base64 e la chiave devono essere testo."
+}

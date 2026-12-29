@@ -1,0 +1,9 @@
+{
+  "python_tool": "brake_boss_spacing_check",
+  "arguments": {
+    "spacing_mm": 1000.5,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "spacing_mm must be a finite number between 0 and 1000 mm"
+}

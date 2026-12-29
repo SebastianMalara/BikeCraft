@@ -1,0 +1,60 @@
+{
+  "python_tool": "brake_front_flat_mount_bracket",
+  "arguments": {
+    "rotor_pair": "150/170",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0,
+          0,
+          11
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0,
+          0,
+          11.2
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          23.5,
+          0,
+          5
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

@@ -1,0 +1,10 @@
+{
+  "python_tool": "bakfiets_document_build",
+  "rust_tool": "bakfiets_document_build",
+  "mode": "contract",
+  "arguments": {
+    "study": {
+      "$file": "examples/bakfiets-study-document.json"
+    }
+  }
+}

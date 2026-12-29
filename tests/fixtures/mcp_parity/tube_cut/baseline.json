@@ -1,0 +1,52 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "code": "SLFG11600",
+    "length": 100,
+    "trim_start": 20,
+    "reverse": true
+  },
+  "expected": {
+    "tube": {
+      "code": "SLFG11600",
+      "family": "Spirit HSS",
+      "od": 35.0,
+      "length": 600.0,
+      "thickness": [
+        0.65,
+        0.45,
+        0.65
+      ],
+      "lengths": [
+        60.0,
+        40.0,
+        385.0,
+        40.0,
+        75.0
+      ],
+      "source_id": "columbus-2021",
+      "source_page": 13,
+      "transition_model": "linear_assumption"
+    },
+    "profile_mm": [
+      [
+        0.0,
+        0.65
+      ],
+      [
+        55.0,
+        0.65
+      ],
+      [
+        95.0,
+        0.45
+      ],
+      [
+        100.0,
+        0.45
+      ]
+    ],
+    "volume_mm3": 6482.728800560078,
+    "trim_end_mm": 480.0
+  }
+}

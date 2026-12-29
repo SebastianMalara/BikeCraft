@@ -1,0 +1,56 @@
+{
+  "python_tool": "brake_post_mount_thread_check",
+  "arguments": {
+    "configuration": "sram_front_post_mount",
+    "boss_1": {
+      "depth_mm": 13.0,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": {
+    "check": "sram_front_post_mount_complete_thread_depth",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 Road Components Frame Fit Specifications",
+      "document": "GEN.0000000007844",
+      "revision": "J",
+      "year": 2026,
+      "page": 89,
+      "figure": "Post Mount Fork Specification",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=89",
+      "pdf_sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a"
+    },
+    "configuration": "sram_front_post_mount",
+    "supported_configuration": "sram_front_post_mount",
+    "applicable": true,
+    "published_thread_designation": "M6×1–6H",
+    "published_minimum_mm": 12.0,
+    "datum": "Axial span of continuous complete internal thread in each front fork boss, excluding chamfer and incomplete thread runout.",
+    "bosses": {
+      "boss_1": {
+        "measurement": {
+          "depth_mm": 13.0,
+          "uncertainty_mm": 0.1,
+          "evidence": "caliper and surface plate",
+          "interval_mm": [
+            12.9,
+            13.1
+          ]
+        },
+        "status": "within"
+      },
+      "boss_2": {
+        "measurement": {
+          "depth_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      }
+    },
+    "status": "unknown",
+    "scope": "Comparison of user-declared complete thread depth intervals only. Drilled hole depth, thread form, bolt engagement, bottoming, torque, geometry, compatibility and installation safety are outside this check."
+  }
+}

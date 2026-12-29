@@ -1,0 +1,503 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "kind": "tube",
+    "dimensions": [
+      {
+        "name": "od",
+        "unit": "mm",
+        "minimum": 35,
+        "maximum": 36
+      }
+    ]
+  },
+  "expected": {
+    "records": [
+      {
+        "kind": "tube",
+        "id": "SLFG11600",
+        "code": "SLFG11600",
+        "family": "Spirit HSS",
+        "od": 35.0,
+        "length": 600.0,
+        "thickness": [
+          0.65,
+          0.45,
+          0.65
+        ],
+        "lengths": [
+          60.0,
+          40.0,
+          385.0,
+          40.0,
+          75.0
+        ],
+        "source_id": "columbus-2021",
+        "source_page": 13,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "SLFL13635",
+        "code": "SLFL13635",
+        "family": "Life",
+        "od": 35.0,
+        "length": 635.0,
+        "thickness": [
+          0.7,
+          0.5,
+          0.5
+        ],
+        "lengths": [
+          135,
+          40,
+          460,
+          0,
+          0
+        ],
+        "source_id": "columbus-2024",
+        "source_page": 16,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "SLFL12650",
+        "code": "SLFL12650",
+        "family": "Life",
+        "od": 35.0,
+        "length": 650.0,
+        "thickness": [
+          0.65,
+          0.45,
+          0.65
+        ],
+        "lengths": [
+          60,
+          40,
+          390,
+          40,
+          120
+        ],
+        "source_id": "columbus-2021",
+        "source_page": 13,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "XNVL12650",
+        "code": "XNVL12650",
+        "family": "EL Oversize",
+        "od": 35.0,
+        "length": 650.0,
+        "thickness": [
+          0.8,
+          0.5,
+          0.8
+        ],
+        "lengths": [
+          125,
+          45,
+          310,
+          45,
+          125
+        ],
+        "source_id": "columbus-2021",
+        "source_page": 13,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "ZONL12750001",
+        "code": "ZONL12750001",
+        "family": "29'r",
+        "od": 35.0,
+        "length": 750.0,
+        "thickness": [
+          0.8,
+          0.5,
+          0.8
+        ],
+        "lengths": [
+          125.0,
+          40.0,
+          340.0,
+          40.0,
+          205.0
+        ],
+        "source_id": "columbus-2021",
+        "source_page": 14,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "ZONL12670",
+        "code": "ZONL12670",
+        "family": "Zona",
+        "od": 35.0,
+        "length": 670.0,
+        "thickness": [
+          0.7,
+          0.5,
+          0.7
+        ],
+        "lengths": [
+          60.0,
+          40.0,
+          410.0,
+          40.0,
+          120.0
+        ],
+        "source_id": "columbus-2021",
+        "source_page": 14,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "ZONL12670001",
+        "code": "ZONL12670001",
+        "family": "Zona",
+        "od": 35.0,
+        "length": 670.0,
+        "thickness": [
+          0.8,
+          0.5,
+          0.8
+        ],
+        "lengths": [
+          125.0,
+          40.0,
+          340.0,
+          40.0,
+          125.0
+        ],
+        "source_id": "columbus-2021",
+        "source_page": 14,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTQ350A702",
+        "code": "MTQ350A702",
+        "family": "Dedacciai Steel (2025)",
+        "od": 35.0,
+        "length": 650.0,
+        "thickness": [
+          0.65,
+          0.45,
+          0.65
+        ],
+        "lengths": [
+          60.0,
+          30.0,
+          490.0,
+          30.0,
+          40.0
+        ],
+        "source_id": "dedacciai-steel-2025",
+        "source_page": 5,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTO350B703",
+        "code": "MTO350B703",
+        "family": "Dedacciai ZERO UNO (2017)",
+        "od": 35.0,
+        "length": 600.0,
+        "thickness": [
+          0.8,
+          0.6,
+          0.8
+        ],
+        "lengths": [
+          70.0,
+          60.0,
+          340.0,
+          60.0,
+          70.0
+        ],
+        "source_id": "dedacciai-zero-2017",
+        "source_page": 11,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTQ350B703",
+        "code": "MTQ350B703",
+        "family": "Dedacciai ZERO UNO (2017)",
+        "od": 35.0,
+        "length": 650.0,
+        "thickness": [
+          0.8,
+          0.6,
+          0.8
+        ],
+        "lengths": [
+          110.0,
+          60.0,
+          340.0,
+          60.0,
+          80.0
+        ],
+        "source_id": "dedacciai-zero-2017",
+        "source_page": 12,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTO350K601",
+        "code": "MTO350K601",
+        "family": "Dedacciai ZERO (2017)",
+        "od": 35,
+        "length": 600,
+        "thickness": [
+          0.45,
+          0.45,
+          0.6
+        ],
+        "lengths": [
+          0,
+          0,
+          480,
+          40,
+          80
+        ],
+        "source_id": "dedacciai-zero-2017",
+        "source_page": 4,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTO360E301",
+        "code": "MTO360E301",
+        "family": "AEGIS",
+        "od": 36,
+        "length": 620,
+        "thickness": [
+          1.3,
+          0.9,
+          1.3
+        ],
+        "lengths": [
+          125,
+          60,
+          290,
+          60,
+          85
+        ],
+        "source_id": "tubes-133-dedacciai-aluminium-2017",
+        "source_page": 4,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTV350E309",
+        "code": "MTV350E309",
+        "family": "AEGIS",
+        "od": 35,
+        "length": 520,
+        "thickness": [
+          1.7,
+          1.2,
+          1.5
+        ],
+        "lengths": [
+          100,
+          40,
+          130,
+          40,
+          210
+        ],
+        "source_id": "tubes-133-dedacciai-aluminium-2017",
+        "source_page": 8,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTV350E308",
+        "code": "MTV350E308",
+        "family": "AEGIS",
+        "od": 35,
+        "length": 650,
+        "thickness": [
+          1.7,
+          0.9,
+          1.5
+        ],
+        "lengths": [
+          100,
+          40,
+          230,
+          40,
+          240
+        ],
+        "source_id": "tubes-133-dedacciai-aluminium-2017",
+        "source_page": 8,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTV350E312",
+        "code": "MTV350E312",
+        "family": "AEGIS",
+        "od": 35,
+        "length": 800,
+        "thickness": [
+          2.2,
+          1.5,
+          1.5
+        ],
+        "lengths": [
+          250,
+          50,
+          500,
+          0,
+          0
+        ],
+        "source_id": "tubes-133-dedacciai-aluminium-2017",
+        "source_page": 8,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTV350E307",
+        "code": "MTV350E307",
+        "family": "FIRE",
+        "od": 35,
+        "length": 650,
+        "thickness": [
+          1.6,
+          1.6,
+          2
+        ],
+        "lengths": [
+          0,
+          0,
+          510,
+          60,
+          80
+        ],
+        "source_id": "tubes-133-dedacciai-aluminium-2017",
+        "source_page": 14,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "MTV350E313",
+        "code": "MTV350E313",
+        "family": "FIRE",
+        "od": 35,
+        "length": 650,
+        "thickness": [
+          1.65,
+          1.65,
+          1.65
+        ],
+        "lengths": [
+          0,
+          0,
+          650,
+          0,
+          0
+        ],
+        "source_id": "tubes-133-dedacciai-aluminium-2017",
+        "source_page": 14,
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "nominal/35x0.9x650",
+        "code": "nominal/35x0.9x650",
+        "family": "plain",
+        "od": 35,
+        "length": 650,
+        "thickness": [
+          0.9,
+          0.9,
+          0.9
+        ],
+        "lengths": [
+          0,
+          0,
+          650,
+          0,
+          0
+        ],
+        "source_id": "tubes-133-nominal-round",
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "nominal/35x0.9/0.6/0.9x650",
+        "code": "nominal/35x0.9/0.6/0.9x650",
+        "family": "butted",
+        "od": 35,
+        "length": 650,
+        "thickness": [
+          0.9,
+          0.6,
+          0.9
+        ],
+        "lengths": [
+          80,
+          40,
+          410,
+          40,
+          80
+        ],
+        "source_id": "tubes-133-nominal-round",
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "nominal/35x1x750",
+        "code": "nominal/35x1x750",
+        "family": "plain",
+        "od": 35,
+        "length": 750,
+        "thickness": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "lengths": [
+          0,
+          0,
+          750,
+          0,
+          0
+        ],
+        "source_id": "tubes-133-nominal-round",
+        "transition_model": "linear_assumption"
+      },
+      {
+        "kind": "tube",
+        "id": "nominal/35x1/0.7/1x750",
+        "code": "nominal/35x1/0.7/1x750",
+        "family": "butted",
+        "od": 35,
+        "length": 750,
+        "thickness": [
+          1.0,
+          0.7,
+          1.0
+        ],
+        "lengths": [
+          80,
+          40,
+          510,
+          40,
+          80
+        ],
+        "source_id": "tubes-133-nominal-round",
+        "transition_model": "linear_assumption"
+      }
+    ],
+    "units": {
+      "length": "mm",
+      "angle": "deg",
+      "mass": "g"
+    },
+    "compatibility": "not_evaluated"
+  }
+}

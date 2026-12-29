@@ -1,3 +1,4 @@
+use super::tasks::{primitive_size, MAX_PRIMITIVE_MM};
 use super::{kernel_error, Result};
 use crate::{
     Curve, EndCut, LoftMode, LoftPiece, LoftPlane, OutlineEdge, PlateHole, Point2, Section,
@@ -5,6 +6,39 @@ use crate::{
 };
 use cadrum::{Boundary, DVec3, Edge, Solid};
 use std::f64::consts::TAU;
+
+// The kernel's primitive constructors are infallible across the FFI, and OCCT raises
+// a C++ exception (which aborts the process) for a degenerate size. Every primitive
+// goes through these, which return an error for a size the kernel cannot build.
+
+/// A cylinder of `radius` along `axis` (its length is the axis length), at the origin.
+fn cylinder(radius: f64, axis: DVec3) -> Result<Solid> {
+    primitive_size("cylinder length", axis.length())?;
+    Ok(Solid::cylinder(
+        primitive_size("cylinder radius", radius)?,
+        axis,
+    ))
+}
+
+fn cone(r1: f64, r2: f64, axis: DVec3) -> Result<Solid> {
+    primitive_size("cone length", axis.length())?;
+    Ok(Solid::cone(
+        primitive_size("cone radius", r1)?,
+        primitive_size("cone radius", r2)?,
+        axis,
+    ))
+}
+
+/// A box between two corners, each extent a size the kernel builds.
+fn cube(lo: DVec3, hi: DVec3) -> Result<Solid> {
+    for (axis, extent) in (hi - lo).to_array().into_iter().enumerate() {
+        primitive_size(&format!("box extent {axis}"), extent)?;
+    }
+    if lo.abs().max_element() > MAX_PRIMITIVE_MM || hi.abs().max_element() > MAX_PRIMITIVE_MM {
+        return Err("box corner is outside the kernel's range".into());
+    }
+    Ok(Solid::cube(lo, hi))
+}
 
 pub(super) fn direction(vector: DVec3) -> Result<DVec3> {
     vector
@@ -87,9 +121,9 @@ fn fitted_tube(start: Vector, end: Vector, profile: &[Point2], cuts: &[EndCut]) 
             return Err("cutter needs positive radii".into());
         }
         let tool = if a == b {
-            Solid::cylinder(a, vector)
+            cylinder(a, vector)?
         } else {
-            Solid::cone(a, b, vector)
+            cone(a, b, vector)?
         };
         solid = cut(&solid, &tool.translate(start))?;
     }
@@ -374,9 +408,8 @@ impl Plate<'_> {
             .map_err(kernel_error("extrude plate"))?;
         for hole in self.holes {
             let centre = self.origin + self.x * hole.x_mm + self.y * hole.y_mm;
-            let tool =
-                Solid::cylinder(hole.diameter_mm / 2.0, self.normal * (self.thickness + 2.0))
-                    .translate(centre - self.normal);
+            let tool = cylinder(hole.diameter_mm / 2.0, self.normal * (self.thickness + 2.0))?
+                .translate(centre - self.normal);
             plate = cut(&plate, &tool)?;
         }
         Ok(plate)
@@ -581,11 +614,11 @@ pub(super) fn build(shape: &Shape) -> Result<Solid> {
             wall_mm,
         } => {
             let (lo, hi) = (DVec3::from(*min_mm), DVec3::from(*max_mm));
-            let outer = Solid::cube(lo, hi);
-            let cavity = Solid::cube(
+            let outer = cube(lo, hi)?;
+            let cavity = cube(
                 lo + DVec3::splat(*wall_mm),
                 DVec3::new(hi.x - wall_mm, hi.y - wall_mm, hi.z + 1.0),
-            );
+            )?;
             cut(&outer, &cavity)
         }
         Shape::Prism {
@@ -639,11 +672,11 @@ pub(super) fn build(shape: &Shape) -> Result<Solid> {
                     h,
                 )?
             } else {
-                let stock = Solid::cylinder(*r, z * h).translate(start);
+                let stock = cylinder(*r, z * h)?.translate(start);
                 let top = cut(&stock, &block(0.8 * r, 2. * r)?)?;
                 cut(&top, &block(-2. * r, -0.8 * r)?)?
             };
-            let bore = Solid::cylinder(2.5, z * (h + 2.)).translate(start - z);
+            let bore = cylinder(2.5, z * (h + 2.))?.translate(start - z);
             blank = cut(&blank, &bore)?;
             let t = direction((*tangent).into())?;
             let u = axis_u.map(DVec3::from).unwrap_or_else(|| radial_seed(t));
@@ -655,11 +688,53 @@ pub(super) fn build(shape: &Shape) -> Result<Solid> {
             } else if !polygon.is_empty() {
                 prism(origin.into(), [u.into(), v.into(), t.into()], polygon, 80.)?
             } else {
-                Solid::cylinder(*tube_radius_mm, t * 80.).translate(origin)
+                cylinder(*tube_radius_mm, t * 80.)?.translate(origin)
             };
             cut(&blank, &tool)
         }
         Shape::JointFillet { sections, .. } => joint_fillet(sections),
+        Shape::SolidLoft { sections } => {
+            let rings = sections
+                .iter()
+                .map(|s| {
+                    Ok(vec![ellipse(
+                        s.origin_mm.into(),
+                        s.axis_u.into(),
+                        s.axis_v.into(),
+                        s.a,
+                        s.b,
+                    )?])
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Solid::loft(&rings, true).map_err(kernel_error("loft saddle sections"))
+        }
+        Shape::SweptRevolution {
+            start_mm,
+            axis,
+            radial,
+            profile,
+            sweep_deg,
+        } => {
+            let (origin, axis, radial) = (
+                DVec3::from(*start_mm),
+                direction((*axis).into())?,
+                direction((*radial).into())?,
+            );
+            let points = profile
+                .iter()
+                .map(|&[s, r]| origin + axis * s + radial * r)
+                .collect::<Vec<_>>();
+            let edges = Edge::polygon(&points).map_err(kernel_error("make meridian polygon"))?;
+            Solid::revolve(&edges, origin, axis, sweep_deg.to_radians())
+                .map_err(kernel_error("revolve fender shell"))
+        }
+        Shape::Bored { base, bores, .. } => bores.iter().try_fold(build(base)?, |solid, bore| {
+            let axis = direction(bore.axis.into())? * bore.height_mm;
+            cut(
+                &solid,
+                &cylinder(bore.diameter_mm / 2.0, axis)?.translate(bore.base_mm.into()),
+            )
+        }),
     }
 }
 

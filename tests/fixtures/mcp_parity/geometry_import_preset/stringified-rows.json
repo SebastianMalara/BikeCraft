@@ -1,0 +1,559 @@
+{
+  "arguments": {
+    "csv_text": {
+      "$text_file": "examples/geometry-table-multi.csv"
+    },
+    "preset_id": "4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+    "rows": {
+      "$json_string": [
+        1,
+        0
+      ]
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "preset_id": "4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+    "csv_sha256": "aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495",
+    "results": [
+      {
+        "row": 1,
+        "document": {
+          "schema_version": 1,
+          "units": {
+            "length": "mm",
+            "angle": "deg"
+          },
+          "conventions": {
+            "coordinates": "bb_origin_x_forward_y_left_z_up",
+            "seat_angle_reference": "bb_to_seat_top_chord"
+          },
+          "geometry": {
+            "name": "Imported CSV geometry — row 1",
+            "reach": 402.0,
+            "stack": 600.0,
+            "head_angle": 69.5,
+            "head_length": 155.0,
+            "seat_angle": 74.0,
+            "seat_length": 500.0,
+            "chainstay": 420.0,
+            "bb_drop": 85.0,
+            "rear_old": 142,
+            "bb_width": 68,
+            "bb_od": 40,
+            "bb_bore": null,
+            "chainstay_layout": "legacy_yoke",
+            "head_od": 52,
+            "head_id": 44,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130,
+            "seat_bend_offset": 18,
+            "seat_joint_inset": 40,
+            "top_joint_inset": 25,
+            "down_joint_inset": 35,
+            "fork_length": 410,
+            "fork_offset": 53,
+            "lower_headset_stack": 12,
+            "front_bsd": 622,
+            "front_tire_height": 55.88,
+            "rear_bsd": 622,
+            "rear_tire_height": 48,
+            "rear_tire_width": null,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            },
+            "source_id": "user-csv"
+          },
+          "constraints": {
+            "mode": "reach_stack",
+            "locked_fields": [],
+            "frame_locked": false,
+            "rear_mode": "chainstay",
+            "bb_mode": "bb_drop"
+          },
+          "evidence": {
+            "chainstay": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=CS;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '420' in mm; normalized to mm."
+            },
+            "bb_drop": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=Drop;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '85' in mm; normalized to mm."
+            },
+            "head_angle": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=HA;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '69.5' in deg; normalized to deg."
+            },
+            "head_length": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=HT;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '155' in mm; normalized to mm."
+            },
+            "reach": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=Reach;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '402' in mm; normalized to mm."
+            },
+            "seat_angle": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=SA;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '74' in deg; normalized to deg."
+            },
+            "seat_length": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=ST;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '500' in mm; normalized to mm."
+            },
+            "stack": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=1;column=Stack;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '600' in mm; normalized to mm."
+            },
+            "name": {
+              "basis": "declared",
+              "reference": null,
+              "note": "Provided value; not independently verified."
+            },
+            "rear_old": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "bb_width": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "bb_od": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "bb_bore": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "chainstay_layout": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "head_od": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "head_id": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_od": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_wall": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_bend_height": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_bend_offset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_joint_inset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "top_joint_inset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "down_joint_inset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "fork_length": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "fork_offset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "lower_headset_stack": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "front_bsd": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "front_tire_height": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "rear_bsd": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "rear_tire_height": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "rear_tire_width": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "top_tube": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "down_tube": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "source_id": {
+              "basis": "declared",
+              "reference": null,
+              "note": "Provided value; not independently verified."
+            }
+          },
+          "origin_format": "tabular_csv"
+        },
+        "assumed_fields": [
+          "bb_bore",
+          "bb_od",
+          "bb_width",
+          "chainstay_layout",
+          "down_joint_inset",
+          "down_tube",
+          "fork_length",
+          "fork_offset",
+          "front_bsd",
+          "front_tire_height",
+          "head_id",
+          "head_od",
+          "lower_headset_stack",
+          "rear_bsd",
+          "rear_old",
+          "rear_tire_height",
+          "rear_tire_width",
+          "seat_bend_height",
+          "seat_bend_offset",
+          "seat_joint_inset",
+          "seat_od",
+          "seat_wall",
+          "top_joint_inset",
+          "top_tube"
+        ]
+      },
+      {
+        "row": 0,
+        "document": {
+          "schema_version": 1,
+          "units": {
+            "length": "mm",
+            "angle": "deg"
+          },
+          "conventions": {
+            "coordinates": "bb_origin_x_forward_y_left_z_up",
+            "seat_angle_reference": "bb_to_seat_top_chord"
+          },
+          "geometry": {
+            "name": "Imported CSV geometry — row 0",
+            "reach": 382.0,
+            "stack": 600.0,
+            "head_angle": 69.5,
+            "head_length": 155.0,
+            "seat_angle": 74.0,
+            "seat_length": 500.0,
+            "chainstay": 420.0,
+            "bb_drop": 85.0,
+            "rear_old": 142,
+            "bb_width": 68,
+            "bb_od": 40,
+            "bb_bore": null,
+            "chainstay_layout": "legacy_yoke",
+            "head_od": 52,
+            "head_id": 44,
+            "seat_od": 28.6,
+            "seat_wall": 0.8,
+            "seat_bend_height": 130,
+            "seat_bend_offset": 18,
+            "seat_joint_inset": 40,
+            "top_joint_inset": 25,
+            "down_joint_inset": 35,
+            "fork_length": 410,
+            "fork_offset": 53,
+            "lower_headset_stack": 12,
+            "front_bsd": 622,
+            "front_tire_height": 55.88,
+            "rear_bsd": 622,
+            "rear_tire_height": 48,
+            "rear_tire_width": null,
+            "top_tube": {
+              "code": "ZONL12670",
+              "trim_start": 15.0,
+              "reverse": false
+            },
+            "down_tube": {
+              "code": "ZONA12750",
+              "trim_start": 10.0,
+              "reverse": false
+            },
+            "source_id": "user-csv"
+          },
+          "constraints": {
+            "mode": "reach_stack",
+            "locked_fields": [],
+            "frame_locked": false,
+            "rear_mode": "chainstay",
+            "bb_mode": "bb_drop"
+          },
+          "evidence": {
+            "chainstay": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=CS;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '420' in mm; normalized to mm."
+            },
+            "bb_drop": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=Drop;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '85' in mm; normalized to mm."
+            },
+            "head_angle": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=HA;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '69.5' in deg; normalized to deg."
+            },
+            "head_length": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=HT;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '155' in mm; normalized to mm."
+            },
+            "reach": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=Reach;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '382' in mm; normalized to mm."
+            },
+            "seat_angle": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=SA;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '74' in deg; normalized to deg."
+            },
+            "seat_length": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=ST;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '500' in mm; normalized to mm."
+            },
+            "stack": {
+              "basis": "imported",
+              "reference": "csv-sha256:aa7225f465d26d7fb9a2d62eec8c6ea71c9c7f8da5b2353374bbcf27f5c8e495;row=0;column=Stack;preset-sha256:4a94e5e35dead4f0c11499aeb54b1e9691f9d71d20c51d7ca0c9ee71470431be",
+              "note": "Input '600' in mm; normalized to mm."
+            },
+            "name": {
+              "basis": "declared",
+              "reference": null,
+              "note": "Provided value; not independently verified."
+            },
+            "rear_old": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "bb_width": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "bb_od": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "bb_bore": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "chainstay_layout": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "head_od": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "head_id": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_od": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_wall": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_bend_height": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_bend_offset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "seat_joint_inset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "top_joint_inset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "down_joint_inset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "fork_length": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "fork_offset": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "lower_headset_stack": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "front_bsd": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "front_tire_height": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "rear_bsd": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "rear_tire_height": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "rear_tire_width": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "top_tube": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "down_tube": {
+              "basis": "assumed",
+              "reference": null,
+              "note": "Demonstration default; not a measured dimension."
+            },
+            "source_id": {
+              "basis": "declared",
+              "reference": null,
+              "note": "Provided value; not independently verified."
+            }
+          },
+          "origin_format": "tabular_csv"
+        },
+        "assumed_fields": [
+          "bb_bore",
+          "bb_od",
+          "bb_width",
+          "chainstay_layout",
+          "down_joint_inset",
+          "down_tube",
+          "fork_length",
+          "fork_offset",
+          "front_bsd",
+          "front_tire_height",
+          "head_id",
+          "head_od",
+          "lower_headset_stack",
+          "rear_bsd",
+          "rear_old",
+          "rear_tire_height",
+          "rear_tire_width",
+          "seat_bend_height",
+          "seat_bend_offset",
+          "seat_joint_inset",
+          "seat_od",
+          "seat_wall",
+          "top_joint_inset",
+          "top_tube"
+        ]
+      }
+    ],
+    "ignored_columns": [],
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "warnings": [
+      "Tabular import only; this is not a .bcad parser.",
+      "Seat angle mapping must represent the BB-to-seat-top chord, not the upper tangent.",
+      "Assumed fields remain demonstration defaults and require review."
+    ]
+  }
+}

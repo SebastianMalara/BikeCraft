@@ -1,0 +1,12 @@
+{
+  "name": "Straight seated test frame",
+  "reach": 382,
+  "stack": 575,
+  "head_angle": 71,
+  "head_length": 109.6,
+  "seat_bend_offset": 0,
+  "chainstay_layout": "tubular",
+  "top_tube": { "code": "nominal/25.4x0.8x600" },
+  "down_tube": { "code": "MTQ440T103" },
+  "source_id": "bikecraft-study"
+}

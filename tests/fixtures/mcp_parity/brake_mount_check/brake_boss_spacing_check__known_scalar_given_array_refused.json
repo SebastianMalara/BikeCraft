@@ -1,0 +1,12 @@
+{
+  "python_tool": "brake_boss_spacing_check",
+  "arguments": {
+    "spacing_mm": [
+      80.0
+    ],
+    "uncertainty_mm": 0.5,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

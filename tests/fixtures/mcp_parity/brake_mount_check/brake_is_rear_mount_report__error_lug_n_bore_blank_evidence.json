@@ -1,0 +1,60 @@
+{
+  "python_tool": "brake_is_rear_mount_report",
+  "arguments": {
+    "request": {
+      "mount": "seat_stay",
+      "hub": "135_qr",
+      "spacing": {
+        "value_mm": 51.0,
+        "uncertainty_mm": 0.02,
+        "evidence": "caliper and surface plate"
+      },
+      "lug_m": {
+        "bore": {
+          "value_mm": 6.2,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "axle_radius": {
+          "value_mm": 78.1,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "thickness": {
+          "value_mm": 7.5,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "hub_face_offset": {
+          "value_mm": 0.5,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        }
+      },
+      "lug_n": {
+        "bore": {
+          "value_mm": 6.2,
+          "uncertainty_mm": 0.02,
+          "evidence": " "
+        },
+        "axle_radius": {
+          "value_mm": 39.9,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "thickness": {
+          "value_mm": 7.5,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "hub_face_offset": {
+          "value_mm": 0.5,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        }
+      }
+    }
+  },
+  "expected": null,
+  "expected_error": "evidence must be a non-empty description of at most 500 characters"
+}

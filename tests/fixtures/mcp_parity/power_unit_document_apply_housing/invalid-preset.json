@@ -1,0 +1,13 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/power-unit-study-document.json"
+    },
+    "preset": {
+      "family": "power_housing"
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "The geometry could not be resolved. Check the dimensions and component choices."
+}

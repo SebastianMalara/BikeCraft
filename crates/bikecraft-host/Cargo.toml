@@ -5,17 +5,39 @@ license.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "Host logic without a server or file system: project files, revisions, undo history, .bcad and bikegeocalc imports"
+description = "Shared BikeCraft host services for project files, revision storage, history, sharing and imports"
 
 [features]
-step = ["bikecraft-core/step"]
+step = ["bikecraft-core/step", "dep:rustix", "dep:windows-sys", "dep:bikecraft-cad", "bikecraft-cad/step"]
 step-source = ["step", "bikecraft-core/step-source"]
+# Test barrier for the CAD job integration tests only (BIKECRAFT_CAD_WORKER_HOLD).
+worker-hold = ["step", "bikecraft-cad/worker-hold"]
 
 [dependencies]
 bikecraft-core = { path = "../bikecraft-core" }
 bikecraft-presentation = { path = "../bikecraft-presentation" }
+serde.workspace = true
 serde_json.workspace = true
 roxmltree = "0.21"
+base64 = "0.22"
+aes-gcm = { version = "0.10", default-features = false, features = ["aes", "alloc"] }
+bikecraft-cad = { path = "../bikecraft-cad", optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+regex = "1"
+cap-std = "4.0.3"
+tempfile = "3"
+getrandom = "0.2"
+
+[target.'cfg(any(target_os = "linux", target_vendor = "apple"))'.dependencies]
+rustix = { version = "1.1.6", features = ["fs"], optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"], optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+web-sys = { version = "0.3", features = ["Window", "Crypto"] }
 
 [dev-dependencies]
 bikecraft-cad = { path = "../bikecraft-cad" }
+tempfile = "3"

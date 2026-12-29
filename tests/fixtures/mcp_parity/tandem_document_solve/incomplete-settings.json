@@ -1,0 +1,19 @@
+{
+  "arguments": {
+    "study": {
+      "study_document_version": 1,
+      "kind": "tandem",
+      "cad_profile": "nominal-planar-v1",
+      "document": {
+        "$file": "examples/tandem-study-document.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {}
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Tandem study configuration must contain every resolved field"
+}

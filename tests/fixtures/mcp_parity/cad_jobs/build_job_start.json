@@ -1,0 +1,12 @@
+{
+  "python_tool": "build_job_start",
+  "rust_tool": "build_job_start",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-m.json"
+    },
+    "idempotency_key": "parity-frame"
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/document_build.python.json"
+}

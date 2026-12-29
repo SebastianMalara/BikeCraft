@@ -1,0 +1,162 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    }
+  },
+  "expected": {
+    "schema_version": 1,
+    "members": [
+      {
+        "id": "bb_shell",
+        "cad_body": "BB_shell_PROXY",
+        "basis": "study_proxy"
+      },
+      {
+        "id": "chain_drive",
+        "cad_body": "Drive_chainstay_PROXY",
+        "basis": "simplified_rear_stay_proxy"
+      },
+      {
+        "id": "chain_left",
+        "cad_body": "Left_chainstay_PROXY",
+        "basis": "simplified_rear_stay_proxy"
+      },
+      {
+        "id": "down_tube",
+        "cad_body": "down_tube",
+        "basis": "catalog_tube"
+      },
+      {
+        "id": "head_tube",
+        "cad_body": "Head_tube_PROXY",
+        "basis": "study_proxy"
+      },
+      {
+        "id": "seat_drive",
+        "cad_body": "Drive_seatstay_PROXY",
+        "basis": "simplified_rear_stay_proxy"
+      },
+      {
+        "id": "seat_left",
+        "cad_body": "Left_seatstay_PROXY",
+        "basis": "simplified_rear_stay_proxy"
+      },
+      {
+        "id": "seat_tube",
+        "cad_body": "Bent_seat_tube_PROXY",
+        "basis": "study_proxy"
+      },
+      {
+        "id": "top_tube",
+        "cad_body": "top_tube",
+        "basis": "catalog_tube"
+      }
+    ],
+    "connections": [
+      {
+        "a": "bb_shell",
+        "b": "chain_drive",
+        "basis": "nominal_proxy_mount"
+      },
+      {
+        "a": "bb_shell",
+        "b": "chain_left",
+        "basis": "nominal_proxy_mount"
+      },
+      {
+        "a": "bb_shell",
+        "b": "down_tube",
+        "basis": "nominal_frame_junction"
+      },
+      {
+        "a": "bb_shell",
+        "b": "seat_tube",
+        "basis": "nominal_frame_junction"
+      },
+      {
+        "a": "down_tube",
+        "b": "head_tube",
+        "basis": "nominal_frame_junction"
+      },
+      {
+        "a": "head_tube",
+        "b": "top_tube",
+        "basis": "nominal_frame_junction"
+      },
+      {
+        "a": "seat_drive",
+        "b": "seat_tube",
+        "basis": "nominal_proxy_mount"
+      },
+      {
+        "a": "seat_left",
+        "b": "seat_tube",
+        "basis": "nominal_proxy_mount"
+      },
+      {
+        "a": "seat_tube",
+        "b": "top_tube",
+        "basis": "nominal_frame_junction"
+      }
+    ],
+    "anchors": [
+      {
+        "member": "chain_drive",
+        "endpoint": "rear",
+        "host": "rear_axle",
+        "host_kind": "abstract_datum",
+        "fraction": null
+      },
+      {
+        "member": "chain_left",
+        "endpoint": "rear",
+        "host": "rear_axle",
+        "host_kind": "abstract_datum",
+        "fraction": null
+      },
+      {
+        "member": "seat_drive",
+        "endpoint": "rear",
+        "host": "rear_axle",
+        "host_kind": "abstract_datum",
+        "fraction": null
+      },
+      {
+        "member": "seat_left",
+        "endpoint": "rear",
+        "host": "rear_axle",
+        "host_kind": "abstract_datum",
+        "fraction": null
+      }
+    ],
+    "abstract_datums": [
+      "bb",
+      "seat_top",
+      "rear_axle",
+      "front_axle",
+      "top_head_joint",
+      "down_head_joint",
+      "top_seat_joint",
+      "rear_dropout_reference_left",
+      "rear_dropout_reference_drive"
+    ],
+    "non_material_proxies": [],
+    "components": [
+      [
+        "bb_shell",
+        "chain_drive",
+        "chain_left",
+        "down_tube",
+        "head_tube",
+        "seat_drive",
+        "seat_left",
+        "seat_tube",
+        "top_tube"
+      ]
+    ],
+    "status": "nominal_connected",
+    "scope": "Nominal declared frame-member links only; abstract datums do not connect material. Proxy stays are simplified. Missing nominal links do not prove physical separation. No physical contact, joining, fabrication or strength is verified. Wheels, fork and non-frame assembly components are excluded."
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "arguments": {
+    "study": {
+      "study_document_version": 2,
+      "kind": "beam",
+      "cad_profile": "explicit-tube-graph-v1",
+      "reference_assembly": {
+        "$file": "examples/explicit-beam-study.json",
+        "$path": [
+          "reference_assembly"
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

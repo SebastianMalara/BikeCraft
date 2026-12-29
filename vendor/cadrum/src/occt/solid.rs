@@ -169,6 +169,23 @@ impl Solid {
 			.collect()
 	}
 
+	/// BikeCraft: the exact minimum distance to `other` (0 when they touch or overlap).
+	pub fn distance(&self, other: &Solid) -> Result<f64, Error> {
+		ffi::shape_distance(&self.inner, &other.inner).map_err(|e| Error::Boolean(e.what().to_string()))
+	}
+
+	/// BikeCraft: whether this is a valid solid whose shells are all closed.
+	pub fn is_closed(&self) -> Result<bool, Error> {
+		ffi::shape_is_closed_solid(&self.inner).map_err(|e| Error::Boolean(e.what().to_string()))
+	}
+
+	/// BikeCraft: the volume by adaptive Gauss-Kronrod integration span by span on
+	/// B-spline faces, to relative error `eps` per face. [`Solid::volume`] misses a loft
+	/// through many sections by up to 20 %.
+	pub fn volume_by_spans(&self, eps: f64) -> Result<f64, Error> {
+		ffi::shape_volume_by_spans(&self.inner, eps).map_err(|e| Error::Boolean(e.what().to_string()))
+	}
+
 	// ==================== Color accessors ====================
 
 	/// Read-only access to the per-face colormap.

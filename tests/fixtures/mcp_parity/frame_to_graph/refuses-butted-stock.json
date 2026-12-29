@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    }
+  },
+  "mode": "distinct_error",
+  "error": true,
+  "python_error": "BikeCraft tool failed. Check the inputs or local server log and retry.",
+  "rust_error": "Frame cannot be converted to a general graph: top_tube is a butted catalog tube (walls 0.5-0.7 mm), not a uniform wall; down_tube is a butted catalog tube (walls 0.5-0.7 mm), not a uniform wall"
+}

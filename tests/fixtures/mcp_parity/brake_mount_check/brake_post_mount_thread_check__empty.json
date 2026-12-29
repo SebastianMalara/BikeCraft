@@ -1,0 +1,46 @@
+{
+  "python_tool": "brake_post_mount_thread_check",
+  "arguments": {},
+  "expected": {
+    "check": "sram_rear_post_mount_complete_thread_depth",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 130,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=130",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "Post Mount Frame Specification"
+    },
+    "configuration": null,
+    "supported_configuration": "sram_rear_post_mount",
+    "applicable": false,
+    "published_thread_designation": "M6×1–6H",
+    "published_minimum_mm": 12.0,
+    "datum": "Axial span of continuous complete internal thread in each rear frame boss, excluding chamfer and incomplete thread runout.",
+    "bosses": {
+      "boss_1": {
+        "measurement": {
+          "depth_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      },
+      "boss_2": {
+        "measurement": {
+          "depth_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      }
+    },
+    "status": "unknown",
+    "scope": "Comparison of user-declared complete thread depth intervals only. Drilled hole depth, thread form, bolt engagement, bottoming, torque, geometry, compatibility and installation safety are outside this check."
+  }
+}

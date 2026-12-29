@@ -118,6 +118,18 @@ pub(super) fn build(mesh: &mut Builder, shape: &Shape) -> MeshResult {
         } => ring(mesh, saddle_sections),
         #[cfg(not(target_family = "wasm"))]
         Shape::JointFillet { sections, .. } => ring(mesh, sections),
+        #[cfg(not(target_family = "wasm"))]
+        Shape::Bored { base, .. } => build(mesh, base),
+        #[cfg(not(target_family = "wasm"))]
+        Shape::SolidLoft { sections } => solid_loft(mesh, sections),
+        #[cfg(not(target_family = "wasm"))]
+        Shape::SweptRevolution {
+            start_mm,
+            axis,
+            radial,
+            profile,
+            sweep_deg,
+        } => swept_revolution(mesh, *start_mm, *axis, *radial, profile, *sweep_deg),
     }
 }
 
@@ -142,9 +154,19 @@ fn prism(
     height: Vector,
     outline: &[Point2],
 ) -> MeshResult {
-    if outline.len() < 3 || crate::signed_area(outline) == 0. {
+    let area = crate::signed_area(outline);
+    if outline.len() < 3 || area == 0. {
         return Err("A prism needs a closed outline");
     }
+    // The cap triangulator ignores the winding but the walls follow it: make the
+    // outline counterclockwise. An extrusion against x cross y turns caps and walls
+    // inside out together, which the mesh's final volume sign corrects.
+    let outline: Vec<Point2> = if area < 0. {
+        outline.iter().rev().copied().collect()
+    } else {
+        outline.to_vec()
+    };
+    let outline = &outline;
     let at = |origin| {
         vec![outline
             .iter()
@@ -157,6 +179,88 @@ fn prism(
     face(mesh, &contours, &back, false)?;
     quad_sides(mesh, &front[0], &back[0], false);
     Ok(())
+}
+
+/// Rings of ellipse points joined strip by strip, the first and last section capped flat.
+#[cfg(not(target_family = "wasm"))]
+fn solid_loft(mesh: &mut Builder, sections: &[crate::EllipseSection]) -> MeshResult {
+    const POINTS: usize = 48;
+    if sections.len() < 2
+        || sections
+            .iter()
+            .any(|s| !(s.a.is_finite() && s.b.is_finite() && s.a > 0. && s.b > 0.))
+    {
+        return Err("A solid loft needs two or more ellipses with positive semi-axes");
+    }
+    let angles = || (0..POINTS).map(|i| TAU * i as f64 / POINTS as f64);
+    let rings: Vec<Vec<Vector>> = sections
+        .iter()
+        .map(|s| {
+            angles()
+                .map(|t| {
+                    let (u, v) = (s.a * t.cos(), s.b * t.sin());
+                    std::array::from_fn(|k| s.origin_mm[k] + s.axis_u[k] * u + s.axis_v[k] * v)
+                })
+                .collect()
+        })
+        .collect();
+    for pair in rings.windows(2) {
+        let (a, b) = (mesh.ring(&pair[0]), mesh.ring(&pair[1]));
+        mesh.strip(&a, &b, false);
+    }
+    let cap = |s: &crate::EllipseSection| -> Vec<Point2> {
+        angles().map(|t| [s.a * t.cos(), s.b * t.sin()]).collect()
+    };
+    let (first, last) = (&sections[0], &sections[sections.len() - 1]);
+    face(mesh, &[cap(first)], &[rings[0].clone()], true)?;
+    face(mesh, &[cap(last)], &[rings[rings.len() - 1].clone()], false)
+}
+
+/// The meridian polygon at each angle step, strips between consecutive copies and the
+/// polygon itself as the two end caps.
+#[cfg(not(target_family = "wasm"))]
+fn swept_revolution(
+    mesh: &mut Builder,
+    origin: Vector,
+    axis: Vector,
+    radial: Vector,
+    profile: &[Point2],
+    sweep_deg: f64,
+) -> MeshResult {
+    let sweep = sweep_deg.to_radians();
+    let area = crate::signed_area(profile);
+    if profile.len() < 3
+        || area == 0.
+        || !(sweep > 0. && sweep < TAU)
+        || profile.iter().any(|&[s, r]| !s.is_finite() || !r.is_finite() || r <= 0.)
+    {
+        return Err("Invalid swept revolution: the profile needs positive radii, clear of the axis");
+    }
+    // Counterclockwise in (axial, radial), whose normal is the sweep direction.
+    let outline: Vec<Point2> = if area < 0. {
+        profile.iter().rev().copied().collect()
+    } else {
+        profile.to_vec()
+    };
+    let (axis, radial) = (unit(axis)?, unit(radial)?);
+    let radius = outline.iter().map(|p| p[1]).fold(0., f64::max);
+    let steps = arc_steps(radius, sweep);
+    let rings: Vec<Vec<Vector>> = (0..=steps)
+        .map(|i| {
+            let turned = rotate(radial, axis, sweep * i as f64 / steps as f64);
+            outline
+                .iter()
+                .map(|&[s, r]| add(add(origin, scale(axis, s)), scale(turned, r)))
+                .collect()
+        })
+        .collect();
+    for pair in rings.windows(2) {
+        let (a, b) = (mesh.ring(&pair[0]), mesh.ring(&pair[1]));
+        mesh.strip(&a, &b, false);
+    }
+    let contours = [outline];
+    face(mesh, &contours, &[rings[0].clone()], true)?;
+    face(mesh, &contours, &[rings[steps].clone()], false)
 }
 
 fn revolution(mesh: &mut Builder, origin: Vector, axis: Vector, profile: &[Point2]) -> MeshResult {

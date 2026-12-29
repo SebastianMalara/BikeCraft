@@ -35,9 +35,13 @@ CARGO_ENCODED_RUSTFLAGS=$(RUSTFLAGS='-C link-arg=-static -C link-arg=-Wl,--allow
 export CARGO_ENCODED_RUSTFLAGS
 export CARGO_PROFILE_RELEASE_LTO=off
 cargo build --locked --release --target "$target" -p bikecraft-egui --bin bikecraft
+cargo build --manifest-path "$repo/Cargo.toml" --locked --release -p bikecraft-cli --bin bikecraft-cli \
+    --features step --target "$target" --target-dir "$CARGO_TARGET_DIR/cli"
 check_snapshot
 cp "$CARGO_TARGET_DIR/$target/release/bikecraft.exe" "$app/BikeCraft.exe"
-x86_64-w64-mingw32-objdump -p "$app/BikeCraft.exe" | awk '/DLL Name:/{print $3}' > "$kit/imports.txt"
+cp "$CARGO_TARGET_DIR/cli/$target/release/bikecraft-cli.exe" "$app/bikecraft-cli.exe"
+x86_64-w64-mingw32-objdump -p "$app/BikeCraft.exe" "$app/bikecraft-cli.exe" |
+    awk '/DLL Name:/{print $3}' | sort -u > "$kit/imports.txt"
 if grep -Ei '^(libgcc|libstdc|libwinpthread|libssp|libTK|TK)' "$kit/imports.txt"; then
     echo 'Unexpected non-system DLLs in portable build' >&2
     exit 1
@@ -78,5 +82,14 @@ if command -v makensis >/dev/null; then
     makensis -V2 -NOCD -DVERSION="$version" -DOUTPUT="$name-setup.exe" -DICON="$here/../icon/bikecraft.ico" \
         "$here/installer.nsi"
 fi
+unzip -q "$name.zip" -d "$stage/check"
+test -f "$stage/check/BikeCraft/BikeCraft.exe"
+test -f "$stage/check/BikeCraft/bikecraft-cli.exe"
+if command -v wine >/dev/null; then
+    BIKECRAFT_PACKAGE_ROOT="$stage/check/BikeCraft" BIKECRAFT_PACKAGE_VERSION="$version" \
+        "${BIKECRAFT_PACKAGE_PYTHON:-python3}" -m pytest -q -p no:cacheprovider \
+        "$repo/tests/test_egui_release_gate.py::test_packaged_cli_mcp"
+fi
+
 mv "$name"* "$out/"
 echo "Packages in $out"

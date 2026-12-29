@@ -1,0 +1,8 @@
+{
+  "arguments": {
+    "revision": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Revisione non trovata nell’archivio."
+}

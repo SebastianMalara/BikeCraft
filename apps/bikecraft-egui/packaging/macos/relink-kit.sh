@@ -29,9 +29,9 @@ stage_application_source() (
   git -C "$repo" archive --format=tar --output="$work/project.tar" "$revision"
   mkdir -p "$work/project"
   tar -xf "$work/project.tar" -C "$work/project"
-  cd "$work/project/apps/bikecraft-egui"
+  cd "$work/project"
   mkdir -p .cargo
-  cargo vendor --locked --versioned-dirs vendor/registry > .cargo/config.toml
+  cargo vendor --locked --sync apps/bikecraft-egui/Cargo.toml --versioned-dirs vendor/registry > .cargo/config.toml
   COPYFILE_DISABLE=1 tar -czf "$kit/BikeCraft-source.tar.gz" -C "$work/project" .
   printf '%s\n' "$revision" > "$kit/BikeCraft-revision.txt"
 )

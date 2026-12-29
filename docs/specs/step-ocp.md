@@ -70,8 +70,23 @@ esportabile nomina `geometry.tube_overrides.<tubo>`.
 
 An assembly with accessory mounts or cable fittings now resolves to a CAD
 plan (`project.cad_plan`, `project.cad_mesh`, native `project.cad_step`).
-The other attached sections (seating, drivetrain, brakes, fenders, pump,
-rack, cargo) are still refused by the plan and left out of the preview. The
+The seating, drivetrain, brakes, fenders, pump, rack and cargo sections are bodies
+of the native plan (`seating_<id>`, `drivetrain_<id>`, …); the web preview still
+leaves them out and names them. A fender shell is a partial revolution of its
+profile about the wheel axis, measured exactly by the kernel. The saddle is a ruled loft through
+its 49 ellipse sections with four Catmull-Rom steps between each pair of them
+(Python lofts a smooth solid; ruled through the 49 alone, the volume is 0.08 %
+short). Its STEP volume is checked against the exact volume of the ruled loft,
+`pi h ((a0 b0 + a1 b1) / 2 - (a1 - a0)(b1 - b0) / 6)` per pair of sections, within
+0.1 %, measured on the B-rep by the kernel's adaptive integral (the plain integral
+is up to 20 % low on such a loft, and a tessellation is 0.16 % low on a 1 mm
+saddle); its box, read from the sampled section curves of the B-rep (every
+coordinate of a ruled loft peaks on one), is checked against the section ellipses
+within 0.5 mm, as Python checks it. Against Python's saddle the agreement is a measured one, 0.04 % in
+volume and 0.012 mm at the worst corner for the default saddle, and the parity set
+holds two more saddles; a matching volume and box do not show that the two
+surfaces agree locally. Sections that are not parallel, aligned and advancing in
+one direction have no such volume and the STEP refuses them. The
 adapter is [`cad/features.rs`](../../crates/bikecraft-core/src/cad/features.rs);
 it reads the same resolved rows as the drawing and the workshop.
 

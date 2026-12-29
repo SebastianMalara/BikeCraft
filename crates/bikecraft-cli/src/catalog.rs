@@ -1,17 +1,40 @@
-use std::{collections::BTreeMap, fmt::Write};
+use std::{collections::BTreeMap, fmt::Write, sync::LazyLock};
 
+use base64::{
+    alphabet,
+    engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig},
+    Engine as _,
+};
+use bikecraft_core::{catalog_stay::PairAxis, models::Tube};
+use bikecraft_host::asset_verify::{validate_metadata, MAX_ASSET_BYTES};
 use icu_casemap::CaseMapper;
+use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::{
     engine::{Engine, ToolResult},
-    registry::Arguments,
+    registry::{Arguments, INVALID_ARGUMENTS},
 };
 
 pub fn call(engine: &Engine, name: &str, operation: &str, args: &Arguments) -> ToolResult {
     let catalog = &engine.catalog;
     match name {
+        "catalog_validate" => {
+            let candidate = &args["payload"];
+            validate_candidate(candidate)?;
+            Ok(
+                json!({"valid":true,"components":rows(candidate,"components").len(),
+                "tubes":rows(candidate,"tubes").len(),"sources":rows(candidate,"sources").len()}),
+            )
+        }
+        "catalog_source_verify" => verify_source(
+            args.get("catalog").unwrap_or(catalog),
+            args["source_id"].as_str().expect("validated source ID"),
+            args["content_base64"]
+                .as_str()
+                .expect("validated base64 field"),
+        ),
         "catalog_search" => search(catalog, args),
         "catalog_sources" => Ok(json!({
             "sources": catalog["sources"],
@@ -27,6 +50,139 @@ pub fn call(engine: &Engine, name: &str, operation: &str, args: &Arguments) -> T
 
 fn rows<'a>(value: &'a Value, name: &str) -> &'a [Value] {
     value[name].as_array().map_or(&[], Vec::as_slice)
+}
+
+static CATALOG_SCHEMA: LazyLock<jsonschema::Validator> = LazyLock::new(|| {
+    let schema =
+        serde_json::from_str(include_str!("catalog.schema.json")).expect("catalog schema JSON");
+    jsonschema::options()
+        .with_draft(jsonschema::Draft::Draft202012)
+        .should_validate_formats(true)
+        .build(&schema)
+        .expect("catalog schema")
+});
+
+fn validate_candidate(catalog: &Value) -> Result<(), &'static str> {
+    if !CATALOG_SCHEMA.is_valid(catalog) || catalog["schema_version"].as_u64() != Some(1) {
+        return Err(INVALID_ARGUMENTS);
+    }
+    bikecraft_core::catalog::validate(catalog).map_err(|_| INVALID_ARGUMENTS)?;
+    for tube in rows(catalog, "tubes") {
+        let tube = Tube::deserialize(tube).map_err(|_| INVALID_ARGUMENTS)?;
+        tube.validate().map_err(|_| INVALID_ARGUMENTS)?;
+    }
+    for component in rows(catalog, "components") {
+        let asset = &component["asset"];
+        if (component["geometry_quality"] == "exact_asset") == asset.is_null() {
+            return Err(INVALID_ARGUMENTS);
+        }
+        if !asset.is_null() {
+            validate_metadata(asset).map_err(|_| INVALID_ARGUMENTS)?;
+        }
+        if component["geometry_quality"] == "envelope"
+            && !component["envelope_mm"]
+                .as_array()
+                .is_some_and(|dims| dims.iter().all(|n| n.as_f64().is_some_and(|n| n > 0.)))
+        {
+            return Err(INVALID_ARGUMENTS);
+        }
+        let drivetrain = &component["drivetrain"];
+        if drivetrain["ratios"]
+            .as_array()
+            .zip(drivetrain["gear_count"].as_u64())
+            .is_some_and(|(ratios, count)| ratios.len() as u64 != count)
+        {
+            return Err(INVALID_ARGUMENTS);
+        }
+    }
+    for stay in rows(&catalog["bent_stays"], "records") {
+        validate_bent_stay(stay)?;
+    }
+    Ok(())
+}
+
+fn validate_bent_stay(stay: &Value) -> Result<(), &'static str> {
+    let bends = rows(stay, "bends");
+    let pair = &stay["pair_axis"];
+    if bends.is_empty() == pair.is_null() {
+        return Err(INVALID_ARGUMENTS);
+    }
+    let last = if let Some(first) = bends.first() {
+        if first["turn"] != 1
+            || bends
+                .windows(2)
+                .any(|w| w[0]["from_tip_mm"].as_f64() >= w[1]["from_tip_mm"].as_f64())
+        {
+            return Err(INVALID_ARGUMENTS);
+        }
+        bends[bends.len() - 1]["from_tip_mm"].as_f64()
+    } else {
+        let pair = PairAxis::deserialize(pair).map_err(|_| INVALID_ARGUMENTS)?;
+        pair.validate().map_err(|_| INVALID_ARGUMENTS)?;
+        pair.bends.last().map(|bend| bend.station_mm)
+    };
+    let minor = stay["od_mm"]
+        .as_f64()
+        .or_else(|| {
+            stay["oval_mm"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_f64)
+                .reduce(f64::min)
+        })
+        .ok_or(INVALID_ARGUMENTS)?;
+    let wall = stay["wall_mm"].as_f64().ok_or(INVALID_ARGUMENTS)?;
+    let butt = stay["butt_wall_mm"].as_f64();
+    if last
+        .zip(stay["length_mm"].as_f64())
+        .is_some_and(|(last, length)| last >= length)
+        || 2. * wall >= minor
+        || butt.is_some_and(|wall| 2. * wall >= minor)
+        || butt.is_some() != stay["butt_length_mm"].as_f64().is_some()
+    {
+        return Err(INVALID_ARGUMENTS);
+    }
+    Ok(())
+}
+
+pub(crate) const MAX_SUPPLIED_BASE64_BYTES: usize = 4 * MAX_ASSET_BYTES.div_ceil(3);
+
+pub(crate) fn supplied_bytes(content: &str) -> Result<Vec<u8>, &'static str> {
+    const LIMIT: &str = "Supplied content exceeds the supported size limit";
+    const BASE64: GeneralPurpose = GeneralPurpose::new(
+        &alphabet::STANDARD,
+        GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true),
+    );
+    if content.len() > MAX_SUPPLIED_BASE64_BYTES {
+        return Err(LIMIT);
+    }
+    let decoded = BASE64
+        .decode(content)
+        .map_err(|_| "Supplied content must be valid base64")?;
+    if decoded.len() > MAX_ASSET_BYTES {
+        return Err(LIMIT);
+    }
+    Ok(decoded)
+}
+
+fn verify_source(catalog: &Value, id: &str, content: &str) -> ToolResult {
+    let bytes = supplied_bytes(content)?;
+    validate_candidate(catalog)?;
+    let source = rows(catalog, "sources")
+        .iter()
+        .find(|source| source["id"] == id)
+        .ok_or("Unknown catalog source")?;
+    let expected = source["sha256"]
+        .as_str()
+        .ok_or("Source has no recorded digest to verify")?;
+    let digest = bikecraft_host::json::sha256_hex(&bytes);
+    if digest != expected {
+        return Err("Source SHA-256 does not match catalog");
+    }
+    Ok(
+        json!({"source_id":id,"sha256":digest,"bytes":bytes.len(),"verified":true,
+        "scope":"Supplied bytes only; no live URL or rights verification."}),
+    )
 }
 
 struct Range<'a> {

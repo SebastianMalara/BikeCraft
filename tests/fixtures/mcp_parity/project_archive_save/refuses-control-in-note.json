@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "note": "two\nlines"
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "An archive note can contain up to 120 characters, without line breaks or control characters."
+}

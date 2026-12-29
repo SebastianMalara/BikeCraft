@@ -1,0 +1,9 @@
+{
+  "python_tool": "brake_boss_spacing_check",
+  "arguments": {
+    "uncertainty_mm": 0.1,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "uncertainty_mm requires spacing_mm"
+}

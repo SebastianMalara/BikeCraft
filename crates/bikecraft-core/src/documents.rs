@@ -1,7 +1,8 @@
 use crate::{models, CoreError, CoreResult};
 use serde_json::{json, Map, Value};
 
-pub(crate) const FIELDS: &[&str] = &[
+/// Frame geometry fields, including fields omitted when their optional value is absent.
+pub const FIELDS: &[&str] = &[
     "name",
     "reach",
     "stack",

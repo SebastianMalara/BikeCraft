@@ -1,0 +1,14 @@
+{
+  "arguments": {
+    "payload": {
+      "$file": "src/bikecraft/data/catalog.json"
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "valid": true,
+    "components": 1887,
+    "tubes": 203,
+    "sources": 777
+  }
+}

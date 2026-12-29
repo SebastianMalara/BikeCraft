@@ -1,0 +1,18 @@
+{
+  "python_tool": "brake_is_fork_hole_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "spacing": {
+      "value_mm": 51.0,
+      "uncertainty_mm": 0.02,
+      "evidence": "caliper and surface plate"
+    },
+    "lower_bore": {
+      "value_mm": 6.3,
+      "uncertainty_mm": 0.02,
+      "evidence": ""
+    }
+  },
+  "expected": null,
+  "expected_error": "evidence must be a non-empty description of at most 500 characters"
+}

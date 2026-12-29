@@ -1,0 +1,7 @@
+{
+  "python_tool": "build_job_cancel",
+  "rust_tool": "build_job_cancel",
+  "mode": "contract",
+  "job": "build_job_start",
+  "arguments": {}
+}

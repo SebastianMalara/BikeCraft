@@ -1,0 +1,1094 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    }
+  },
+  "expected": {
+    "joints": {
+      "joints": [
+        {
+          "id": "seat_bb",
+          "members": [
+            "seat_tube",
+            "bb_shell"
+          ],
+          "materials": [],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": [],
+          "angle_deg": 90.0,
+          "wall_mm": 0.8,
+          "notes": []
+        },
+        {
+          "id": "top_head",
+          "members": [
+            "top_tube",
+            "head_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": [],
+          "angle_deg": 82.76861880928509,
+          "wall_mm": 0.678251312252782,
+          "notes": []
+        },
+        {
+          "id": "top_seat",
+          "members": [
+            "top_tube",
+            "seat_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": [],
+          "angle_deg": 83.26861880928509,
+          "wall_mm": 0.7,
+          "notes": []
+        },
+        {
+          "id": "down_head",
+          "members": [
+            "down_tube",
+            "head_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": [],
+          "angle_deg": 59.441427261849974,
+          "wall_mm": 0.7,
+          "notes": []
+        },
+        {
+          "id": "down_bb_seat",
+          "members": [
+            "down_tube",
+            "bb_shell",
+            "seat_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": [],
+          "angle_deg": 90.0,
+          "wall_mm": 0.7,
+          "notes": []
+        }
+      ],
+      "basis": "Fabrication notes for planning the joints, not a structural assessment."
+    },
+    "schema_version": 1,
+    "project": "Strada",
+    "source_id": "user-project",
+    "units": {
+      "length": "mm",
+      "angle": "deg"
+    },
+    "setup": {
+      "origin": "bb",
+      "tilt_deg": 0.0,
+      "head_lower_extension_mm": 0.0,
+      "head_upper_extension_mm": 0.0,
+      "head_top_allowance_mm": 0.0,
+      "head_bottom_allowance_mm": 0.0,
+      "bb_left_allowance_mm": 0.0,
+      "bb_drive_allowance_mm": 0.0
+    },
+    "coordinate_system": "X forward, Y rider-left, Z up before fixture tilt; positive tilt raises the forward direction",
+    "fixture": {
+      "points": [
+        {
+          "id": "bb_center",
+          "point_mm": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "basis": "frame_axis"
+        },
+        {
+          "id": "bb_left",
+          "point_mm": [
+            0.0,
+            34.0,
+            0.0
+          ],
+          "basis": "nominal_shell_face"
+        },
+        {
+          "id": "bb_drive",
+          "point_mm": [
+            0.0,
+            -34.0,
+            0.0
+          ],
+          "basis": "nominal_shell_face"
+        },
+        {
+          "id": "rear_axle",
+          "point_mm": [
+            -403.9801975344831,
+            0.0,
+            70.0
+          ],
+          "basis": "frame_axis"
+        },
+        {
+          "id": "rear_left",
+          "point_mm": [
+            -403.9801975344831,
+            71.0,
+            70.0
+          ],
+          "basis": "nominal_old_plane"
+        },
+        {
+          "id": "rear_drive",
+          "point_mm": [
+            -403.9801975344831,
+            -71.0,
+            70.0
+          ],
+          "basis": "nominal_old_plane"
+        },
+        {
+          "id": "head_lower",
+          "point_mm": [
+            425.9320386611831,
+            0.0,
+            421.11733416517507
+          ],
+          "basis": "tube_face_center"
+        },
+        {
+          "id": "head_upper",
+          "point_mm": [
+            385.0,
+            0.0,
+            555.0
+          ],
+          "basis": "tube_face_center"
+        },
+        {
+          "id": "head_lower_support",
+          "point_mm": [
+            425.9320386611831,
+            0.0,
+            421.11733416517507
+          ],
+          "basis": "setup_offset"
+        },
+        {
+          "id": "head_upper_support",
+          "point_mm": [
+            385.0,
+            0.0,
+            555.0
+          ],
+          "basis": "setup_offset"
+        },
+        {
+          "id": "seat_top",
+          "point_mm": [
+            -142.0076723519614,
+            0.0,
+            479.40986743409655
+          ],
+          "basis": "tube_end_center"
+        },
+        {
+          "id": "top_seat_joint",
+          "point_mm": [
+            -130.64705856380448,
+            0.0,
+            441.05707803936883
+          ],
+          "basis": "tube_centerline_joint"
+        },
+        {
+          "id": "top_head_joint",
+          "point_mm": [
+            392.3092926180684,
+            0.0,
+            531.0923811009241
+          ],
+          "basis": "tube_centerline_joint"
+        }
+      ],
+      "settings": [
+        {
+          "id": "bb_drop_frame",
+          "value": 70.0,
+          "unit": "mm"
+        },
+        {
+          "id": "rear_horizontal_frame",
+          "value": 403.9801975344831,
+          "unit": "mm"
+        },
+        {
+          "id": "rear_old",
+          "value": 142.0,
+          "unit": "mm"
+        },
+        {
+          "id": "bb_width",
+          "value": 68.0,
+          "unit": "mm"
+        },
+        {
+          "id": "head_angle_frame",
+          "value": 73.0,
+          "unit": "deg"
+        },
+        {
+          "id": "seat_chord_frame",
+          "value": 73.5,
+          "unit": "deg"
+        },
+        {
+          "id": "seat_upper_tangent_frame",
+          "value": 73.5,
+          "unit": "deg"
+        },
+        {
+          "id": "head_axis_fixture",
+          "value": 73.0,
+          "unit": "deg"
+        },
+        {
+          "id": "seat_chord_fixture",
+          "value": 73.5,
+          "unit": "deg"
+        },
+        {
+          "id": "seat_upper_tangent_fixture",
+          "value": 73.5,
+          "unit": "deg"
+        }
+      ]
+    },
+    "cutlist": {
+      "members": [
+        {
+          "id": "top_tube",
+          "basis": "catalog_stock",
+          "center_to_center_mm": 530.6502624505564,
+          "developed_length_mm": 530.6502624505564,
+          "stock": {
+            "code": "ZONL12670",
+            "source": "columbus-2021",
+            "length_mm": 670.0,
+            "trim_start_mm": 15.0,
+            "trim_end_mm": 124.3497375494436,
+            "reversed": false,
+            "fixed_layout": true
+          },
+          "cuts": [
+            {
+              "joint": "top_seat",
+              "status": "incomplete",
+              "outer_depth_mm": [
+                0.03888417191588269,
+                16.464755126138932
+              ],
+              "inner_depth_mm": [
+                0.18538260819477625,
+                16.382135315747274
+              ],
+              "max_entry_mm": 0.0,
+              "method": null,
+              "kind": "miter",
+              "gap_mm": 0.0
+            },
+            {
+              "joint": "top_head",
+              "status": "lateral_contact",
+              "outer_depth_mm": [
+                19.228885006020757,
+                28.428967170653937
+              ],
+              "inner_depth_mm": [
+                19.740777568890614,
+                28.360899653711265
+              ],
+              "max_entry_mm": 0.0,
+              "centre_deg": 5.998321395462997e-15,
+              "method": null,
+              "kind": "miter",
+              "gap_mm": 0.0
+            }
+          ],
+          "finished": null
+        },
+        {
+          "id": "down_tube",
+          "basis": "catalog_stock",
+          "center_to_center_mm": 615.99994563258,
+          "developed_length_mm": 615.99994563258,
+          "stock": {
+            "code": "ZONA12750",
+            "source": "columbus-2021",
+            "length_mm": 750.0,
+            "trim_start_mm": 10.0,
+            "trim_end_mm": 124.00005436742003,
+            "reversed": false,
+            "fixed_layout": true
+          },
+          "cuts": [
+            {
+              "joint": "down_bb_seat",
+              "status": "lateral_contact",
+              "outer_depth_mm": [
+                6.244997998398395,
+                28.135924077266985
+              ],
+              "inner_depth_mm": [
+                8.069076774947675,
+                27.714347088073147
+              ],
+              "max_entry_mm": 0.0,
+              "centre_deg": -89.99999999999996,
+              "method": null,
+              "kind": "miter",
+              "gap_mm": 0.0
+            },
+            {
+              "joint": "down_head",
+              "status": "target_end_contact",
+              "outer_depth_mm": [
+                17.748240632007967,
+                39.21872006076604
+              ],
+              "inner_depth_mm": [
+                18.469171016138556,
+                39.53476860975679
+              ],
+              "max_entry_mm": 0.0,
+              "centre_deg": 1.2330393504000974e-14,
+              "method": null,
+              "kind": "miter",
+              "gap_mm": 0.0
+            }
+          ],
+          "phase_deg": -89.99999999999997,
+          "outer_edges_mm": [
+            568.8884632879367,
+            573.094407372714
+          ],
+          "finished": {
+            "pointwise_span_mm": [
+              566.1753022076164,
+              583.3996920194983
+            ],
+            "axial_envelope_mm": 592.0067070021736,
+            "outer_top_span_mm": 568.8884632879367,
+            "outer_bottom_span_mm": 573.094407372714,
+            "sample_step_deg": 0.5
+          },
+          "lengths": {
+            "center_to_center_mm": 615.99994563258,
+            "finished_mm": 592.0067070021736,
+            "cut_mm": 592.0067070021736,
+            "end_depths_mm": [
+              0.0,
+              0.0
+            ],
+            "rough_cut_mm": 603.0,
+            "filing_allowance_mm": 10.0
+          }
+        },
+        {
+          "id": "seat_tube",
+          "basis": "study_geometry",
+          "center_to_center_mm": 500.00000000000006,
+          "developed_length_mm": 500.00000000000006,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [
+            {
+              "joint": "seat_bb",
+              "status": "lateral_contact",
+              "outer_depth_mm": [
+                13.982489048806725,
+                20.0
+              ],
+              "inner_depth_mm": [
+                14.756354563373707,
+                20.0
+              ],
+              "max_entry_mm": 0.0,
+              "centre_deg": -89.99999999999999,
+              "method": null,
+              "kind": "miter",
+              "gap_mm": 0.0
+            }
+          ],
+          "outer_edges_mm": [
+            486.01751095119334,
+            486.01751095119334
+          ],
+          "finished": null,
+          "lengths": {
+            "center_to_center_mm": 500.00000000000006,
+            "finished_mm": 486.01751095119334,
+            "cut_mm": 486.01751095119334,
+            "end_depths_mm": [
+              0.0,
+              0.0
+            ],
+            "rough_cut_mm": 492.0,
+            "filing_allowance_mm": 5.0
+          }
+        },
+        {
+          "id": "head_tube",
+          "basis": "declared_dimension",
+          "center_to_center_mm": 140.0,
+          "developed_length_mm": 140.0,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [],
+          "finished": null,
+          "lengths": {
+            "center_to_center_mm": 140.0,
+            "finished_mm": 140.0,
+            "cut_mm": 140.0,
+            "end_depths_mm": [
+              0.0,
+              0.0
+            ],
+            "allowance_mm": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "bb_shell",
+          "basis": "declared_dimension",
+          "center_to_center_mm": 68.0,
+          "developed_length_mm": 68.0,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [],
+          "finished": null,
+          "lengths": {
+            "center_to_center_mm": 68.0,
+            "finished_mm": 68.0,
+            "cut_mm": 68.0,
+            "end_depths_mm": [
+              0.0,
+              0.0
+            ],
+            "allowance_mm": [
+              0.0,
+              0.0
+            ]
+          }
+        },
+        {
+          "id": "chainstay_left",
+          "basis": "study_geometry",
+          "center_to_center_mm": 397.7820937070515,
+          "developed_length_mm": 397.841896852772,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [],
+          "finished": null
+        },
+        {
+          "id": "chainstay_drive",
+          "basis": "study_geometry",
+          "center_to_center_mm": 397.7820937070515,
+          "developed_length_mm": 397.841896852772,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [],
+          "finished": null
+        },
+        {
+          "id": "seatstay_left",
+          "basis": "study_geometry",
+          "center_to_center_mm": 464.33743120997536,
+          "developed_length_mm": 464.33743120997536,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [],
+          "finished": null
+        },
+        {
+          "id": "seatstay_drive",
+          "basis": "study_geometry",
+          "center_to_center_mm": 464.33743120997536,
+          "developed_length_mm": 464.33743120997536,
+          "stock": {
+            "code": null,
+            "source": null,
+            "length_mm": null,
+            "trim_start_mm": null,
+            "trim_end_mm": null,
+            "reversed": null
+          },
+          "cuts": [],
+          "finished": null
+        }
+      ],
+      "diagnostics": []
+    },
+    "inspection": {
+      "design": [
+        {
+          "id": "head_angle",
+          "unit": "deg",
+          "value": 73.0
+        },
+        {
+          "id": "seat_angle",
+          "unit": "deg",
+          "value": 73.5
+        },
+        {
+          "id": "reach",
+          "unit": "mm",
+          "value": 385.0
+        },
+        {
+          "id": "stack",
+          "unit": "mm",
+          "value": 555.0
+        },
+        {
+          "id": "chainstay",
+          "unit": "mm",
+          "value": 410.0
+        },
+        {
+          "id": "bb_drop",
+          "unit": "mm",
+          "value": 70.0
+        },
+        {
+          "id": "rear_left",
+          "unit": "mm",
+          "value": 71.0
+        },
+        {
+          "id": "rear_right",
+          "unit": "mm",
+          "value": 71.0
+        }
+      ],
+      "records": []
+    },
+    "limitations": [
+      "Generic fixture datums and nominal bearing faces; validate real tools and support surfaces.",
+      "Developed centreline and stock trim are distinct from the sampled post-cut axial envelope.",
+      "Finished values require two usable sampled cuts. The secondary seat tube relief and welding allowance are not included.",
+      "Cut length = finished length + each end's lug socket depth or sleeve overlap; a fit-up gap shortens both. Butting is checked against the resolved wall stations of catalogue and custom stock.",
+      "Head tube and BB shell cut lengths add the facing and reaming allowance; their finished lengths stay the declared dimensions."
+    ],
+    "member_masses": {
+      "members": [
+        {
+          "member": "head_tube",
+          "volume_mm3": 84446.01052849364,
+          "volume_source": "frustum_with_bore",
+          "basis": "unavailable",
+          "excluded": [
+            "facing_reaming_machining"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "unknown_material_density",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "seat_left",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "seat_drive",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "chain_left",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        },
+        {
+          "member": "chain_drive",
+          "volume_mm3": null,
+          "volume_source": null,
+          "basis": "unavailable",
+          "excluded": [
+            "mitres",
+            "dropout_flanges"
+          ],
+          "material": null,
+          "material_source": "unknown",
+          "density_g_cm3": null,
+          "density_basis": null,
+          "mass_g": null,
+          "unavailable_reason": "no_rear_triangle_stays",
+          "stock_alloy": null,
+          "stock_code": null,
+          "stock_source": null,
+          "conflict": null
+        }
+      ],
+      "subtotal_mass_g": null,
+      "missing_count": 5,
+      "exclusions": [
+        "bb_shell",
+        "legacy_yoke",
+        "longtail_second_row",
+        "tandem_rails",
+        "other_extra_tubes"
+      ],
+      "fitted_extras_outside_subtotal": []
+    },
+    "stock_plan": {
+      "kerf_mm": 2.5,
+      "specs": [
+        "ZONL12670",
+        "ZONA12750"
+      ],
+      "pieces": [
+        {
+          "id": "B1",
+          "spec": "ZONA12750",
+          "source": "buy",
+          "length_mm": 750.0,
+          "cuts": [
+            {
+              "member": "down_tube",
+              "from_mm": 11.244997998398397,
+              "to_mm": 614.2449979983984,
+              "finished_mm": [
+                16.244997998398397,
+                608.251705000572
+              ],
+              "reversed": false
+            }
+          ],
+          "offcut_mm": 133.2550020016016
+        },
+        {
+          "id": "B2",
+          "spec": "ZONL12670",
+          "source": "buy",
+          "length_mm": 670.0,
+          "cuts": [
+            {
+              "member": "top_tube",
+              "from_mm": 15.0,
+              "to_mm": 545.6502624505564,
+              "reversed": false
+            }
+          ],
+          "offcut_mm": 121.8497375494436
+        }
+      ],
+      "buy": [],
+      "unplanned": [
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "seat_tube",
+              "to_mm": 492.0,
+              "reversed": false
+            }
+          ]
+        },
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "head_tube",
+              "to_mm": 140.0,
+              "reversed": false
+            }
+          ]
+        },
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "bb_shell",
+              "to_mm": 68.0,
+              "reversed": false
+            }
+          ]
+        },
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "chainstay_left",
+              "to_mm": 397.841896852772,
+              "reversed": false
+            }
+          ]
+        },
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "chainstay_drive",
+              "to_mm": 397.841896852772,
+              "reversed": false
+            }
+          ]
+        },
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "seatstay_left",
+              "to_mm": 464.33743120997536,
+              "reversed": false
+            }
+          ]
+        },
+        {
+          "spec": "",
+          "source": "no_stock",
+          "cuts": [
+            {
+              "member": "seatstay_drive",
+              "to_mm": 464.33743120997536,
+              "reversed": false
+            }
+          ]
+        }
+      ]
+    },
+    "bb_shell": {
+      "standard": null,
+      "width_mm": 68.0,
+      "od_mm": 40.0,
+      "bore_mm": null,
+      "warning": "Generic bottom bracket shell envelope only; thread, interface and compatibility are not verified."
+    },
+    "venting": {
+      "tubes": [
+        {
+          "tube": "top_tube",
+          "sealed": true,
+          "source": "inferred",
+          "vented_by": [],
+          "heat_methods": [],
+          "proposal": {
+            "guide": {
+              "id": "vent-top-tube",
+              "tube": "top_tube",
+              "kind": "port",
+              "length_mm": 2.0,
+              "width_mm": 2.0,
+              "channels": 1,
+              "stand_off_mm": 0,
+              "fitting": "vent",
+              "placement": {
+                "reference": "start",
+                "offset_mm": 22.464755126138932,
+                "around": "angle",
+                "angle_deg": 180
+              }
+            },
+            "hidden": "underside_near_joint"
+          }
+        },
+        {
+          "tube": "down_tube",
+          "sealed": true,
+          "source": "inferred",
+          "vented_by": [],
+          "heat_methods": [],
+          "proposal": {
+            "guide": {
+              "id": "vent-down-tube",
+              "tube": "bb_shell",
+              "kind": "port",
+              "length_mm": 2.0,
+              "width_mm": 2.0,
+              "channels": 1,
+              "stand_off_mm": 0,
+              "fitting": "vent",
+              "placement": {
+                "reference": "joint",
+                "joint": "bb",
+                "offset_mm": 0,
+                "around": "angle",
+                "angle_deg": 42.44142726184998
+              }
+            },
+            "hidden": "inside_down_tube_footprint"
+          }
+        },
+        {
+          "tube": "seat_tube",
+          "sealed": false,
+          "source": "inferred",
+          "vented_by": [],
+          "heat_methods": []
+        },
+        {
+          "tube": "head_tube",
+          "sealed": false,
+          "source": "inferred",
+          "vented_by": [],
+          "heat_methods": []
+        }
+      ],
+      "unvented": [
+        "top_tube",
+        "down_tube"
+      ],
+      "uncertain": [],
+      "proposed_vents": [
+        {
+          "id": "vent-top-tube",
+          "tube": "top_tube",
+          "kind": "port",
+          "length_mm": 2.0,
+          "width_mm": 2.0,
+          "channels": 1,
+          "stand_off_mm": 0,
+          "fitting": "vent",
+          "placement": {
+            "reference": "start",
+            "offset_mm": 22.464755126138932,
+            "around": "angle",
+            "angle_deg": 180
+          }
+        },
+        {
+          "id": "vent-down-tube",
+          "tube": "bb_shell",
+          "kind": "port",
+          "length_mm": 2.0,
+          "width_mm": 2.0,
+          "channels": 1,
+          "stand_off_mm": 0,
+          "fitting": "vent",
+          "placement": {
+            "reference": "joint",
+            "joint": "bb",
+            "offset_mm": 0,
+            "around": "angle",
+            "angle_deg": 42.44142726184998
+          }
+        }
+      ],
+      "low_points": [
+        {
+          "tube": "bb_shell",
+          "station_mm": 34.0,
+          "surface_mm": [
+            2.4492935982947065e-15,
+            0.0,
+            -20.0
+          ],
+          "drains": [],
+          "proposal": {
+            "id": "drain-bb-shell",
+            "tube": "bb_shell",
+            "kind": "port",
+            "length_mm": 4.0,
+            "width_mm": 4.0,
+            "channels": 1,
+            "stand_off_mm": 0,
+            "fitting": "drain",
+            "placement": {
+              "reference": "joint",
+              "joint": "bb",
+              "offset_mm": 0.0,
+              "around": "angle",
+              "angle_deg": 180
+            }
+          }
+        },
+        {
+          "tube": "seat_tube",
+          "station_mm": 28.0,
+          "surface_mm": [
+            -21.663551860324997,
+            1.751244922780715e-15,
+            22.7855331470433
+          ],
+          "drains": [],
+          "proposal": {
+            "id": "drain-seat-tube",
+            "tube": "seat_tube",
+            "kind": "port",
+            "length_mm": 4.0,
+            "width_mm": 4.0,
+            "channels": 1,
+            "stand_off_mm": 0,
+            "fitting": "drain",
+            "placement": {
+              "reference": "start",
+              "offset_mm": 28.0,
+              "around": "angle",
+              "angle_deg": 180
+            }
+          }
+        }
+      ],
+      "proposed_drains": [
+        {
+          "id": "drain-bb-shell",
+          "tube": "bb_shell",
+          "kind": "port",
+          "length_mm": 4.0,
+          "width_mm": 4.0,
+          "channels": 1,
+          "stand_off_mm": 0,
+          "fitting": "drain",
+          "placement": {
+            "reference": "joint",
+            "joint": "bb",
+            "offset_mm": 0.0,
+            "around": "angle",
+            "angle_deg": 180
+          }
+        },
+        {
+          "id": "drain-seat-tube",
+          "tube": "seat_tube",
+          "kind": "port",
+          "length_mm": 4.0,
+          "width_mm": 4.0,
+          "channels": 1,
+          "stand_off_mm": 0,
+          "fitting": "drain",
+          "placement": {
+            "reference": "start",
+            "offset_mm": 28.0,
+            "around": "angle",
+            "angle_deg": 180
+          }
+        }
+      ],
+      "warnings": []
+    },
+    "drilling": {
+      "holes": []
+    }
+  }
+}

@@ -17,6 +17,10 @@ const PROTOTYPE_CASES: [&str; 11] = [
     "rect-taper-bend",
 ];
 
+/// The sections a build that does not model the fenders (the web build's case
+/// for every section) leaves out.
+const WITHOUT_FENDERS: &[&str] = &["seating", "drivetrain", "brakes", "pump", "rack", "cargo"];
+
 fn resources() -> Resources {
     let catalog =
         serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
@@ -225,47 +229,490 @@ fn preview_operation_matches_typed_buffers_and_preserves_paint() {
 
 #[test]
 fn preview_leaves_out_attached_geometry_while_the_plan_stays_strict() {
+    cad::with_modelled_sections(WITHOUT_FENDERS, || {
+        let resources = resources();
+        let mut document: Value =
+            serde_json::from_str(include_str!("../../../examples/gravel-mass.json")).unwrap();
+        document["fenders"] = json!({"front": {"inner_width_mm": 60}});
+        let refused = cad::plan(&document, cad::Space::Ground, &resources).unwrap_err();
+        assert!(
+            refused.message.contains("Remove other attached geometry"),
+            "{}",
+            refused.message
+        );
+
+        let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+        assert_eq!(mesh.omitted, ["fenders"]);
+        for prefix in ["top_tube", "front_wheel_", "rear_wheel_", "front_end_fork"] {
+            assert!(
+                mesh.bodies.iter().any(|b| b.id.starts_with(prefix)),
+                "{prefix}"
+            );
+        }
+        let mut bare = document.clone();
+        for key in &mesh.omitted {
+            bare.as_object_mut().unwrap().remove(key);
+        }
+        let reference = cad::preview_mesh(&bare, cad::Space::Ground, &resources).unwrap();
+        assert!(reference.omitted.is_empty());
+        assert_eq!(mesh.bodies, reference.bodies);
+        let wire = bikecraft_host::run(
+            "project.cad_mesh",
+            json!({"document": document}),
+            &resources,
+        )
+        .unwrap();
+        assert_eq!(wire["omitted"], json!(["fenders"]));
+
+        let mut obj = Vec::new();
+        cad::write_obj(&mesh, &mut obj).unwrap();
+        let obj = String::from_utf8(obj).unwrap();
+        assert!(
+            obj.lines().nth(1) == Some("# Not included: fenders"),
+            "{obj:.200}"
+        );
+    });
+}
+
+#[test]
+fn the_plan_builds_the_drivetrain_as_python_names_and_paints_it() {
     let resources = resources();
     let mut document: Value =
-        serde_json::from_str(include_str!("../../../examples/gravel-mass.json")).unwrap();
-    document["cargo"] = json!({"frame_bag": {"width_mm": 64, "gap_mm": 12}});
-    let refused = cad::plan(&document, cad::Space::Ground, &resources).unwrap_err();
-    assert!(
-        refused.message.contains("Remove other attached geometry"),
-        "{}",
-        refused.message
-    );
+        serde_json::from_str(include_str!("../../../examples/gravel-drivetrain.json")).unwrap();
+    document.as_object_mut().unwrap().remove("seating");
+    // The strict plan takes a drivetrain now: its bodies are `drivetrain_<id>`.
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(plan.omitted.is_empty());
+    let drivetrain: Vec<_> = plan
+        .bodies
+        .iter()
+        .filter(|b| b.name.starts_with("drivetrain_"))
+        .collect();
+    for name in [
+        "drivetrain_spindle",
+        "drivetrain_chainring_0",
+        "drivetrain_cog_0",
+        "drivetrain_crank_left",
+        "drivetrain_pedal_right",
+    ] {
+        assert!(drivetrain.iter().any(|b| b.name == name), "{name}");
+    }
+    assert!(drivetrain
+        .iter()
+        .all(|b| b.color.as_deref() == Some("#63766a")));
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("Chainrings and cogs are hollow")));
+    // A section the plan does not model is still refused whole.
+    let mut with_fenders = document.clone();
+    with_fenders["fenders"] = json!({"front": {"inner_width_mm": 60}});
+    cad::with_modelled_sections(WITHOUT_FENDERS, || {
+        assert!(cad::plan(&with_fenders, cad::Space::Ground, &resources).is_err());
+    });
+}
 
-    let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
-    assert_eq!(mesh.omitted, ["seating", "drivetrain", "cargo"]);
-    for prefix in ["top_tube", "front_wheel_", "rear_wheel_", "front_end_fork"] {
-        assert!(
-            mesh.bodies.iter().any(|b| b.id.starts_with(prefix)),
-            "{prefix}"
+#[test]
+fn the_plan_builds_the_brakes_as_python_names_and_paints_them() {
+    let resources = resources();
+    let mut document: Value = serde_json::from_str(include_str!(
+        "../../../examples/mixte-mounted-assembly-study.json"
+    ))
+    .unwrap();
+    document.as_object_mut().unwrap().remove("seating");
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(plan.omitted.is_empty());
+    let brakes: Vec<_> = plan
+        .bodies
+        .iter()
+        .filter(|b| b.name.starts_with("brakes_"))
+        .collect();
+    assert!(brakes.len() > 2, "{:?}", plan.bodies.iter().map(|b| &b.name).collect::<Vec<_>>());
+    assert!(brakes
+        .iter()
+        .all(|b| b.color.as_deref() == Some("#805d46")));
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("Disc brake") || text.starts_with("Rim brake")));
+}
+
+#[test]
+fn the_plan_builds_the_rack_as_python_names_and_paints_it() {
+    let resources = resources();
+    let mut document: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/mcp_parity/inputs/assembly-sections/rack.json"
+    ))
+    .unwrap();
+    document.as_object_mut().unwrap().remove("seating");
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(plan.omitted.is_empty());
+    let rack: Vec<_> = plan
+        .bodies
+        .iter()
+        .filter(|b| b.name.starts_with("rack_"))
+        .map(|b| (b.name.as_str(), b.color.as_deref()))
+        .collect();
+    assert_eq!(rack.len(), 5, "{rack:?}");
+    assert!(rack.iter().any(|(name, _)| *name == "rack_deck"));
+    assert!(rack.iter().all(|(_, color)| *color == Some("#8e7350")));
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("The rear rack is")));
+}
+
+#[test]
+fn the_plan_builds_the_fenders_as_python_names_and_paints_them() {
+    let resources = resources();
+    let mut document: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/mcp_parity/inputs/assembly-sections/fenders.json"
+    ))
+    .unwrap();
+    // A stay on the front fender and a long sweep from below the axle on the rear one.
+    document["fenders"]["front"]["stay"] = json!({});
+    document["fenders"]["rear"]["start_deg"] = json!(-160.);
+    document["fenders"]["rear"]["sweep_deg"] = json!(270.);
+    document["fenders"]["rear"]["lip_depth_mm"] = json!(0.);
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap_or_else(|e| panic!("{}", e.message));
+    assert!(plan.omitted.is_empty());
+    let fenders: Vec<_> = plan.bodies.iter().filter(|b| b.name.starts_with("fenders_")).collect();
+    let names: Vec<_> = fenders.iter().map(|b| b.name.as_str()).collect();
+    assert_eq!(names, ["fenders_front_shell", "fenders_front_stay_left", "fenders_front_stay_right", "fenders_rear_shell"]);
+    assert!(fenders.iter().all(|b| b.color.as_deref() == Some("#916b4d")));
+    let shell = |name: &str| match &fenders.iter().find(|b| b.name == name).unwrap().shape {
+        cad::Shape::SweptRevolution { axis, radial, profile, sweep_deg, .. } => (*axis, *radial, profile.len(), *sweep_deg),
+        other => panic!("{name}: {other:?}"),
+    };
+    // The wheel axis is -y, the profile `[-y, radius]` has the lip's eight points or four.
+    let (axis, radial, points, sweep) = shell("fenders_front_shell");
+    assert_eq!((axis, points, sweep), ([0., -1., 0.], 8, 150.));
+    // The start angle is the document's 35 degrees plus the frame's tilt in ground space.
+    let start = radial[2].atan2(radial[0]).to_degrees();
+    assert!(radial[1] == 0. && (start - 35.).abs() < 1., "{radial:?}");
+    let (_, radial, points, sweep) = shell("fenders_rear_shell");
+    assert_eq!((points, sweep), (4, 270.));
+    assert!((radial[2].atan2(radial[0]).to_degrees() + 160.).abs() < 1.);
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("Fender shells and optional stays")));
+    // The same names as Python's plan of the shipped section document.
+    let python: Value = serde_json::from_str(include_str!(
+        "fixtures/cad_build/assembly_build_fenders.python.json"
+    ))
+    .unwrap();
+    let plain: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/mcp_parity/inputs/assembly-sections/fenders.json"
+    ))
+    .unwrap();
+    let plain = cad::plan(&plain, cad::Space::Ground, &resources).unwrap();
+    let mut ours: Vec<_> = plain.bodies.iter().filter(|b| b.name.starts_with("fenders_")).map(|b| b.name.clone()).collect();
+    let mut theirs: Vec<_> = python["bodies"].as_object().unwrap().keys().filter(|n| n.starts_with("fenders_")).cloned().collect();
+    ours.sort();
+    theirs.sort();
+    assert_eq!(ours, theirs);
+}
+
+#[test]
+fn the_plan_builds_the_seating_as_python_names_and_paints_it() {
+    let resources = resources();
+    let document: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/mcp_parity/inputs/assembly-sections/seating.json"
+    ))
+    .unwrap();
+    let python: Value = serde_json::from_str(include_str!(
+        "fixtures/cad_build/assembly_build_seating.python.json"
+    ))
+    .unwrap();
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(plan.omitted.is_empty());
+    let mut ours: Vec<_> = plan
+        .bodies
+        .iter()
+        .filter(|b| b.name.starts_with("seating_"))
+        .map(|b| b.name.clone())
+        .collect();
+    let mut theirs: Vec<_> = python["bodies"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|name| name.starts_with("seating_"))
+        .cloned()
+        .collect();
+    ours.sort();
+    theirs.sort();
+    assert_eq!(ours, theirs);
+    for body in plan.bodies.iter().filter(|b| b.name.starts_with("seating_")) {
+        let saddle = body.name == "seating_saddle";
+        assert_eq!(body.color.as_deref(), Some(if saddle { "#333b37" } else { "#718b7b" }));
+        match &body.shape {
+            cad::Shape::SolidLoft { sections } => assert!(saddle && sections.len() == 4 * 48 + 1),
+            _ => assert!(!saddle, "the saddle is a solid loft"),
+        }
+    }
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("Saddle shell is a loft")));
+}
+
+#[test]
+fn the_plan_builds_the_pump_as_python_names_and_paints_it() {
+    let resources = resources();
+    let mut document: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/mcp_parity/inputs/assembly-sections/pump.json"
+    ))
+    .unwrap();
+    document.as_object_mut().unwrap().remove("seating");
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(plan.omitted.is_empty());
+    let pump: Vec<_> = plan
+        .bodies
+        .iter()
+        .filter(|b| b.name.starts_with("pump_"))
+        .map(|b| (b.name.as_str(), b.color.as_deref()))
+        .collect();
+    let mut names: Vec<_> = pump.iter().map(|(name, _)| *name).collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["pump_barrel", "pump_handle", "pump_head", "pump_nozzle", "pump_shaft"]
+    );
+    assert!(pump.iter().all(|(_, color)| *color == Some("#a88961")));
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("The frame pump uses")));
+}
+
+#[test]
+fn the_plan_builds_the_cargo_as_python_names_and_paints_it() {
+    let resources = resources();
+    let mut document: Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/mcp_parity/inputs/assembly-sections/cargo.json"
+    ))
+    .unwrap();
+    document.as_object_mut().unwrap().remove("seating");
+    let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+    assert!(plan.omitted.is_empty());
+    let cargo: Vec<_> = plan
+        .bodies
+        .iter()
+        .filter(|b| b.name.starts_with("cargo_"))
+        .map(|b| (b.name.as_str(), b.color.as_deref()))
+        .collect();
+    assert_eq!(cargo, [("cargo_frame_bag", Some("#b28055"))]);
+    assert!(plan
+        .limitations
+        .iter()
+        .any(|text| text.starts_with("Cargo uses rigid study envelopes")));
+}
+
+#[test]
+fn a_bridge_with_a_brake_hole_is_the_lofted_bridge_less_its_wall_as_python_cuts_it() {
+    let resources = resources();
+    let cases = [
+        (
+            include_str!("../../../tests/fixtures/mcp_parity/inputs/assembly-sections/bridge-drilled.json"),
+            include_str!("fixtures/cad_build/assembly_build_bridge_drilled.python.json"),
+            vec!["rear_chain_bridge", "rear_seat_bridge"],
+        ),
+        (
+            include_str!("../../../tests/fixtures/mcp_parity/inputs/assembly-sections/brakes-bridge.json"),
+            include_str!("fixtures/cad_build/assembly_build_brakes_bridge.python.json"),
+            vec!["rear_chain_bridge", "rear_seat_bridge"],
+        ),
+        // A 25 mm rise and a 10 mm hole: the removed wall is a twentieth of the bridge.
+        (
+            include_str!("../../../tests/fixtures/mcp_parity/inputs/assembly-sections/bridge-bent.json"),
+            include_str!("fixtures/cad_build/assembly_build_bridge_bent.python.json"),
+            vec!["rear_seat_bridge"],
+        ),
+    ];
+    for (document, python, names) in cases {
+        let mut document: Value = serde_json::from_str(document).unwrap();
+        let python: Value = serde_json::from_str(python).unwrap();
+        document.as_object_mut().unwrap().remove("seating");
+        let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+        // The preview draws the bridges whole and says so.
+        let mesh = cad::preview_mesh(&document, cad::Space::Ground, &resources).unwrap();
+        assert_eq!(mesh.omitted, ["bridge_brake_holes"]);
+        assert!(mesh.limitations.iter().any(|l| l.contains("without its brake hole")));
+        let mut obj = Vec::new();
+        bikecraft_cad::mesh::write_obj(&mesh, &mut obj).unwrap();
+        assert!(String::from_utf8(obj).unwrap().contains("# Not included: bridge_brake_holes"));
+        for name in names {
+            let body = plan.bodies.iter().find(|b| b.name == name).unwrap();
+            let cad::Shape::Bored { base, removed_volume_mm3, .. } = &body.shape else {
+                panic!("{name} is not bored");
+            };
+            let cad::Shape::SectionLoft { volume_mm3, .. } = base.as_ref() else {
+                panic!("{name} is not a loft");
+            };
+            // Python's measured volume of the cut bridge, from SolidCraft.
+            let measured = python["bodies"][name]["volume_mm3"].as_f64().unwrap();
+            let ours = volume_mm3 - removed_volume_mm3;
+            assert!(
+                (ours / measured - 1.).abs() < 1e-4,
+                "{name}: {ours} against Python's {measured}"
+            );
+        }
+    }
+}
+
+/// Where a bridge's cuts lie, read back from the STEP's own surface: the hole opens both walls,
+/// the recess floor and its rim are on the declared face, and nothing is left inside either bore.
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+#[test]
+fn a_drilled_bridge_reopens_with_both_wall_openings_and_the_recess_floor() {
+    let resources = resources();
+    let fixtures = [
+        include_str!("../../../tests/fixtures/mcp_parity/inputs/assembly-sections/bridge-drilled.json"),
+        include_str!("../../../tests/fixtures/mcp_parity/inputs/assembly-sections/brakes-bridge.json"),
+        include_str!("../../../tests/fixtures/mcp_parity/inputs/assembly-sections/bridge-bent.json"),
+    ];
+    let along = |p: [f64; 3], base: [f64; 3], axis: [f64; 3]| {
+        let d: [f64; 3] = std::array::from_fn(|k| p[k] - base[k]);
+        let t = (0..3).map(|k| d[k] * axis[k]).sum::<f64>();
+        let radial = (0..3).map(|k| (d[k] - t * axis[k]).powi(2)).sum::<f64>().sqrt();
+        (t, radial)
+    };
+    let mut checked = 0;
+    for text in fixtures {
+        let mut document: Value = serde_json::from_str(text).unwrap();
+        document.as_object_mut().unwrap().remove("seating");
+        let plan = cad::plan(&document, cad::Space::Ground, &resources).unwrap();
+        let bridges = document["frame"]["geometry"]["rear_triangle"]["bridges"].clone();
+        for body in &plan.bodies {
+            let cad::Shape::Bored { bores, .. } = &body.shape else {
+                continue;
+            };
+            let side = bridges[body.name.trim_start_matches("rear_")]["brake_nut_recess"]["side"]
+                .as_str()
+                .map(str::to_owned);
+            let step = bikecraft_cad::step::export(&plan, Some(&body.name)).unwrap().step;
+            let points = &bikecraft_cad::step::surface_points(&step).unwrap()[0];
+            let hole = &bores[0];
+            let (radius, centre) = (hole.diameter_mm / 2., hole.height_mm / 2.);
+            let at = |p: &[f64; 3]| along(*p, hole.base_mm, hole.axis);
+            let near = |value: f64, target: f64| (value - target).abs() < 2e-3;
+            assert!(
+                !points.iter().any(|p| at(p).1 < radius - 5e-3 && (0. ..hole.height_mm).contains(&at(p).0)),
+                "{}: material inside the hole",
+                body.name
+            );
+            for lower in [true, false] {
+                let wall = points
+                    .iter()
+                    .filter(|p| near(at(p).1, radius) && (at(p).0 < centre) == lower)
+                    .count();
+                assert!(wall > 8, "{}: no hole wall on the {} side", body.name, if lower { "inner" } else { "outer" });
+            }
+            if let Some(recess) = bores.get(1) {
+                let (depth, rim) = (recess.height_mm - 1., recess.diameter_mm / 2.);
+                let there = |p: &[f64; 3]| along(*p, recess.base_mm, recess.axis);
+                assert!(
+                    points.iter().filter(|p| near(there(p).0, 0.) && (radius - 2e-3..rim + 2e-3).contains(&there(p).1)).count() > 8,
+                    "{}: no recess floor (its edges lie on the hole and the rim)",
+                    body.name
+                );
+                assert!(
+                    points.iter().filter(|p| near(there(p).1, rim) && (0. ..depth).contains(&there(p).0)).count() > 8,
+                    "{}: no recess rim",
+                    body.name
+                );
+                assert!(
+                    !points.iter().any(|p| there(p).1 < rim - 5e-3 && (2e-3..depth).contains(&there(p).0)),
+                    "{}: material above the recess floor",
+                    body.name
+                );
+                // The floor is on the declared face of the hole's axis.
+                let floor = along(recess.base_mm, hole.base_mm, hole.axis).0;
+                let declared = side.as_deref().unwrap();
+                assert_eq!(floor > centre, declared == "positive", "{}: recess on the wrong face", body.name);
+            }
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 5);
+}
+
+#[test]
+fn a_partial_plan_names_the_sections_it_leaves_out() {
+    cad::with_modelled_sections(WITHOUT_FENDERS, || {
+        let resources = resources();
+        let mut document: Value =
+            serde_json::from_str(include_str!("../../../examples/gravel-mass.json")).unwrap();
+        document["fenders"] = json!({"front": {"inner_width_mm": 60}});
+        let partial = cad::plan_partial(&document, cad::Space::Ground, false, &resources).unwrap();
+        assert_eq!(partial.omitted, ["fenders"]);
+        assert!(partial
+            .limitations
+            .iter()
+            .any(|text| text.ends_with("left out: fenders.")));
+        let mut bare = document.clone();
+        for key in &partial.omitted {
+            bare.as_object_mut().unwrap().remove(key);
+        }
+        let reference = cad::plan(&bare, cad::Space::Ground, &resources).unwrap();
+        assert_eq!(
+            serde_json::to_value(&partial.bodies).unwrap(),
+            serde_json::to_value(&reference.bodies).unwrap()
         );
-    }
-    let mut bare = document.clone();
-    for key in &mesh.omitted {
-        bare.as_object_mut().unwrap().remove(key);
-    }
-    let reference = cad::preview_mesh(&bare, cad::Space::Ground, &resources).unwrap();
-    assert!(reference.omitted.is_empty());
-    assert_eq!(mesh.bodies, reference.bodies);
-    let wire = bikecraft_host::run(
-        "project.cad_mesh",
-        json!({"document": document}),
+        assert!(reference.omitted.is_empty());
+        // An assembly without such sections, and a bare frame, are planned as before.
+        let complete = cad::plan_partial(&bare, cad::Space::Ground, false, &resources).unwrap();
+        assert!(complete.omitted.is_empty() && complete.limitations == reference.limitations);
+
+        let wire = |extra: Value| {
+            let mut payload = json!({"document": document});
+            payload.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            bikecraft_host::run("project.cad_plan", payload, &resources)
+        };
+        assert_eq!(
+            wire(json!({"omit_attached_sections": true})).unwrap()["omitted"],
+            json!(["fenders"])
+        );
+        assert!(wire(json!({})).unwrap_err().message.contains("attached geometry"));
+        assert!(wire(json!({"omit_attached_sections": "yes"})).is_err());
+        let mesh = bikecraft_host::run(
+            "project.cad_mesh",
+            json!({"document": document, "omit_attached_sections": true}),
+            &resources,
+        );
+        assert!(mesh.is_err(), "the preview scopes every document itself");
+    });
+}
+
+#[test]
+fn a_power_unit_study_without_a_plate_plans_the_frame_and_both_envelopes() {
+    let resources = resources();
+    let portable: Value =
+        serde_json::from_str(include_str!("../../../examples/power-unit-study-document.json"))
+            .unwrap();
+    let study = bikecraft_host::run(
+        "study.document.create",
+        json!({"kind": "power_unit", "document": portable["document"], "configuration": portable["configuration"]}),
         &resources,
     )
     .unwrap();
-    assert_eq!(wire["omitted"], json!(["seating", "drivetrain", "cargo"]));
-
-    let mut obj = Vec::new();
-    cad::write_obj(&mesh, &mut obj).unwrap();
-    let obj = String::from_utf8(obj).unwrap();
-    assert!(
-        obj.lines().nth(1) == Some("# Not included: seating, drivetrain, cargo"),
-        "{obj:.200}"
-    );
+    let plan = cad::plan(&study, cad::Space::Ground, &resources).unwrap();
+    let names: Vec<&str> = plan.bodies.iter().map(|b| b.name.as_str()).collect();
+    assert_eq!(plan.profile, "power-unit-frame-v1");
+    assert!(names.ends_with(&["power_unit_housing", "power_unit_battery"]), "{names:?}");
+    assert!(!names.contains(&"bb_shell") && names.contains(&"head_tube"));
+    let colours: Vec<_> = plan.bodies.iter().rev().take(2).map(|b| b.color.as_deref()).collect();
+    assert_eq!(colours, [Some("#516976"), Some("#8e684c")]);
+    assert!(plan.study["power_unit"]["frame_connectivity"]["members"]["housing"] == "power_unit_housing");
+    assert!(plan.study["power_unit"].get("frame_geometry").is_none());
+    // A study with plate parameters stays the plate study.
+    let plate: Value = serde_json::from_str(include_str!(
+        "../../../examples/power-unit-mount-interface-study.json"
+    ))
+    .unwrap();
+    let plan = cad::plan(&plate, cad::Space::Ground, &resources).unwrap();
+    assert_eq!(plan.profile, "power-unit-mount-plate-v1");
 }
 
 #[test]
@@ -978,10 +1425,11 @@ fn explicit_stays_survive_partial_assemblies_without_layout_proxies() {
     }
     let before = doc.clone();
     let plan = cad::plan(&doc, cad::Space::Ground, &resources).unwrap();
-    assert_eq!(
-        plan.omitted,
-        ["sliding_dropouts", "seat_sleeve", "seat_sleeve_lower"]
-    );
+    // The sleeves are bodies of the plan; only the sliding dropouts are left out.
+    assert_eq!(plan.omitted, ["sliding_dropouts"]);
+    for sleeve in ["seat_sleeve", "seat_sleeve_lower"] {
+        assert!(plan.bodies.iter().any(|b| b.name == sleeve), "{sleeve}");
+    }
     let mesh = cad::preview_mesh(&doc, cad::Space::Ground, &resources).unwrap();
     assert_eq!(mesh.omitted, plan.omitted);
     let ids: Vec<_> = mesh.bodies.iter().map(|b| b.id.as_str()).collect();
@@ -998,18 +1446,64 @@ fn explicit_stays_survive_partial_assemblies_without_layout_proxies() {
     assert!(!ids
         .iter()
         .any(|id| id.starts_with("rear_dropout_") || id.contains("yoke")));
-    assert_eq!(mesh.bodies.len() + 2, complete.bodies.len());
+    // Two dropout plates fewer, two sleeves more.
+    assert_eq!(mesh.bodies.len(), complete.bodies.len());
     assert_eq!(doc, before);
-    doc["cargo"] = json!({"frame_bag": {"width_mm":64,"gap_mm":12}});
-    let mesh = cad::preview_mesh(&doc, cad::Space::Ground, &resources).unwrap();
-    assert_eq!(
-        mesh.omitted,
-        [
-            "sliding_dropouts",
-            "seat_sleeve",
-            "seat_sleeve_lower",
-            "cargo"
-        ]
-    );
-    assert!(cad::plan(&doc, cad::Space::Ground, &resources).is_err());
+    doc["fenders"] = json!({"front": {"inner_width_mm": 60}});
+    cad::with_modelled_sections(WITHOUT_FENDERS, || {
+        let mesh = cad::preview_mesh(&doc, cad::Space::Ground, &resources).unwrap();
+        assert_eq!(mesh.omitted, ["sliding_dropouts", "fenders"]);
+        assert!(cad::plan(&doc, cad::Space::Ground, &resources).is_err());
+    });
+}
+
+#[test]
+fn a_plan_reports_its_warnings_and_cut_joints_and_can_use_pythons_body_names() {
+    let resources = resources();
+    let document: Value =
+        serde_json::from_str(include_str!("../../../examples/albarda-custom-assembly.json"))
+            .unwrap();
+    let plan = |extra: Value| {
+        let mut payload = json!({"document": document});
+        payload.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        bikecraft_host::run("project.cad_plan", payload, &resources).unwrap()
+    };
+    let internal = plan(json!({"cope_tube_ends": true}));
+    assert!(internal.get("warnings").is_none() && internal.get("miter_joints").is_none());
+    let names = |plan: &Value| -> Vec<String> {
+        plan["bodies"].as_array().unwrap().iter().map(|b| b["name"].as_str().unwrap().to_owned()).collect()
+    };
+    let python = plan(json!({"python_build": true, "cope_tube_ends": true}));
+    assert!(python["warnings"].is_array());
+    let uncut = plan(json!({"python_build": true}));
+    assert!(uncut.get("miter_joints").is_none(), "nothing is cut by default");
+    // Only the joints actually cut: this frame has no complete `top_seat` template,
+    // where Python refuses the whole selection.
+    assert_eq!(python["miter_joints"], json!(["top_head", "down_head", "down_bb_seat"]));
+    assert!(python["limitations"].as_array().unwrap().iter().any(|text| {
+        text.as_str().unwrap().starts_with("top_seat: no complete miter template")
+    }));
+    let mapped: Vec<String> = names(&internal)
+        .into_iter()
+        .map(|name| match name.as_str() {
+            "head_tube" => "Head_tube_PROXY".into(),
+            "bb_shell" => "BB_shell_PROXY".into(),
+            "seat_tube" => "Bent_seat_tube_PROXY".into(),
+            "chainstay_left" => "Left_chainstay_PROXY".into(),
+            "chainstay_drive" => "Drive_chainstay_PROXY".into(),
+            "seatstay_left" => "Left_seatstay_PROXY".into(),
+            "seatstay_drive" => "Drive_seatstay_PROXY".into(),
+            other => match other.split_once("_wheel_") {
+                Some((side, role)) => format!("wheel_{side}_{role}"),
+                None => name,
+            },
+        })
+        .collect();
+    assert_eq!(names(&python), mapped);
+    assert!(bikecraft_host::run(
+        "project.cad_plan",
+        json!({"document": document, "python_build": "yes"}),
+        &resources
+    )
+    .is_err());
 }

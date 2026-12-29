@@ -1,0 +1,16 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/bag-document.json"
+    }
+  },
+  "expected": {
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"513.254343mm\" height=\"572.973562mm\" viewBox=\"-109.415430 -540.973562 513.254343 572.973562\">\n  <polygon id=\"frame-bag-outline\" points=\"9.939498,-57.443354 391.838913,-482.461431 375.823502,-528.973562 -97.415430,-408.585499\" fill=\"none\" stroke=\"black\" stroke-width=\"0.35\"/>\n  <path id=\"bb-datum\" d=\"M -4 0 H 4 M 0 -4 V 4\" fill=\"none\" stroke=\"black\" stroke-width=\"0.25\"/>\n  <path id=\"scale-check\" d=\"M -97.415430 17.000000 h 100 M -97.415430 15.000000 v 4 M 2.584570 15.000000 v 4\" fill=\"none\" stroke=\"black\" stroke-width=\"0.25\"/>\n  <g font-family=\"sans-serif\" font-size=\"3.5\">\n    <text x=\"5\" y=\"-2\">BB</text>\n    <text x=\"-47.415430\" y=\"13.000000\" text-anchor=\"middle\">100 mm</text>\n    <text x=\"-97.415430\" y=\"26.000000\">1:1 · Y = 64.000 mm</text>\n  </g>\n</svg>",
+    "width_mm": 513.2543427358573,
+    "height_mm": 572.973562052026,
+    "bag_width_mm": 64.0,
+    "outline_basis": "generated",
+    "scope": "nominal_outline"
+  }
+}

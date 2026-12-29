@@ -1,6 +1,7 @@
 """Domain-level MCP tools; never exposes arbitrary shell or CAD commands."""
 import asyncio
 import logging
+import sys
 import tempfile
 from typing import Annotated, Any, Literal
 from pathlib import Path
@@ -44,6 +45,7 @@ from .annotations import AnnotationList
 from .diagnostics import PublicInputError, log_failure
 
 _LOGGER = logging.getLogger(__name__)
+_DEPRECATION = 'bikecraft-mcp is deprecated. Use bikecraft-cli mcp instead.'
 
 
 class BikeCraftMCP(FastMCP):
@@ -73,7 +75,14 @@ class BikeCraftMCP(FastMCP):
         raise ValueError("BikeCraft exposes tools. Request the tool list.")
 
 
-mcp=BikeCraftMCP('BikeCraft',instructions='Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Builds run isolated SolidCraft sessions and preserve existing documents.')
+mcp = BikeCraftMCP(
+    'BikeCraft',
+    instructions=(
+        _DEPRECATION + ' Bicycle geometry in mm/degrees. Read provenance and limitations. '
+        'Catalog dimensions are not manufacturing certification. '
+        'Builds run isolated SolidCraft sessions and preserve existing documents.'
+    ),
+)
 
 MiterJoints = list[MiterCadJoint]
 
@@ -1709,7 +1718,7 @@ def frame_miter(document: dict, joint: MiterStudyJoint,
 
 @mcp.tool()
 def frame_solve(spec: FrameSpec) -> dict:
-    """Solve centreline points and tube cuts, without modifying SolidCraft."""
+    """Solve frame centreline points and tube cuts."""
     return native_runtime.run("frame.solve", {"document": spec.model_dump(mode="json")})
 
 @mcp.tool()
@@ -2020,6 +2029,7 @@ def geometry_import_preset(csv_text: str, preset_id: str, rows: list[RowIndex] |
 
 
 def main():
+    print(_DEPRECATION, file=sys.stderr)
     # MCP 1.30 logs incoming frames, unknown tool names and protocol validation
     # errors. SDK shared.session uses the root logger for its diagnostics.
     def safe_session_record(record):

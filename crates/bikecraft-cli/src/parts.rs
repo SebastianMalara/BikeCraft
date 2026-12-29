@@ -91,12 +91,20 @@ fn draft_id(part: &Value) -> Result<&str> {
 }
 
 impl Parts<'_> {
+    fn access<T>(
+        &self,
+        write: bool,
+        action: impl FnOnce(store::Library<'_>) -> Result<T>,
+    ) -> Result<T> {
+        self.0
+            .parts_store
+            .access_with_paths(self.0.write_paths.as_ref(), write, action)
+    }
+
     fn get(&self, reference: &str) -> Result<Value> {
         if reference.starts_with("user:") {
             let id = user_id(reference)?;
-            self.0
-                .parts_store
-                .access(false, |library| Ok(library.get(id)?.clone()))
+            self.access(false, |library| Ok(library.get(id)?.clone()))
         } else {
             Ok(self.catalog_part(reference)?.0)
         }
@@ -150,7 +158,7 @@ impl Parts<'_> {
             return Err(Error::usage("Unknown part kind."));
         }
         let query = query.map(str::to_lowercase);
-        self.0.parts_store.access(false, |library| {
+        self.access(false, |library| {
             Ok(Value::Array(
                 library
                     .records
@@ -181,7 +189,7 @@ impl Parts<'_> {
                 return Err(Error::usage("An update must keep the original part id."));
             }
         }
-        self.0.parts_store.access(true, |library| {
+        self.access(true, |library| {
             library.ensure_readable(&id)?;
             match (expected, library.records.get(&id)) {
                 (Some((_, revision)), Some(current)) if current["status"] == "draft"
@@ -209,7 +217,7 @@ impl Parts<'_> {
         drafts_only: bool,
         skip_invalid: bool,
     ) -> Result<Value> {
-        self.0.parts_store.access(!preview, |library| {
+        self.access(!preview, |library| {
             let mut plan =
                 library::plan_import(input, &library.records, conflict, drafts_only, skip_invalid);
             for id in plan.writes.keys() {
@@ -242,7 +250,7 @@ impl Parts<'_> {
             .iter()
             .map(|reference| user_id(reference))
             .collect::<Result<BTreeSet<_>>>()?;
-        let mut records = self.0.parts_store.access(false, |library| {
+        let mut records = self.access(false, |library| {
             if all {
                 return Ok(library.records.into_values().collect::<Vec<_>>());
             }

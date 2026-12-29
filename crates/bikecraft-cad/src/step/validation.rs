@@ -15,6 +15,8 @@ const EXACT_VOLUME_TOLERANCE: f64 = 1e-7;
 /// an 8 mm fillet), so the check catches a turned or broken solid.
 const JOINT_FILLET_VOLUME_TOLERANCE: f64 = 0.05;
 const APPROX_VOLUME_TOLERANCE: f64 = 1e-3;
+/// Relative error of the adaptive volume integral; the loft saddle reads back to 1e-5.
+const ADAPTIVE_EPS: f64 = 1e-5;
 const DECLARED_VOLUME_TOLERANCE: f64 = 1e-6;
 const EXACT_BOUNDS_TOLERANCE: f64 = 1e-5;
 
@@ -231,6 +233,62 @@ impl Reference {
                     bounds_tolerance: 0.06,
                 }
             }
+            Shape::SweptRevolution {
+                start_mm,
+                axis,
+                radial,
+                profile,
+                sweep_deg,
+            } => swept_revolution(
+                (*start_mm).into(),
+                geometry::revolve_axis(*start_mm, None, Some(*axis))?,
+                DVec3::from(*radial).normalize_or_zero(),
+                profile,
+                *sweep_deg,
+            )?,
+            Shape::SolidLoft { sections } => {
+                if sections.iter().any(|s| !(positive(s.a) && positive(s.b))) {
+                    return Err("a solid loft needs ellipses with positive semi-axes".into());
+                }
+                // Python checks a saddle's box against its sections within 0.5 mm and
+                // never its volume. The volume is the ruled loft's exact one, measured
+                // on the B-rep by adaptive integration: the kernel's plain integral is
+                // up to 20 % low on a loft through many sections, and a tessellation
+                // is 0.16 % low on a 1 mm saddle, short by its sagitta over the width.
+                Self {
+                    volume: crate::solid_loft_volume(sections)?,
+                    volume_tolerance: APPROX_VOLUME_TOLERANCE,
+                    method: Measurement::AdaptiveIntegral,
+                    bounds: Some(crate::solid_loft_bounds(sections)),
+                    bounds_tolerance: 0.5,
+                }
+            }
+            Shape::Bored {
+                base,
+                bores,
+                removed_volume_mm3: removed,
+            } => {
+                let stock = Self::from_shape(base)?;
+                if bores.is_empty()
+                    || !positive(*removed)
+                    || *removed >= stock.volume
+                    || bores
+                        .iter()
+                        .any(|b| !positive(b.diameter_mm) || !positive(b.height_mm))
+                {
+                    return Err("a bored body needs tools that remove part of its stock".into());
+                }
+                // The producer integrates the removed wall as Python does and the cut
+                // solid is measured on its tessellated surface: the kernel's integral
+                // of a trimmed spline face is off by up to 0.2 % on a bent bridge. The
+                // stock's own 0.1 % applies to the result.
+                Self {
+                    volume: stock.volume - removed,
+                    method: Measurement::Tessellation,
+                    bounds_tolerance: stock.bounds_tolerance.max(0.06),
+                    ..stock
+                }
+            }
             Shape::Drilled { base, holes } => {
                 let stock = Self::from_shape(base)?;
                 let removed = holes.iter().try_fold(0.0, |sum, hole| {
@@ -265,6 +323,17 @@ impl Reference {
                 (solid.volume(), solid.bounding_box().map(|p| p.to_array()))
             }
             Measurement::Tessellation => self.measure_mesh(solid)?,
+            Measurement::AdaptiveIntegral => {
+                // The integral assumes a closed, consistently oriented boundary, and the
+                // STEP reader wraps even an open sewn shell in a solid.
+                if !solid.is_closed().map_err(kernel_error("check the solid is closed"))? {
+                    return Err("the solid is not closed".into());
+                }
+                let volume = solid
+                    .volume_by_spans(ADAPTIVE_EPS)
+                    .map_err(kernel_error("integrate the solid volume"))?;
+                (volume, self.measure_bounds(solid)?)
+            }
         };
         if !positive(volume) || relative_error(volume, self.volume) > self.volume_tolerance {
             return Err(format!(
@@ -286,6 +355,28 @@ impl Reference {
             }
         }
         Ok((volume, bounds))
+    }
+
+    /// The box of the solid's edges. A ruled loft joins corresponding points of
+    /// consecutive section curves by straight lines, so every coordinate peaks on a
+    /// section curve: the box of the sampled edges is the box of the solid, where the
+    /// kernel's own box only encloses the control points of its spline faces and a
+    /// tessellation of the surface falls short by its sagitta.
+    fn measure_bounds(&self, solid: &Solid) -> Result<Bounds> {
+        let points: Vec<DVec3> = solid
+            .iter_edge()
+            .flat_map(|edge| {
+                edge.approximation_segments(Tessellation {
+                    deflection_linear: 0.002,
+                    deflection_angular: 0.1,
+                    relative_linear: false,
+                })
+            })
+            .collect();
+        if points.is_empty() || points.iter().any(|p| !p.is_finite()) {
+            return Err("invalid edge samples for the solid's bounds".into());
+        }
+        Ok(enclose(points))
     }
 
     fn measure_mesh(&self, solid: &Solid) -> Result<(f64, Bounds)> {
@@ -395,6 +486,44 @@ fn revolution(origin: DVec3, axis: DVec3, profile: &[Point2]) -> Result<Referenc
         [center - radial * r, center + radial * r]
     }));
     Ok(Reference::exact(TAU * first_moment.abs(), Some(bounds)))
+}
+
+/// Pappus' volume and the exact envelope of a meridian polygon swept part of a turn:
+/// each vertex's coordinate peaks at the ends of the sweep or where its tangent
+/// vanishes, every half turn from `atan2(v, u)`.
+fn swept_revolution(
+    origin: DVec3,
+    axis: DVec3,
+    radial: DVec3,
+    profile: &[Point2],
+    sweep_deg: f64,
+) -> Result<Reference> {
+    let sweep = sweep_deg.to_radians();
+    if profile.len() < 3
+        || !(sweep > 0.0 && sweep < TAU)
+        || radial == DVec3::ZERO
+        || profile
+            .iter()
+            .any(|&[s, r]| !s.is_finite() || !r.is_finite() || r <= 0.0)
+    {
+        return Err("invalid swept revolution: the profile needs positive radii, clear of the axis".into());
+    }
+    let first_moment = edges(profile)
+        .map(|([s0, r0], [s1, r1])| (s0 * r1 - s1 * r0) * (r0 + r1) / 6.0)
+        .sum::<f64>();
+    let tangent = axis.cross(radial);
+    let mut angles = vec![0.0, sweep];
+    for k in 0..3 {
+        let base = tangent[k].atan2(radial[k]);
+        angles.extend((-2..=4).map(|m| base + PI * f64::from(m)).filter(|a| (0.0..=sweep).contains(a)));
+    }
+    let bounds = enclose(profile.iter().flat_map(|&[s, r]| {
+        let angles = &angles;
+        angles.iter().map(move |&a| {
+            origin + axis * s + (radial * a.cos() + tangent * a.sin()) * r
+        })
+    }));
+    Ok(Reference::exact(sweep * first_moment.abs(), Some(bounds)))
 }
 
 fn area(section: EllipticSection) -> f64 {

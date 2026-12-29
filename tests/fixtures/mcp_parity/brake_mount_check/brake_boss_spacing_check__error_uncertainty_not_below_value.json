@@ -1,0 +1,10 @@
+{
+  "python_tool": "brake_boss_spacing_check",
+  "arguments": {
+    "spacing_mm": 5,
+    "uncertainty_mm": 5,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "uncertainty interval must remain positive"
+}

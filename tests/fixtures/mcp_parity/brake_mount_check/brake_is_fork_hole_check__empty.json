@@ -1,0 +1,67 @@
+{
+  "python_tool": "brake_is_fork_hole_check",
+  "arguments": {},
+  "expected": {
+    "check": "sram_is_fork_hole_dimensions",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 129,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=129",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "International Standard Fork Mount"
+    },
+    "configuration": null,
+    "supported_configuration": "sram_is_fork_mount",
+    "applicable": false,
+    "dimensions": {
+      "spacing": {
+        "datum": "Centre-to-centre spacing of the upper and lower bolt holes in the fork-side mounting view.",
+        "published_range_mm": [
+          50.9,
+          51.1
+        ],
+        "measurement": {
+          "value_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      },
+      "upper_bore": {
+        "datum": "Diameter across the upper bolt bore normal to its axis.",
+        "published_range_mm": [
+          6.05,
+          6.35
+        ],
+        "measurement": {
+          "value_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      },
+      "lower_bore": {
+        "datum": "Diameter across the lower bolt bore normal to its axis.",
+        "published_range_mm": [
+          6.05,
+          6.35
+        ],
+        "measurement": {
+          "value_mm": null,
+          "uncertainty_mm": null,
+          "evidence": null,
+          "interval_mm": null
+        },
+        "status": "unknown"
+      }
+    },
+    "status": "unknown",
+    "scope": "Comparison of declared hole spacing and bore diameters only. Axle-relative position, axes, mount faces, adapter, rotor and caliper clearance, and installation safety are outside this check."
+  }
+}

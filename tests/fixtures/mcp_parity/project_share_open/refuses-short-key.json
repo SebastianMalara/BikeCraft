@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "error": true,
+  "arguments": {
+    "file_base64": "QmlrZUNyYWZ0IHNoYXJlIHYxCgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "key": "short"
+  },
+  "expected_error": "La chiave deve contenere 43 caratteri base64url."
+}

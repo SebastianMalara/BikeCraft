@@ -32,7 +32,7 @@ The [egui app guide](apps/bikecraft-egui/README.md) covers the Project, Drawing 
 
 ## CLI and MCP
 
-The development checkout includes CLI and MCP tools for local automation and CAD integrations. See the [development guide](README-BIKECRAFT.md) and [MCP guide](docs/MCP.md).
+Use `bikecraft-cli mcp` for local automation, drawings and STEP builds. See the [MCP guide](docs/MCP.md) for client setup and the [development guide](README-BIKECRAFT.md) for repository checks.
 
 ## License and development
 

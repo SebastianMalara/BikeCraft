@@ -1,0 +1,8 @@
+{
+  "python_tool": "brake_rear_flat_mount_height",
+  "arguments": {
+    "rotor_diameter_mm": 160
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

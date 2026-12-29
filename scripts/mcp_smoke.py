@@ -1,4 +1,5 @@
-"""Exercise the public BikeCraft MCP boundary, including a real SolidCraft build."""
+"""Exercise the Rust MCP CLI or the Python server with a real SolidCraft build."""
+import argparse
 import asyncio
 import json
 import os
@@ -7,6 +8,21 @@ import sys
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from bikecraft.solidcraft import decode_result
+
+
+async def smoke_rust(binary: Path) -> None:
+    parameters = StdioServerParameters(command=str(binary.resolve(strict=True)), args=['mcp'])
+    async with stdio_client(parameters) as (read, write):
+        async with ClientSession(read, write) as session:
+            initialized = await session.initialize()
+            assert 'bikecraft-cli skill bikecraft-mcp' in (initialized.instructions or '')
+            listing = await session.list_tools()
+            assert {'spec_normalize', 'frame_solve', 'parts_list'} <= {tool.name for tool in listing.tools}
+            spec = {'name': 'Rust MCP smoke', 'reach': 402}
+            result = decode_result(await session.call_tool('frame_solve', {'spec': spec}))
+            assert result['points']['head_top'][0] == 402
+            print(f'{initialized.serverInfo.name} {initialized.serverInfo.version}: '
+                  f'{len(listing.tools)} tools, frame_solve passed')
 
 
 async def main():
@@ -25,4 +41,8 @@ async def main():
             assert result['status']=='complete' and result['body_count']==10
             print(json.dumps(result,indent=2))
 
-if __name__=='__main__': asyncio.run(main())
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--rust-cli', type=Path, help='Run the stdio smoke against a built bikecraft-cli')
+    args = parser.parse_args()
+    asyncio.run(smoke_rust(args.rust_cli) if args.rust_cli else main())

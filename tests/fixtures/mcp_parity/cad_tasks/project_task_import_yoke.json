@@ -1,0 +1,33 @@
+{
+  "python_tool": "project_task_import_yoke",
+  "rust_tool": "project_task_import_yoke",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "parameters": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "import_yoke_passed",
+        "inputs",
+        "parameters"
+      ]
+    },
+    "step_base64": {
+      "$base64_file": "crates/bikecraft-host/tests/fixtures/cad_tasks/yoke.step"
+    },
+    "context": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "import_yoke_passed",
+        "inputs",
+        "context"
+      ]
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+  "case": "import_yoke_passed"
+}

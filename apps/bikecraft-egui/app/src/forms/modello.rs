@@ -108,14 +108,18 @@ fn body_options(lang: Lang, tubes: &bikecraft_core::FamilyTubes, document: &Valu
         .collect()
 }
 
-/// An assembly section's name (`cargo`, `rack`, …) as the component library names it.
-pub(crate) fn section_label(lang: Lang, section: &str) -> String {
+fn section_key(section: &str) -> String {
     match section {
-        "sliding_dropouts" | "dropout_plates" => lang.t(&format!("cad.{section}")).to_string(),
-        "cables" => lang.t("m3d_cables").to_string(),
-        "seating" => lang.t("m3d_seating").to_string(),
-        _ => lang.t(&format!("library.field.{section}")).to_string(),
+        "sliding_dropouts" | "dropout_plates" | "bridge_brake_holes" => format!("cad.{section}"),
+        "cables" => "m3d_cables".into(),
+        "seating" => "m3d_seating".into(),
+        _ => format!("library.field.{section}"),
     }
+}
+
+/// An omitted part or section's name in the interface.
+pub(crate) fn section_label(lang: Lang, section: &str) -> String {
+    lang.t(&section_key(section)).to_string()
 }
 
 /// What the preview and its OBJ leave out, when anything: the attached geometry
@@ -451,8 +455,54 @@ pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
 
 #[cfg(test)]
 mod tests {
-    use super::omitted_note_for;
+    use super::{omitted_note, omitted_note_for, section_key, BikeCraftApp};
     use crate::i18n::Lang;
+
+    #[test]
+    fn every_cad_omission_has_text_in_all_six_languages() {
+        // The attached sections, rear plates, web-only sleeve omissions and preview-only drilling.
+        let omitted = bikecraft_core::cad::ATTACHED_SECTIONS.into_iter().chain([
+            "sliding_dropouts", "dropout_plates", "seat_sleeve", "seat_sleeve_lower", "bridge_brake_holes",
+        ]);
+        for id in omitted {
+            let key = section_key(id);
+            for lang in Lang::ALL {
+                assert!(lang.has(&key), "{key} is missing in {}", lang.code());
+                assert!(!lang.t(&key).trim().is_empty(), "{key} is empty in {}", lang.code());
+            }
+        }
+    }
+
+    #[test]
+    fn native_preview_does_not_report_built_sleeves_as_omitted() {
+        use serde_json::{json, Value};
+
+        let mut document: Value = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/core_contract/v1/assembly_flat.json"
+        )).unwrap();
+        for key in ["seat_sleeve", "seat_sleeve_lower"] {
+            document["frame"]["geometry"][key] =
+                json!({"length_mm": 60, "wall_mm": 1.5, "setback_mm": 8, "radial_gap_mm": 0.2});
+        }
+        let ctx = egui::Context::default();
+        let mut app = BikeCraftApp::new(&ctx, Default::default(), false);
+        assert!(app.load(document, None, "open", false));
+        crate::model3d::load(&mut app);
+        let model = app.doc().model.model.as_ref().unwrap();
+        for key in ["seat_sleeve", "seat_sleeve_lower"] {
+            assert!(model.bodies.iter().any(|body| body.id == key), "{key}");
+        }
+        assert!(omitted_note(Lang::En, &model.omitted).is_none());
+    }
+
+    #[test]
+    fn online_preview_names_the_sleeves_reported_by_the_worker() {
+        let omitted = ["seat_sleeve".to_owned(), "seat_sleeve_lower".to_owned()];
+        assert_eq!(
+            omitted_note_for(Lang::En, &omitted, true).as_deref(),
+            Some("Not in this model: Upper sleeve, Lower sleeve."),
+        );
+    }
 
     #[test]
     fn omitted_note_drops_native_cad_sentence_on_online_only() {

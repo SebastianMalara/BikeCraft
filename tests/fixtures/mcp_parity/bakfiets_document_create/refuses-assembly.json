@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    },
+    "handlebar_deg": 0
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Cargo CAD study requires a frame document, not an assembly"
+}

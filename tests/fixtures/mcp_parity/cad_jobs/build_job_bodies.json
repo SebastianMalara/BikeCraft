@@ -1,0 +1,7 @@
+{
+  "python_tool": "build_job_bodies",
+  "rust_tool": "build_job_bodies",
+  "mode": "contract",
+  "job": "build_job_start",
+  "arguments": {}
+}

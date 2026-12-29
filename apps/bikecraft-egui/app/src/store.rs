@@ -1,70 +1,8 @@
-//! Small text records that outlive the tab: the project revision archive
-//! ([`crate::archive`]). In the browser they live in `localStorage` under the
-//! same keys the previous Online Studio used, so what it stored still opens; the
-//! native app keeps one file per key in its data folder; tests use [`Memory`].
-//! Nothing is read or written until a feature asks for its key.
+//! Studio storage adapters.
 
-use std::collections::BTreeMap;
-
-/// Why a record could not be read or written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StoreError {
-    /// Storage is switched off or blocked (private mode, site data disabled).
-    Unavailable,
-    /// The browser refused the write (quota) or the file could not be written.
-    Full,
-}
-
-/// What [`Store::hold`] gives.
-pub enum Hold {
-    /// Other writers stay out until the guard drops; `None` where the store
-    /// has no other writers to keep out (for example an in-memory store).
-    Held(Option<Box<dyn std::any::Any>>),
-    /// Asked for and not granted yet (another tab or program holds it): ask
-    /// again on a later frame. Nothing waits in the meantime.
-    Wait,
-}
-
-pub trait Store {
-    fn get(&self, key: &str) -> Result<Option<String>, StoreError>;
-    fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError>;
-    /// For callers that keep what they read: a mark that changes when someone
-    /// else (another tab or program) may have changed the record. After its own
-    /// `set` a caller keeps what it wrote under the mark read then. `None`: the
-    /// store cannot tell, so read every time.
-    fn stamp(&self, _key: &str) -> Option<String> {
-        None
-    }
-    /// For a read, check and write of `key`: keeps other writers out until the
-    /// returned guard drops (natively a lock file, online a Web Lock). An
-    /// error means the store has a lock and could not take it: do not write.
-    fn hold(&self, _key: &str) -> Result<Hold, StoreError> {
-        Ok(Hold::Held(None))
-    }
-    /// Whether the record outlives this session (a reload, a restart).
-    fn persistent(&self, _key: &str) -> bool {
-        true
-    }
-}
-
-/// Records in memory (tests, and a fallback when no folder is known).
-#[derive(Clone, Debug, Default)]
-pub struct Memory(pub BTreeMap<String, String>);
-
-impl Store for Memory {
-    fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
-        Ok(self.0.get(key).cloned())
-    }
-
-    fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
-        self.0.insert(key.to_string(), value.to_string());
-        Ok(())
-    }
-
-    fn persistent(&self, _key: &str) -> bool {
-        false
-    }
-}
+pub use bikecraft_host::store::{Hold, Memory, Store, StoreError};
+#[cfg(not(target_family = "wasm"))]
+pub use bikecraft_host::store::Files;
 
 /// This origin's `localStorage`, with the record's key unchanged.
 #[cfg(target_family = "wasm")]
@@ -158,72 +96,6 @@ impl Store for Local {
             3 => Ok(Hold::Held(None)),
             4 => Err(StoreError::Unavailable),
             _ => Ok(Hold::Wait),
-        }
-    }
-}
-
-/// One `<key>.json` file per record in a folder (native).
-#[cfg(not(target_family = "wasm"))]
-pub struct Files(pub std::path::PathBuf);
-
-#[cfg(not(target_family = "wasm"))]
-impl Files {
-    fn path(&self, key: &str) -> std::path::PathBuf {
-        // Windows file names cannot hold ':' (`bikecraft:parts:v1`).
-        self.0.join(format!("{}.json", key.replace(':', "_")))
-    }
-}
-
-#[cfg(not(target_family = "wasm"))]
-impl Store for Files {
-    fn get(&self, key: &str) -> Result<Option<String>, StoreError> {
-        match std::fs::read_to_string(self.path(key)) {
-            Ok(text) => Ok(Some(text)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(_) => Err(StoreError::Unavailable),
-        }
-    }
-
-    /// The file's path, time and size: another program's write changes them.
-    fn stamp(&self, key: &str) -> Option<String> {
-        let path = self.path(key);
-        match std::fs::metadata(&path) {
-            Ok(m) => Some(format!("{} {:?} {}", path.display(), m.modified().ok()?, m.len())),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(format!("{} none", path.display())),
-            Err(_) => None,
-        }
-    }
-
-    fn set(&mut self, key: &str, value: &str) -> Result<(), StoreError> {
-        static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        std::fs::create_dir_all(&self.0).map_err(|_| StoreError::Unavailable)?;
-        // Write beside, then rename: a crash never leaves half a record. The
-        // name is this write's own, so two programs never share it.
-        let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let tmp = self.path(key).with_extension(format!("json.{}-{n}.tmp", std::process::id()));
-        let written = std::fs::write(&tmp, value).and_then(|()| std::fs::rename(&tmp, self.path(key)));
-        if written.is_err() {
-            let _ = std::fs::remove_file(&tmp);
-        }
-        written.map_err(|_| StoreError::Full)
-    }
-
-    /// An exclusive lock on `<key>.lock` beside the record, released on drop;
-    /// [`Hold::Wait`] while another program holds it.
-    fn hold(&self, key: &str) -> Result<Hold, StoreError> {
-        std::fs::create_dir_all(&self.0).map_err(|_| StoreError::Unavailable)?;
-        let path = self.path(key).with_extension("lock");
-        let file = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).map_err(|_| StoreError::Unavailable)?;
-        match file.try_lock() {
-            Ok(()) => Ok(Hold::Held(Some(Box::new(file)))),
-            Err(std::fs::TryLockError::WouldBlock) => Ok(Hold::Wait),
-            // shortcut: a folder that cannot lock at all (some network shares)
-            // has nothing to hold, as in memory: two programs saving in the
-            // same instant can race there (the last write wins); a copy saved
-            // since the editor opened is still refused. Refusing would stop
-            // every save there.
-            Err(std::fs::TryLockError::Error(e)) if e.kind() == std::io::ErrorKind::Unsupported => Ok(Hold::Held(None)),
-            Err(_) => Err(StoreError::Unavailable),
         }
     }
 }

@@ -1,0 +1,52 @@
+{
+  "python_tool": "brake_zipp_rotor_seat_check",
+  "arguments": {
+    "configuration": "zipp_rear_iso_6_bolt",
+    "hub_standard": "12x135_thru_axle",
+    "offset_mm": 15.5,
+    "uncertainty_mm": 0.05,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": {
+    "check": "zipp_rear_iso_6_bolt_rotor_seat",
+    "source": {
+      "manufacturer": "SRAM / Zipp",
+      "title": "2024 Road Components Frame Fit Specifications",
+      "document": "GEN.0000000007844",
+      "revision": "J",
+      "year": 2026,
+      "page": 121,
+      "figure": "Zipp Hubs with ISO 6 Bolt Disc Brake Mount — Rear Hub Specifications",
+      "dimension": "D",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=121",
+      "pdf_sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a"
+    },
+    "configuration": "zipp_rear_iso_6_bolt",
+    "supported_configuration": "zipp_rear_iso_6_bolt",
+    "hub_standard": "12x135_thru_axle",
+    "supported_hub_standards": [
+      "10x135_qr",
+      "12x135_thru_axle",
+      "12x142",
+      "10x135_thru_bolt"
+    ],
+    "applicable": true,
+    "datum": "Axial distance D from the brake-side hub endcap dropout-contact plane to the six-bolt rotor seating face, positive toward the hub centre.",
+    "published_nominal_mm": 15.5,
+    "published_range_mm": [
+      15.3,
+      15.7
+    ],
+    "measurement": {
+      "offset_mm": 15.5,
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate",
+      "interval_mm": [
+        15.45,
+        15.55
+      ]
+    },
+    "status": "within",
+    "scope": "Comparison of the declared hub rotor seating face only. Rotor braking-track centre plane, caliper alignment, mounting tolerance stack-up and installation fit are outside this check."
+  }
+}

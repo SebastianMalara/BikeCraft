@@ -1,0 +1,48 @@
+{
+  "python_tool": "brake_rear_flat_mount_height",
+  "arguments": {
+    "rotor_diameter_mm": 160,
+    "datums": [
+      {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "point_mm": [
+          12,
+          0,
+          16
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "point_mm": [
+          -22,
+          0,
+          16.2
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      0.05,
+      "caliper and surface plate"
+    ]
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

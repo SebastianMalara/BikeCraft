@@ -1,0 +1,18 @@
+{
+  "python_tool": "brake_bolt_projection_check",
+  "arguments": {
+    "configuration": "sram_rear_flat_mount_fd0",
+    "bolt_1": {
+      "projection_mm": 6.0,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    },
+    "bolt_2": {
+      "projection_mm": 6.0,
+      "uncertainty_mm": -0.1,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "uncertainty_mm must be a finite number between 0 and 1000 mm"
+}

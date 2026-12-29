@@ -1,0 +1,47 @@
+{
+  "python_tool": "brake_rear_flat_mount_thickness",
+  "arguments": {
+    "nominal_thickness_mm": 10,
+    "datums": {}
+  },
+  "expected": {
+    "check": "sram_rear_flat_mount_thickness",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 131,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "Flat Mount Thru Bolt Frame Specification",
+      "dimension": "Rear mount thickness, section Z–Z"
+    },
+    "nominal_thickness_mm": 10,
+    "published_range_mm": [
+      9.5,
+      10.5
+    ],
+    "datums": {
+      "forward_boss": null,
+      "rear_boss": null
+    },
+    "bosses": {
+      "forward_boss": {
+        "opposed_for_projection": null,
+        "thickness_mm": null,
+        "interval_mm": null,
+        "status": "unknown"
+      },
+      "rear_boss": {
+        "opposed_for_projection": null,
+        "thickness_mm": null,
+        "interval_mm": null,
+        "status": "unknown"
+      }
+    },
+    "status": "unknown",
+    "scope": "Frame material between the caliper mating plane and the washer seating plane. Flatness, parallelism tolerances, washer support, slot geometry, bolt length, engagement, compatibility and installation safety are outside this check."
+  }
+}

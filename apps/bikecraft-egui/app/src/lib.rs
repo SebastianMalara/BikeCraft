@@ -30,7 +30,7 @@ pub mod project_windows;
 pub mod raster;
 pub mod rider_file;
 pub mod settings;
-pub mod share;
+pub use bikecraft_host::share;
 pub mod sheet;
 mod size_run;
 pub mod sizing;

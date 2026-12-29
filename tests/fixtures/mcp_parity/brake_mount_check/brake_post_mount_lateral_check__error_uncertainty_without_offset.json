@@ -1,0 +1,11 @@
+{
+  "python_tool": "brake_post_mount_lateral_check",
+  "arguments": {
+    "configuration": "sram_rear_post_mount",
+    "hub_standard": "12x142",
+    "uncertainty_mm": 0.1,
+    "evidence": "caliper and surface plate"
+  },
+  "expected": null,
+  "expected_error": "uncertainty_mm requires offset_mm"
+}

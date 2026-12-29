@@ -1,0 +1,99 @@
+{
+  "python_tool": "brake_front_flat_thru_slots",
+  "arguments": {
+    "datums": {
+      "upper_slot": {},
+      "lower_slot": {}
+    }
+  },
+  "expected": {
+    "check": "sram_front_flat_thru_slot_dimensions",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 Road Components Frame Fit Specifications",
+      "document": "GEN.0000000007844",
+      "revision": "J",
+      "year": 2026,
+      "page": 84,
+      "figure": "Flat Mount Thru Bolt Fork Specification",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=84",
+      "pdf_sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a"
+    },
+    "datums": {
+      "upper_slot": {
+        "overall_width": null,
+        "minor_dimension": null
+      },
+      "lower_slot": {
+        "overall_width": null,
+        "minor_dimension": null
+      }
+    },
+    "slots": {
+      "upper_slot": {
+        "dimensions": {
+          "overall_width": {
+            "published_range_mm": [
+              7.2,
+              8.7
+            ],
+            "measurement": {
+              "value_mm": null,
+              "uncertainty_mm": null,
+              "evidence": null,
+              "interval_mm": null
+            },
+            "status": "unknown"
+          },
+          "minor_dimension": {
+            "published_range_mm": [
+              5.1,
+              5.3
+            ],
+            "measurement": {
+              "value_mm": null,
+              "uncertainty_mm": null,
+              "evidence": null,
+              "interval_mm": null
+            },
+            "status": "unknown"
+          }
+        },
+        "status": "unknown"
+      },
+      "lower_slot": {
+        "dimensions": {
+          "overall_width": {
+            "published_range_mm": [
+              7.2,
+              8.7
+            ],
+            "measurement": {
+              "value_mm": null,
+              "uncertainty_mm": null,
+              "evidence": null,
+              "interval_mm": null
+            },
+            "status": "unknown"
+          },
+          "minor_dimension": {
+            "published_range_mm": [
+              5.1,
+              5.3
+            ],
+            "measurement": {
+              "value_mm": null,
+              "uncertainty_mm": null,
+              "evidence": null,
+              "interval_mm": null
+            },
+            "status": "unknown"
+          }
+        },
+        "status": "unknown"
+      }
+    },
+    "status": "unknown",
+    "scope": "Two rounded slot cross-section dimensions only. Overall width runs end to end, and minor dimension runs between the straight sidewalls. Through-depth, slot position and orientation, GD&T, fastener support, compatibility and safety are outside this check."
+  }
+}

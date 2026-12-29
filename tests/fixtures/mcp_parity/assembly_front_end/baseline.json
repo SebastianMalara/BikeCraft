@@ -1,0 +1,886 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "changes": {
+      "stem_length_mm": 100
+    }
+  },
+  "expected": {
+    "document": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Gravel",
+          "reach": 395.0,
+          "stack": 590.0,
+          "head_angle": 71.0,
+          "head_length": 150.0,
+          "seat_angle": 73.0,
+          "seat_length": 490.0,
+          "chainstay": 435.0,
+          "bb_drop": 75.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 40.0,
+          "bb_bore": null,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 28.6,
+          "seat_wall": 0.8,
+          "seat_bend_height": 130.0,
+          "seat_bend_offset": 0.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 400.0,
+          "fork_offset": 50.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 42.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 42.0,
+          "rear_tire_width": 42.0,
+          "top_tube": {
+            "code": "ZONL12670",
+            "trim_start": 15.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "ZONA12750",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "source_id": "user-project"
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "name": {
+            "basis": "assumed",
+            "reference": null,
+            "note": ""
+          },
+          "reach": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_drop": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_old": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay_layout": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_id": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Created as a new project."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "front_end": {
+        "steerer_diameter_mm": 28.6,
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "upper_headset_stack_mm": 10.0,
+        "spacer_stack_mm": 20.0,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 100.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8,
+        "handlebar_clamp_diameter_mm": 31.8,
+        "handlebar_kind": "drop",
+        "drop_width_mm": 420.0,
+        "drop_reach_mm": 75.0,
+        "drop_depth_mm": 120.0,
+        "drop_flare_deg": 12.0,
+        "drop_tail_mm": 70.0,
+        "handlebar_width_mm": 720.0,
+        "handlebar_sweep_deg": 9.0,
+        "handlebar_rise_mm": 20.0,
+        "fork_blade_diameter_mm": 22.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null
+      },
+      "seating": null,
+      "drivetrain": null,
+      "mass_properties": null
+    },
+    "front_end": {
+      "datums": {
+        "fork_crown": [
+          447.7420410220594,
+          0.0,
+          436.8259907529107
+        ],
+        "front_axle": [
+          624.2238255264106,
+          0.0,
+          77.86334682159607
+        ],
+        "hand_left": [
+          529.3523709808071,
+          210.0,
+          679.5377549540358
+        ],
+        "hand_right": [
+          529.3523709808071,
+          -210.0,
+          679.5377549540358
+        ],
+        "handlebar_center": [
+          469.35237098080717,
+          0.0,
+          679.5377549540358
+        ],
+        "handlebar_left": [
+          459.35237098080717,
+          235.50678740040266,
+          559.5377549540358
+        ],
+        "handlebar_left_drop": [
+          529.3523709808071,
+          235.50678740040266,
+          559.5377549540358
+        ],
+        "handlebar_left_hood": [
+          529.3523709808071,
+          210.0,
+          679.5377549540358
+        ],
+        "handlebar_left_nose": [
+          544.3523709808071,
+          222.75339370020131,
+          619.5377549540358
+        ],
+        "handlebar_left_shoulder": [
+          469.35237098080717,
+          210.0,
+          679.5377549540358
+        ],
+        "handlebar_right": [
+          459.35237098080717,
+          -235.50678740040266,
+          559.5377549540358
+        ],
+        "handlebar_right_drop": [
+          529.3523709808071,
+          -235.50678740040266,
+          559.5377549540358
+        ],
+        "handlebar_right_hood": [
+          529.3523709808071,
+          -210.0,
+          679.5377549540358
+        ],
+        "handlebar_right_nose": [
+          544.3523709808071,
+          -222.75339370020131,
+          619.5377549540358
+        ],
+        "handlebar_right_shoulder": [
+          469.35237098080717,
+          -210.0,
+          679.5377549540358
+        ],
+        "steerer_top": [
+          372.210229187999,
+          0.0,
+          656.1863002919522
+        ],
+        "stem_center": [
+          378.7215922771422,
+          0.0,
+          637.2759287799659
+        ]
+      },
+      "primitives": [
+        {
+          "id": "fork_steerer",
+          "kind": "cylinder",
+          "start_mm": [
+            447.7420410220594,
+            0.0,
+            436.8259907529107
+          ],
+          "end_mm": [
+            372.210229187999,
+            0.0,
+            656.1863002919522
+          ],
+          "diameter_mm": 28.6
+        },
+        {
+          "id": "fork_crown",
+          "kind": "cylinder",
+          "start_mm": [
+            447.7420410220594,
+            -50.0,
+            436.8259907529107
+          ],
+          "end_mm": [
+            447.7420410220594,
+            50.0,
+            436.8259907529107
+          ],
+          "diameter_mm": 30.799999999999997
+        },
+        {
+          "id": "fork_blade_left",
+          "kind": "cylinder",
+          "start_mm": [
+            447.7420410220594,
+            50.0,
+            436.8259907529107
+          ],
+          "end_mm": [
+            624.2238255264106,
+            50.0,
+            77.86334682159607
+          ],
+          "diameter_mm": 22.0
+        },
+        {
+          "id": "fork_blade_right",
+          "kind": "cylinder",
+          "start_mm": [
+            447.7420410220594,
+            -50.0,
+            436.8259907529107
+          ],
+          "end_mm": [
+            624.2238255264106,
+            -50.0,
+            77.86334682159607
+          ],
+          "diameter_mm": 22.0
+        },
+        {
+          "id": "headset_lower",
+          "kind": "cylinder",
+          "start_mm": [
+            447.7420410220594,
+            0.0,
+            436.8259907529107
+          ],
+          "end_mm": [
+            443.8352231685735,
+            0.0,
+            448.1722136601025
+          ],
+          "diameter_mm": 36.6
+        },
+        {
+          "id": "headset_upper",
+          "kind": "cylinder",
+          "start_mm": [
+            395.0,
+            0.0,
+            590.0
+          ],
+          "end_mm": [
+            391.7443184554284,
+            0.0,
+            599.4551857559932
+          ],
+          "diameter_mm": 36.6
+        },
+        {
+          "id": "spacers",
+          "kind": "cylinder",
+          "start_mm": [
+            391.7443184554284,
+            0.0,
+            599.4551857559932
+          ],
+          "end_mm": [
+            385.2329553662853,
+            0.0,
+            618.3655572679795
+          ],
+          "diameter_mm": 34.6
+        },
+        {
+          "id": "stem_steerer_clamp",
+          "kind": "cylinder",
+          "start_mm": [
+            385.2329553662853,
+            0.0,
+            618.3655572679795
+          ],
+          "end_mm": [
+            372.210229187999,
+            0.0,
+            656.1863002919522
+          ],
+          "diameter_mm": 38.6
+        },
+        {
+          "id": "stem_extension",
+          "kind": "cylinder",
+          "start_mm": [
+            378.7215922771422,
+            0.0,
+            637.2759287799659
+          ],
+          "end_mm": [
+            469.35237098080717,
+            0.0,
+            679.5377549540358
+          ],
+          "diameter_mm": 24.0
+        },
+        {
+          "id": "stem_bar_clamp",
+          "kind": "cylinder",
+          "start_mm": [
+            469.35237098080717,
+            -15.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            469.35237098080717,
+            15.0,
+            679.5377549540358
+          ],
+          "diameter_mm": 39.8
+        },
+        {
+          "id": "handlebar_left_00",
+          "kind": "cylinder",
+          "start_mm": [
+            469.35237098080717,
+            0.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            469.35237098080717,
+            210.0,
+            679.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_01",
+          "kind": "cylinder",
+          "start_mm": [
+            469.35237098080717,
+            210.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            529.3523709808071,
+            210.0,
+            679.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_02",
+          "kind": "cylinder",
+          "start_mm": [
+            529.3523709808071,
+            210.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            535.0926224662835,
+            210.97079429052692,
+            674.970526904713
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_03",
+          "kind": "cylinder",
+          "start_mm": [
+            535.0926224662835,
+            210.97079429052692,
+            674.970526904713
+          ],
+          "end_mm": [
+            539.9589726986054,
+            213.73538253164716,
+            661.9641618252286
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_04",
+          "kind": "cylinder",
+          "start_mm": [
+            539.9589726986054,
+            213.73538253164716,
+            661.9641618252286
+          ],
+          "end_mm": [
+            543.2105639684764,
+            217.87288122470497,
+            642.4987608959411
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_05",
+          "kind": "cylinder",
+          "start_mm": [
+            543.2105639684764,
+            217.87288122470497,
+            642.4987608959411
+          ],
+          "end_mm": [
+            544.3523709808071,
+            222.75339370020131,
+            619.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_06",
+          "kind": "cylinder",
+          "start_mm": [
+            544.3523709808071,
+            222.75339370020131,
+            619.5377549540358
+          ],
+          "end_mm": [
+            543.2105639684764,
+            227.6339061756977,
+            596.5767490121304
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_07",
+          "kind": "cylinder",
+          "start_mm": [
+            543.2105639684764,
+            227.6339061756977,
+            596.5767490121304
+          ],
+          "end_mm": [
+            539.9589726986054,
+            231.77140486875547,
+            577.1113480828429
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_08",
+          "kind": "cylinder",
+          "start_mm": [
+            539.9589726986054,
+            231.77140486875547,
+            577.1113480828429
+          ],
+          "end_mm": [
+            535.0926224662835,
+            234.53599310987573,
+            564.1049830033586
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_09",
+          "kind": "cylinder",
+          "start_mm": [
+            535.0926224662835,
+            234.53599310987573,
+            564.1049830033586
+          ],
+          "end_mm": [
+            529.3523709808071,
+            235.50678740040266,
+            559.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_left_10",
+          "kind": "cylinder",
+          "start_mm": [
+            529.3523709808071,
+            235.50678740040266,
+            559.5377549540358
+          ],
+          "end_mm": [
+            459.35237098080717,
+            235.50678740040266,
+            559.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_00",
+          "kind": "cylinder",
+          "start_mm": [
+            469.35237098080717,
+            0.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            469.35237098080717,
+            -210.0,
+            679.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_01",
+          "kind": "cylinder",
+          "start_mm": [
+            469.35237098080717,
+            -210.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            529.3523709808071,
+            -210.0,
+            679.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_02",
+          "kind": "cylinder",
+          "start_mm": [
+            529.3523709808071,
+            -210.0,
+            679.5377549540358
+          ],
+          "end_mm": [
+            535.0926224662835,
+            -210.97079429052692,
+            674.970526904713
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_03",
+          "kind": "cylinder",
+          "start_mm": [
+            535.0926224662835,
+            -210.97079429052692,
+            674.970526904713
+          ],
+          "end_mm": [
+            539.9589726986054,
+            -213.73538253164716,
+            661.9641618252286
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_04",
+          "kind": "cylinder",
+          "start_mm": [
+            539.9589726986054,
+            -213.73538253164716,
+            661.9641618252286
+          ],
+          "end_mm": [
+            543.2105639684764,
+            -217.87288122470497,
+            642.4987608959411
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_05",
+          "kind": "cylinder",
+          "start_mm": [
+            543.2105639684764,
+            -217.87288122470497,
+            642.4987608959411
+          ],
+          "end_mm": [
+            544.3523709808071,
+            -222.75339370020131,
+            619.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_06",
+          "kind": "cylinder",
+          "start_mm": [
+            544.3523709808071,
+            -222.75339370020131,
+            619.5377549540358
+          ],
+          "end_mm": [
+            543.2105639684764,
+            -227.6339061756977,
+            596.5767490121304
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_07",
+          "kind": "cylinder",
+          "start_mm": [
+            543.2105639684764,
+            -227.6339061756977,
+            596.5767490121304
+          ],
+          "end_mm": [
+            539.9589726986054,
+            -231.77140486875547,
+            577.1113480828429
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_08",
+          "kind": "cylinder",
+          "start_mm": [
+            539.9589726986054,
+            -231.77140486875547,
+            577.1113480828429
+          ],
+          "end_mm": [
+            535.0926224662835,
+            -234.53599310987573,
+            564.1049830033586
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_09",
+          "kind": "cylinder",
+          "start_mm": [
+            535.0926224662835,
+            -234.53599310987573,
+            564.1049830033586
+          ],
+          "end_mm": [
+            529.3523709808071,
+            -235.50678740040266,
+            559.5377549540358
+          ],
+          "diameter_mm": 31.8
+        },
+        {
+          "id": "handlebar_right_10",
+          "kind": "cylinder",
+          "start_mm": [
+            529.3523709808071,
+            -235.50678740040266,
+            559.5377549540358
+          ],
+          "end_mm": [
+            459.35237098080717,
+            -235.50678740040266,
+            559.5377549540358
+          ],
+          "diameter_mm": 31.8
+        }
+      ],
+      "warnings": [
+        "Generic solid envelopes; steerers, clamps, fork blades and handlebar are not manufacturing geometry.",
+        "Fork/tire clearance, steering and component compatibility have not been verified.",
+        "Drop handlebar is a generic segmented centerline envelope, not a smooth manufactured tube.",
+        "Generic promoted wheels use assumed tire, rim, hub and axle dimensions; verify wheel dimensions before use."
+      ]
+    }
+  }
+}

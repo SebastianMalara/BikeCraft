@@ -311,3 +311,119 @@ fn wall_cuts_leave_a_closed_mesh_and_an_intact_opposite_wall() {
     let (_, remaining) = check_mesh(&mesh).unwrap();
     assert!(((volume - remaining) / expected - 1.).abs() < 0.01);
 }
+
+#[test]
+fn a_prism_is_closed_and_outward_for_either_winding_and_extrusion_side() {
+    use bikecraft_cad::{Body, Shape};
+    let square = vec![[40., 100.], [140., 100.], [140., 200.], [40., 200.]];
+    let reversed: Vec<_> = square.iter().rev().copied().collect();
+    for outline in [square, reversed] {
+        for z_axis in [[0., 0., 1.], [0., 0., -1.]] {
+            let body = Body::new(
+                "prism",
+                Shape::Prism {
+                    origin_mm: [0., 0., 0.],
+                    x_axis: [1., 0., 0.],
+                    y_axis: [0., 1., 0.],
+                    z_axis,
+                    outline_mm: outline.clone(),
+                    height_mm: 20.,
+                },
+            );
+            let mesh = tessellate_body(&body).unwrap();
+            let (bounds, volume) = check_mesh(&mesh).unwrap();
+            assert!((volume - 100. * 100. * 20.).abs() < 1e-3, "{volume}");
+            assert_eq!(bounds[0][..2], [40., 100.]);
+            // Every triangle faces away from the prism's centre.
+            let centre = [90., 150., z_axis[2] * 10.];
+            for face in mesh.indices.chunks_exact(3) {
+                let p = |i: usize| {
+                    std::array::from_fn::<f64, 3, _>(|k| f64::from(mesh.vertices[face[i] as usize][k]))
+                };
+                let (a, b, c) = (p(0), p(1), p(2));
+                let (u, v) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+                let normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+                let out = (0..3).map(|k| normal[k] * (a[k] - centre[k])).sum::<f64>();
+                assert!(out > 0., "an inward triangle");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_solid_loft_is_closed_and_outward_in_either_section_order() {
+    use bikecraft_cad::{solid_loft_bounds, solid_loft_volume, Body, EllipseSection, Shape};
+    let along: Vec<_> = (0..5)
+        .map(|i| EllipseSection {
+            origin_mm: [10. * f64::from(i), 0., 5.],
+            axis_u: [0., 1., 0.],
+            axis_v: [0., 0., 1.],
+            a: 20. - 2. * f64::from(i),
+            b: 10. - f64::from(i),
+        })
+        .collect();
+    let against: Vec<_> = along.iter().rev().cloned().collect();
+    for sections in [along, against] {
+        let expected = solid_loft_volume(&sections).unwrap();
+        let bounds = solid_loft_bounds(&sections);
+        let body = Body::new("loft", Shape::SolidLoft { sections });
+        let mesh = tessellate_body(&body).unwrap();
+        let (found, volume) = check_mesh(&mesh).unwrap();
+        // The 48-point rings sit inside the ellipses: under 1 % of the volume.
+        assert!((volume / expected - 1.).abs() < 1e-2, "{volume} against {expected}");
+        for axis in 0..3 {
+            assert!((found[0][axis] - bounds[0][axis]).abs() < 0.5 && (found[1][axis] - bounds[1][axis]).abs() < 0.5);
+        }
+        let centre = [20., 0., 5.];
+        for face in mesh.indices.chunks_exact(3) {
+            let p = |i: usize| std::array::from_fn::<f64, 3, _>(|k| f64::from(mesh.vertices[face[i] as usize][k]));
+            let (a, b, c) = (p(0), p(1), p(2));
+            let (u, v) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+            let normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            let out = (0..3).map(|k| normal[k] * (a[k] - centre[k])).sum::<f64>();
+            assert!(out > 0., "an inward triangle");
+        }
+    }
+}
+
+#[test]
+fn a_swept_revolution_is_closed_and_outward_for_either_profile_winding() {
+    use bikecraft_cad::{Body, Shape};
+    // A 2 x 10 mm rectangle at radius 100 to 110 mm, swept 90 degrees about -y.
+    let profile = vec![[-5., 100.], [5., 100.], [5., 110.], [-5., 110.]];
+    let reversed: Vec<_> = profile.iter().rev().copied().collect();
+    for profile in [profile, reversed] {
+        let body = Body::new(
+            "fender",
+            Shape::SweptRevolution {
+                start_mm: [0., 0., 0.],
+                axis: [0., -1., 0.],
+                radial: [1., 0., 0.],
+                profile,
+                sweep_deg: 90.,
+            },
+        );
+        let mesh = tessellate_body(&body).unwrap();
+        let (bounds, volume) = check_mesh(&mesh).unwrap();
+        // Pappus: the area times the sweep at the centroid radius of 105 mm.
+        let expected = 10. * 10. * 105. * std::f64::consts::FRAC_PI_2;
+        assert!((volume / expected - 1.).abs() < 5e-3, "{volume} against {expected}");
+        // From +x towards +z: the arc stays in x >= 0 and z >= 0.
+        assert!(bounds[0][0] > -1e-6 && bounds[0][2] > -1e-6, "{bounds:?}");
+        assert!((bounds[1][0] - 110.).abs() < 1e-6 && (bounds[1][2] - 110.).abs() < 1e-3);
+        // The directed edges pair up (`check_mesh`), so one outward wall makes every face
+        // outward. Each triangle faces away from the core of the arc, the circle of radius
+        // 105 mm at the angle of its centroid (the end caps lie in the core's own plane).
+        for face in mesh.indices.chunks_exact(3) {
+            let p = |i: usize| std::array::from_fn::<f64, 3, _>(|k| f64::from(mesh.vertices[face[i] as usize][k]));
+            let (a, b, c) = (p(0), p(1), p(2));
+            let g: [f64; 3] = std::array::from_fn(|k| (a[k] + b[k] + c[k]) / 3.);
+            let angle = g[2].atan2(g[0]).clamp(0., std::f64::consts::FRAC_PI_2);
+            let core = [105. * angle.cos(), 0., 105. * angle.sin()];
+            let (u, v) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
+            let normal = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            let out = (0..3).map(|k| normal[k] * (g[k] - core[k])).sum::<f64>();
+            assert!(out > -1e-6, "an inward triangle");
+        }
+    }
+}

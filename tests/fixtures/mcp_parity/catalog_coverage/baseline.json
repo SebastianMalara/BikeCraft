@@ -1,0 +1,870 @@
+{
+  "mode": "exact",
+  "arguments": {},
+  "expected": {
+    "schema_version": 1,
+    "catalog": {
+      "tube_records": 203,
+      "tube_families": [
+        {
+          "family": "29'r",
+          "record_count": 5
+        },
+        {
+          "family": "525",
+          "record_count": 6
+        },
+        {
+          "family": "631",
+          "record_count": 22
+        },
+        {
+          "family": "725",
+          "record_count": 6
+        },
+        {
+          "family": "853",
+          "record_count": 28
+        },
+        {
+          "family": "853 Pro Team",
+          "record_count": 9
+        },
+        {
+          "family": "921",
+          "record_count": 9
+        },
+        {
+          "family": "953",
+          "record_count": 19
+        },
+        {
+          "family": "AEGIS",
+          "record_count": 8
+        },
+        {
+          "family": "Cromor",
+          "record_count": 4
+        },
+        {
+          "family": "Dedacciai Steel (2025)",
+          "record_count": 6
+        },
+        {
+          "family": "Dedacciai ZERO (2017)",
+          "record_count": 4
+        },
+        {
+          "family": "Dedacciai ZERO UNO (2017)",
+          "record_count": 10
+        },
+        {
+          "family": "EL Oversize",
+          "record_count": 2
+        },
+        {
+          "family": "FIRE",
+          "record_count": 9
+        },
+        {
+          "family": "K-19 Titanium",
+          "record_count": 9
+        },
+        {
+          "family": "Life",
+          "record_count": 7
+        },
+        {
+          "family": "Spirit HSS",
+          "record_count": 7
+        },
+        {
+          "family": "Zona",
+          "record_count": 12
+        },
+        {
+          "family": "butted",
+          "record_count": 10
+        },
+        {
+          "family": "plain",
+          "record_count": 11
+        }
+      ],
+      "component_records": 1918,
+      "component_kinds": [
+        {
+          "kind": "bb_shell",
+          "record_count": 2,
+          "geometry_quality": {
+            "dimensioned": 2
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "belt",
+          "record_count": 57,
+          "geometry_quality": {
+            "dimensioned": 57
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "belt_sprocket",
+          "record_count": 79,
+          "geometry_quality": {
+            "dimensioned": 26,
+            "metadata": 53
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "brake_lever",
+          "record_count": 2,
+          "geometry_quality": {
+            "dimensioned": 1,
+            "metadata": 1
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "brake_rotor",
+          "record_count": 5,
+          "geometry_quality": {
+            "dimensioned": 5
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "cassette",
+          "record_count": 355,
+          "geometry_quality": {
+            "metadata": 355
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "chain",
+          "record_count": 3,
+          "geometry_quality": {
+            "unspecified": 3
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "crankset",
+          "record_count": 824,
+          "geometry_quality": {
+            "dimensioned": 5,
+            "metadata": 819
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "disc_brake_caliper",
+          "record_count": 4,
+          "geometry_quality": {
+            "dimensioned": 2,
+            "metadata": 2
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "dropout",
+          "record_count": 33,
+          "geometry_quality": {
+            "dimensioned": 17,
+            "exact_asset": 1,
+            "metadata": 15
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "fork",
+          "record_count": 5,
+          "geometry_quality": {
+            "dimensioned": 5
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "frame",
+          "record_count": 1,
+          "geometry_quality": {
+            "unspecified": 1
+          },
+          "records_with_conflicts": 1
+        },
+        {
+          "kind": "front_derailleur",
+          "record_count": 95,
+          "geometry_quality": {
+            "unspecified": 95
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "handlebar",
+          "record_count": 7,
+          "geometry_quality": {
+            "dimensioned": 6,
+            "metadata": 1
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "headset",
+          "record_count": 4,
+          "geometry_quality": {
+            "dimensioned": 4
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "hub",
+          "record_count": 7,
+          "geometry_quality": {
+            "dimensioned": 7
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "internal_drive",
+          "record_count": 262,
+          "geometry_quality": {
+            "dimensioned": 6,
+            "metadata": 11,
+            "unspecified": 245
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "rear_derailleur",
+          "record_count": 159,
+          "geometry_quality": {
+            "unspecified": 159
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "rim_brake_caliper",
+          "record_count": 2,
+          "geometry_quality": {
+            "dimensioned": 2
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "seatpost",
+          "record_count": 5,
+          "geometry_quality": {
+            "dimensioned": 5
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "stem",
+          "record_count": 6,
+          "geometry_quality": {
+            "dimensioned": 6
+          },
+          "records_with_conflicts": 0
+        },
+        {
+          "kind": "yoke",
+          "record_count": 1,
+          "geometry_quality": {
+            "dimensioned": 1
+          },
+          "records_with_conflicts": 0
+        }
+      ],
+      "sources": {
+        "total": 807,
+        "hash_declared": 28,
+        "hash_missing": 779
+      }
+    },
+    "reusable_presets": {
+      "library_version": 1,
+      "families": [
+        {
+          "slot_pattern": "accessory_boss:<id>",
+          "family": "accessory_boss",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "study_slot": "power_unit:battery",
+          "family": "battery",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "bb_shell",
+          "slots": [
+            "bb_shell"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "slot_pattern": "accessory_mount:<id>",
+          "family": "bottle",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "slot_pattern": "accessory_cage:<id>",
+          "family": "bottle_cage",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "slot_pattern": "cable_clip:<id>",
+          "family": "cable_clip",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "slot_pattern": "cable_guide:<id>",
+          "family": "cable_guide",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "slot_pattern": "cable_port:<id>",
+          "family": "cable_port",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "slot_pattern": "cable_stop:<id>",
+          "family": "cable_stop",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "cassette",
+          "slots": [
+            "cassette"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 31
+          }
+        },
+        {
+          "family": "chainring_set",
+          "slots": [
+            "chainring_set"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 4
+          }
+        },
+        {
+          "family": "crank_arms",
+          "slots": [
+            "crank_arms"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 5
+          }
+        },
+        {
+          "family": "crankset",
+          "slots": [
+            "crankset"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 12
+          }
+        },
+        {
+          "family": "disc_brake",
+          "slots": [
+            "brake_front",
+            "brake_rear"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "disc_caliper",
+          "slots": [
+            "caliper_front",
+            "caliper_rear"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "disc_rotor",
+          "slots": [
+            "rotor_front",
+            "rotor_rear"
+          ],
+          "preset_count": 27,
+          "geometry_levels": {
+            "envelope": 27
+          },
+          "parameter_evidence": {
+            "declared": 54
+          }
+        },
+        {
+          "family": "feature_boss",
+          "slots": [],
+          "preset_count": 7,
+          "geometry_levels": {
+            "envelope": 7
+          },
+          "parameter_evidence": {
+            "assumed": 77
+          }
+        },
+        {
+          "family": "feature_port",
+          "slots": [],
+          "preset_count": 8,
+          "geometry_levels": {
+            "envelope": 8
+          },
+          "parameter_evidence": {
+            "assumed": 88
+          }
+        },
+        {
+          "family": "feature_trunnion",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 14
+          }
+        },
+        {
+          "family": "fender",
+          "slots": [
+            "fender_front",
+            "fender_rear"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 4
+          }
+        },
+        {
+          "family": "fork",
+          "slots": [
+            "fork"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 6
+          }
+        },
+        {
+          "family": "frame_bag",
+          "slots": [
+            "frame_bag"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "frame_pump",
+          "slots": [
+            "frame_pump"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "front_derailleur",
+          "slots": [
+            "front_derailleur"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "handlebar",
+          "slots": [
+            "handlebar"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 10
+          }
+        },
+        {
+          "family": "headset",
+          "slots": [
+            "headset"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "hub",
+          "slots": [
+            "hub_front",
+            "hub_rear"
+          ],
+          "preset_count": 2,
+          "geometry_levels": {
+            "envelope": 2
+          },
+          "parameter_evidence": {
+            "assumed": 6
+          }
+        },
+        {
+          "family": "pannier",
+          "slots": [
+            "pannier_left",
+            "pannier_right"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "pedals",
+          "slots": [
+            "pedals"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "study_slot": "power_unit:housing",
+          "family": "power_housing",
+          "slots": [],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "rack_load",
+          "slots": [
+            "rack_load"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "rear_derailleur",
+          "slots": [
+            "rear_derailleur"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "rear_dropout",
+          "slots": [
+            "rear_dropout"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 3
+          }
+        },
+        {
+          "family": "rear_rack",
+          "slots": [
+            "rear_rack"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 4
+          }
+        },
+        {
+          "family": "rim",
+          "slots": [
+            "rim_front",
+            "rim_rear"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 4
+          }
+        },
+        {
+          "family": "rim_brake_pad",
+          "slots": [
+            "rim_pad_front",
+            "rim_pad_rear"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "saddle",
+          "slots": [
+            "saddle"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 4
+          }
+        },
+        {
+          "family": "seat_sleeve",
+          "slots": [
+            "seat_sleeve",
+            "seat_sleeve_lower"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "seatpost",
+          "slots": [
+            "seatpost"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 5
+          }
+        },
+        {
+          "family": "stay_bridge",
+          "slots": [
+            "chain_bridge",
+            "seat_bridge"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 2
+          }
+        },
+        {
+          "family": "stem",
+          "slots": [
+            "stem"
+          ],
+          "preset_count": 38,
+          "geometry_levels": {
+            "envelope": 38
+          },
+          "parameter_evidence": {
+            "assumed": 5,
+            "declared": 185
+          }
+        },
+        {
+          "family": "suspension_fork",
+          "slots": [
+            "suspension_fork"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 7
+          }
+        },
+        {
+          "family": "tire",
+          "slots": [
+            "tire_front",
+            "tire_rear"
+          ],
+          "preset_count": 1,
+          "geometry_levels": {
+            "envelope": 1
+          },
+          "parameter_evidence": {
+            "assumed": 6
+          }
+        },
+        {
+          "family": "wheel",
+          "slots": [
+            "wheel_front",
+            "wheel_rear"
+          ],
+          "preset_count": 2,
+          "geometry_levels": {
+            "envelope": 2
+          },
+          "parameter_evidence": {
+            "assumed": 26
+          }
+        }
+      ]
+    },
+    "scope": {
+      "source_hashes": "presence only; source bytes were not verified",
+      "geometry": "declared levels only; asset bytes, physical fit and compatibility not checked",
+      "classification": "catalog kinds and reusable preset families are separate namespaces",
+      "evidence_counts": "one count per preset parameter evidence entry, not independent measurements"
+    }
+  }
+}

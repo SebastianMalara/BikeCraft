@@ -31,3 +31,9 @@ straight chain bridge and curved seat bridge dimensions from
 `tests/test_rear_triangle_cad.py::test_oval_bridges_survive_native_step_and_parameter_revision`
 on a tubular frame. The aero input puts three teardrop stations on the
 Albarda top tube.
+
+`beam-plate-path-study.plan.json` also carries the `beam_rear_axle` solid
+cylinder (#363), appended by hand: the reference adapter left it out, while
+the Python SolidCraft build models it (`beam_study.compile_beam`'s
+`solid.cylinder`). Its start, end and diameter are the solver's
+`rear_support.axle`.

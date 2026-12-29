@@ -1,0 +1,11 @@
+{
+  "python_tool": "frame_build",
+  "rust_tool": "frame_build",
+  "mode": "tolerance",
+  "arguments": {
+    "spec": {
+      "$file": "examples/albarda-m.json"
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/frame_build.python.json"
+}

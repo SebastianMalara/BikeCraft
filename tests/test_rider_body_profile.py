@@ -379,7 +379,8 @@ def test_v2_cli_and_mcp_diagnostics(tmp_path):
     assert saved['hood_spacing']['try_mm'] == [380, 400]
     commands = [[sys.executable, '-m', 'bikecraft.cli']]
     if os.environ.get('BIKECRAFT_RUST_INTEGRATION') == '1':
-        commands.append([str(native_runtime.binary_path().with_name('bikecraft'))])
+        commands.extend([str(native_runtime.binary_path().with_name(name))]
+                        for name in ('bikecraft-cli', 'bikecraft'))
     for command in commands:
         result = subprocess.run([*command, 'rider', project, '--configuration', configuration, '--save-configuration'],
                                 check=True, capture_output=True, timeout=60)

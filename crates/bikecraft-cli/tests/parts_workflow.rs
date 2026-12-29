@@ -7,7 +7,7 @@ use std::{
 
 use serde_json::{json, Value};
 
-const BIN: &str = env!("CARGO_BIN_EXE_bikecraft");
+const BIN: &str = env!("CARGO_BIN_EXE_bikecraft-cli");
 const FORK: &str = "user:paper-fork";
 
 fn document() -> Value {
@@ -113,9 +113,16 @@ struct Mcp {
 
 impl Mcp {
     fn new(cli: &Cli) -> Self {
-        let mut child = cli
-            .command()
-            .arg("mcp")
+        Self::start(cli, true)
+    }
+
+    fn start(cli: &Cli, writable: bool) -> Self {
+        let mut command = cli.command();
+        command.arg("mcp");
+        if writable {
+            command.arg("--allow-path").arg(cli.0.parent().unwrap());
+        }
+        let mut child = command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()
@@ -868,4 +875,20 @@ fn slider_search_apply_move_solve_and_rejection_match_over_stdio() {
         d["binding"]["unofficial_values"]["dimensions_mm.tab_thickness"]["value"],
         5
     );
+}
+
+#[test]
+fn mcp_parts_are_read_only_without_an_allowed_root() {
+    let dir = tempfile::tempdir().unwrap();
+    let cli = Cli::new(dir.path());
+    fs::create_dir(&cli.0).unwrap();
+    let mut mcp = Mcp::start(&cli, false);
+    let refused = mcp.call(
+        "parts_draft_create",
+        json!({"part": datasheet_draft()}),
+        true,
+    );
+    assert!(refused.as_str().unwrap().contains("--allow-path"));
+    mcp.call("parts_list", json!({}), false);
+    assert!(fs::read_dir(&cli.0).unwrap().next().is_none());
 }

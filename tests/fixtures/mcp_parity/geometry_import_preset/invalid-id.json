@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "csv_text": {
+      "$text_file": "examples/geometry-table-multi.csv"
+    },
+    "preset_id": "../private.json"
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Preset ID must be a SHA-256 hex string"
+}

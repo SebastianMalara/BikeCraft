@@ -1,0 +1,34 @@
+{
+  "python_tool": "project_task_mount_supplied_yoke",
+  "rust_tool": "project_task_mount_supplied_yoke",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    },
+    "parameters": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "yoke_tire_separated",
+        "inputs",
+        "parameters"
+      ]
+    },
+    "target": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "yoke_tire_separated",
+        "inputs",
+        "target"
+      ]
+    },
+    "step_base64": {
+      "$base64_file": "crates/bikecraft-host/tests/fixtures/cad_tasks/yoke.step"
+    },
+    "check_rear_tire": true
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+  "case": "yoke_tire_separated"
+}

@@ -13,6 +13,8 @@ use bikecraft_cad::{section_loft, Bounds, PlateHole, Section};
 use serde_json::json;
 use std::f64::consts::PI;
 
+/// The web preview keeps refusing a drilled bridge; native builds cut it.
+#[cfg(target_family = "wasm")]
 pub(super) const BRIDGE_SCOPE: &str =
     "CAD planning requires bridges without brake holes or nut recesses.";
 pub(super) const PLATE_SCOPE: &str = "CAD planning requires four stays and fixed dropout plates without flanges or hub seat recesses.";
@@ -367,6 +369,7 @@ fn profiled_bounds(stay: &Value, knots: &[f64], sections: &[Station]) -> CoreRes
 }
 
 fn bridge_body(name: &str, bridge: &Value) -> CoreResult<Body> {
+    #[cfg(target_family = "wasm")]
     if present(&bridge["brake_hole"]) {
         return Err(rejected(BRIDGE_SCOPE));
     }
@@ -392,7 +395,8 @@ fn bridge_body(name: &str, bridge: &Value) -> CoreResult<Body> {
     }
     let volume =
         PI * (a * b / 4. - (a / 2. - wall) * (b / 2. - wall)) * number(bridge, "length_mm")?;
-    section_loft(
+    #[cfg_attr(target_family = "wasm", allow(unused_mut))]
+    let mut body = section_loft(
         name,
         &planes,
         [],
@@ -400,7 +404,135 @@ fn bridge_body(name: &str, bridge: &Value) -> CoreResult<Body> {
         volume,
         bridge_bounds(bridge, &segments, a / 2., b / 2.)?,
     )
-    .map_err(|error| rejected(format!("{name}: {error}")))
+    .map_err(|error| rejected(format!("{name}: {error}")))?;
+    #[cfg(not(target_family = "wasm"))]
+    if present(&bridge["brake_hole"]) {
+        body.shape = drilled::bore(bridge, body.shape)?;
+    }
+    Ok(body)
+}
+
+/// Python's brake hole and nut recess of a rear bridge: two round cuts through
+/// the lofted tube, and the material they remove, integrated as Python does.
+#[cfg(not(target_family = "wasm"))]
+mod drilled {
+    use super::{number, rejected, CoreResult, Shape, Value};
+    use crate::interfaces::vector;
+    use bikecraft_cad::Bore;
+    use std::f64::consts::PI;
+
+    const COUNT: usize = 96;
+
+    pub(super) fn bore(bridge: &Value, base: Shape) -> CoreResult<Shape> {
+        let hole = &bridge["brake_hole"];
+        let axis = vector(&hole["axis"])?;
+        let (start, end) = (vector(&hole["start_face_mm"])?, vector(&hole["end_face_mm"])?);
+        let mut bores = vec![Bore {
+            base_mm: [start[0] - axis[0], start[1] - axis[1], start[2] - axis[2]],
+            axis,
+            diameter_mm: number(hole, "diameter_mm")?,
+            height_mm: ((end[0] - start[0]).powi(2)
+                + (end[1] - start[1]).powi(2)
+                + (end[2] - start[2]).powi(2))
+            .sqrt()
+                + 2.,
+        }];
+        let mut removed = hole_volume(bridge)?;
+        let recess = &hole["nut_recess"];
+        if recess.is_object() {
+            let depth = number(recess, "depth_mm")?;
+            bores.push(Bore {
+                base_mm: vector(&recess["floor_center_mm"])?,
+                axis: vector(&recess["axis"])?,
+                diameter_mm: number(recess, "diameter_mm")?,
+                height_mm: depth + 1.,
+            });
+            removed += recess_volume(bridge, recess)?;
+        }
+        Ok(Shape::Bored {
+            base: Box::new(base),
+            bores,
+            removed_volume_mm3: removed,
+        })
+    }
+
+    /// Simpson weights over `COUNT` intervals.
+    fn weights() -> Vec<f64> {
+        let mut weights = vec![1.];
+        weights.extend((1..COUNT).map(|i| if i % 2 == 1 { 4. } else { 2. }));
+        weights.push(1.);
+        weights
+    }
+
+    /// The difference of the radii of a bent bridge, kept precise for shallow bends.
+    fn radial(bend: f64, u: f64, t: f64) -> f64 {
+        if bend == 0. {
+            u
+        } else {
+            (2. * bend * u + u * u + t * t) / ((bend + u).hypot(t) + bend)
+        }
+    }
+
+    fn root(value: f64) -> CoreResult<f64> {
+        if value < -1e-9 {
+            return Err(rejected("The bridge brake hole does not fit its section."));
+        }
+        Ok(value.max(0.).sqrt())
+    }
+
+    fn dimensions(bridge: &Value) -> CoreResult<(f64, f64, f64)> {
+        let a = number(bridge, "diameter_mm")? / 2.;
+        let b = bridge["normal_diameter_mm"]
+            .as_f64()
+            .map_or(a, |normal| normal / 2.);
+        let bend = bridge["segments"][0]["radius_mm"].as_f64().unwrap_or(0.);
+        Ok((a, b, bend))
+    }
+
+    /// Both walls over the drill disc, in the midsection coordinates.
+    fn hole_volume(bridge: &Value) -> CoreResult<f64> {
+        let (a, b, bend) = dimensions(bridge)?;
+        let wall = number(bridge, "wall_mm")?;
+        let radius = number(&bridge["brake_hole"], "diameter_mm")? / 2.;
+        let half_walls = |u: f64, t: f64| -> CoreResult<f64> {
+            let r = radial(bend, u, t);
+            Ok(b * root(1. - (r / a).powi(2))? - (b - wall) * root(1. - (r / (a - wall)).powi(2))?)
+        };
+        let weights = weights();
+        let mut total = 0.;
+        for (i, weight) in weights.iter().enumerate() {
+            let angle = PI * (i as f64 / COUNT as f64 - 0.5);
+            let (u, span) = (radius * angle.sin(), radius * angle.cos());
+            let mut slice = 0.;
+            for (j, w) in weights.iter().enumerate() {
+                slice += w * half_walls(u, span * j as f64 / COUNT as f64)?;
+            }
+            total += weight * span * span * slice;
+        }
+        Ok(4. * PI * total / (9. * (COUNT * COUNT) as f64))
+    }
+
+    /// The extra wall between the through hole and the nut recess.
+    fn recess_volume(bridge: &Value, recess: &Value) -> CoreResult<f64> {
+        let (a, b, bend) = dimensions(bridge)?;
+        let floor = b - number(recess, "depth_mm")?;
+        let inner = number(&bridge["brake_hole"], "diameter_mm")? / 2.;
+        let outer = number(recess, "diameter_mm")? / 2.;
+        let step = (outer - inner) / COUNT as f64;
+        let weights = weights();
+        let mut total = 0.;
+        for (i, weight) in weights.iter().enumerate() {
+            let angle = PI * i as f64 / COUNT as f64;
+            let (cos, sin) = (angle.cos(), angle.sin());
+            for (j, radial_weight) in weights.iter().enumerate() {
+                let rho = inner + step * j as f64;
+                let u = radial(bend, rho * cos, rho * sin);
+                let height = b * root(1. - (u / a).powi(2))? - floor;
+                total += weight * radial_weight * rho * height;
+            }
+        }
+        Ok(total * 2. * PI / COUNT as f64 * step / 9.)
+    }
 }
 
 fn bridge_bounds(bridge: &Value, segments: &[PathSegment], a: f64, b: f64) -> CoreResult<Bounds> {

@@ -1,0 +1,14 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "parameters": {
+      "mount_id": "cage"
+    },
+    "context": {}
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "This task requires an existing assembly."
+}
