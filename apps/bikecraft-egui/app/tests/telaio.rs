@@ -11,6 +11,7 @@ use bikecraft_egui::settings::Settings;
 use egui::Vec2;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::NodeT as _;
 use serde_json::{json, Value};
 
 type State = Option<BikeCraftApp>;
@@ -482,6 +483,29 @@ fn piece_f_special_waits_for_quiet_typing_and_enter_never_applies() {
     settle(&mut h);
     let causes = h.ctx.repaint_causes();
     assert!(causes.iter().all(|cause| !cause.file.ends_with("forms/telaio.rs")), "{causes:?}");
+    h.get_by_label("Conferma conversione").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(steps(a), n + 1);
+    let geometry = engine::geometry(&a.doc().document);
+    let bb = geometry["topology"]["joints"].as_array().unwrap().iter().find(|j| j["id"] == "captain-bb-drive").unwrap();
+    assert_eq!(bb["position_mm"][0], 765.0);
+}
+
+#[test]
+fn piece_f_r2_construction_losses_are_named() {
+    let mut h = harness();
+    assert!(app(&mut h).load(serde_json::from_str(include_str!("../../../../examples/advanced-tubing.json")).unwrap(), None, "opened", true));
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "tandem".into());
+    settle(&mut h);
+    let before = doc(app(&mut h));
+    assert!(before["geometry"]["tube_overrides"].is_object());
+    let profile = app(&mut h).lang().t("cmd.profile");
+    let named = h.query_by_label_contains(profile).is_some();
+    assert!(app(&mut h).apply_panel());
+    assert!(doc(app(&mut h))["geometry"]["tube_overrides"].is_null());
+    assert!(named, "the preview omitted the author-defined tube profiles");
 }
 
 #[test]

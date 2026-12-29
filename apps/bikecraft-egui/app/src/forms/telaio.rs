@@ -942,9 +942,16 @@ pub(super) struct SpecialCandidate {
 #[derive(Default)]
 pub(super) struct SpecialDelta {
     conversion: bool,
-    parts: Vec<String>,
-    frame: Vec<String>,
+    parts: Vec<SpecialRow>,
+    frame: Vec<SpecialRow>,
     dimensions: Vec<String>,
+    #[cfg(test)]
+    covered: std::collections::BTreeSet<String>,
+}
+
+pub(super) struct SpecialRow {
+    removed: bool,
+    text: String,
 }
 
 pub(crate) struct SpecialPreview {
@@ -1097,8 +1104,7 @@ pub(crate) fn special_status(app: &BikeCraftApp) -> Option<(String, egui::Color3
     let preview = special_preview(app)?;
     match &preview.result {
         Err(error) => {
-            let failure = preview.failure.as_ref()?;
-            let message = app.worded(Some(failure)).1.unwrap_or_else(|| error.clone());
+            let message = preview.failure.as_ref().and_then(|failure| app.worded(Some(failure)).1).unwrap_or_else(|| error.clone());
             Some((message, app.tokens.error))
         }
         Ok(None) if lang.has("diagram.special.preview.noChange") => {

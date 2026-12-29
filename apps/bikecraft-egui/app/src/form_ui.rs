@@ -377,7 +377,6 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let collapsed = mode == ParamsMode::Collapsed;
     let special = cmd_id == "special";
     let special_dirty = special && app.typed_panel_pending_in(form.as_ref());
-    let special_ready = special && crate::forms::telaio::special_confirm_ready(app);
     // Footer, always visible. Balance horizontal padding (left + right = 24 pt) against
     // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
     let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
@@ -614,7 +613,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         return;
     }
     if special {
-        let enabled = special_ready && crate::forms::telaio::special_confirm_ready(app);
+        let enabled = crate::forms::telaio::special_confirm_ready(app);
         let confirm = if special_touch {
             let width = footer_label_width(&f, apply_label, t.text).min(f.max_rect().width());
             f.allocate_ui(vec2(width, size::BENCH_HEIGHT), |ui| widgets::bench_button(ui, apply_label, enabled)).inner

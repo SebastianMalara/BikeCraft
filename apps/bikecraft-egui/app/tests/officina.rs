@@ -78,6 +78,10 @@ fn piece_f_tube_sheets_explain_template_only_tubes() {
         a.choose_form_selector("view", "tube_sheets".into());
         let form = a.form().unwrap();
         assert!(form.notes.iter().any(|note| note.starts_with("Scheda di taglio non disponibile per")), "{family}: {:?}", form.notes);
+        if family == "longtail" {
+            let rail = a.lang().t("shop.memberLabels.longtail-rail-left");
+            assert!(form.notes.iter().any(|note| note.contains(rail)), "{:?}", form.notes);
+        }
         if family == "tandem" {
             let stoker = bikecraft_egui::forms::telaio::extra_tube_label(a.lang(), &a.tubes(), "stoker-seat");
             assert!(form.notes.iter().all(|note| !note.contains(&stoker)));
