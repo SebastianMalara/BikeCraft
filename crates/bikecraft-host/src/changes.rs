@@ -1,6 +1,6 @@
 //! The frame dimensions that changed between two revisions: the summary the
 //! project archive stores with each revision (`changed_dimensions` in
-//! `src/bikecraft/project_archive.py`, `archiveChanges` in `static_demo/adapter.js`).
+//! `src/bikecraft/project_archive.py` and `archiveChanges` in the previous Online Studio).
 //! Numeric top-level geometry fields are listed by key (at most twelve; `count` has
 //! the total); `other` says whether anything else differs, apart from the evidence
 //! records that accompany a dimension edit.

@@ -9,50 +9,47 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLE = Path(os.environ.get("BIKECRAFT_STATIC_BUNDLE", ROOT / "dist" / "bikecraft-static"))
-SOURCE_CONFIG = ROOT / "src/bikecraft/studio_assets" / "privacy-config.json"
+BUNDLE = Path(os.environ.get("BIKECRAFT_ONLINE_BUNDLE", ROOT / "dist" / "bikecraft-online"))
+SOURCE_CONFIG = ROOT / "deploy/online/assets" / "privacy-config.json"
 
 
 def load_build_module():
-    path = ROOT / "scripts" / "build_static_bundle.py"
-    spec = importlib.util.spec_from_file_location("bikecraft_build_static_bundle", path)
+    path = ROOT / "scripts" / "online_bundle.py"
+    spec = importlib.util.spec_from_file_location("bikecraft_online_bundle", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
     return module
 
 
-def collect_source_storage_keys() -> set[str]:
-    return {
-        "bikecraft:preferences:v1",
-        "bikecraft:component-library:v1",
-        "bikecraft:parts:v1",
-        "bikecraft.construction.columns.v1",
-        "bikecraft:visibility-defaults:v1",
-        "bikecraft:studio-builds:v1",
-        "bikecraft.paletteLayout",
-        "bikecraft.palettes",
-        "bikecraft-static-demo-archive-v1",
-        "bikecraft:studio-recovery:v1",
-        "bikecraft:studio-recovery-reload:v1",
-    }
+
+TEMPLATE_FAULT = ("The checked-in privacy template must stay a readable draft with no controller or "
+                  "hosting values: check deploy/online/assets/privacy-config.json by hand.")
+
+
+def template_is_blank():
+    try:
+        config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
+        meta = load_build_module().load_privacy_config(ROOT)[1]
+        return (config["format"] == "bikecraft-privacy-config-v1" and config["policy"]["status"] == "draft"
+                and all(value is None for section in ("controller", "hosting") for value in config[section].values())
+                and not meta["complete"] and meta["policy_status"] == "draft" and meta["missing_fields"] >= 10)
+    except Exception:  # noqa: BLE001 - its text and frames may hold the template
+        return False
+
+
+def require_blank_template():
+    # A filled template holds operator data: fail with fixed text and no traceback.
+    if not template_is_blank():
+        pytest.fail(TEMPLATE_FAULT, pytrace=False)
 
 
 def test_privacy_config_is_an_incomplete_template():
-    config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
-    assert config["format"] == "bikecraft-privacy-config-v1"
-    assert config["policy"]["status"] == "draft"
-    for section in ("controller", "hosting"):
-        for key, value in config[section].items():
-            assert value is None, f"{section}.{key} must stay undefined in the template"
-    module = load_build_module()
-    _config, meta = module.load_privacy_config(ROOT)
-    assert meta["complete"] is False
-    assert meta["policy_status"] == "draft"
-    assert meta["missing_fields"] >= 10
+    require_blank_template()
 
 
 def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
+    require_blank_template()
     module = load_build_module()
     config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
     config["policy"]["status"] = "final"
@@ -95,24 +92,40 @@ def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
         module.load_privacy_config(ROOT, str(path))
 
 
-def test_privacy_sources_cover_real_storage_keys():
-    assets = ROOT / "src/bikecraft/studio_assets"
-    privacy = (assets / "privacy.js").read_text(encoding="utf-8")
-    inventory = (assets / "privacy.html").read_text(encoding="utf-8")
-    source = "\n".join(path.read_text(encoding="utf-8") for path in assets.glob("*.js") if path.name != "privacy.js")
-    source += (ROOT / "static_demo" / "adapter.js").read_text(encoding="utf-8")
-    # The egui Online app writes its own records (My parts) from Rust.
-    source += "\n".join(path.read_text(encoding="utf-8") for path in (ROOT / "apps/bikecraft-egui/app/src").rglob("*.rs"))
-    keys = collect_source_storage_keys()
-    for key in keys:
-        assert key in source, f"storage key disappeared from the source: {key}"
-        assert key in privacy, f"privacy inventory misses {key}"
-        assert f'data-storage-row data-key="{key}"' in inventory, f"privacy page has no row for {key}"
+
+def written_storage_keys():
+    """Every key the app writes to browser storage, read from the writing calls."""
+    app = ROOT / "apps/bikecraft-egui/app/src"
+    sources = {path: path.read_text(encoding="utf-8") for path in app.rglob("*.rs")
+               if not path.name.endswith("tests.rs")}
+    # localStorage itself, the app's `Store`, and eframe's storage.
+    write = re.compile(r"(?:\bset_item\(|\bstore\.set\(|\beframe::set_value\(\s*storage,)\s*&?([\w:]+)")
+    keys = {}
+    for path, source in sources.items():
+        if path.name == "store.rs":  # the `Store` itself passes its caller's key on
+            continue
+        for name in write.findall(source):
+            constant = name.rsplit("::", 1)[-1]
+            owner = sources[app / f"{name.split('::')[0]}.rs"] if "::" in name and not name.startswith("Self::") else source
+            value = re.search(rf'const {constant}: &str = "([^"]+)";', owner)
+            assert value, f"{path.name}: write the storage key {name} as a string constant"
+            keys[value[1]] = path.name
+    return keys
+
+
+def test_privacy_inventory_covers_every_key_the_app_writes():
+    keys = written_storage_keys()
+    assert len(keys) >= 7, keys
+    privacy = SOURCE_CONFIG.with_name("privacy.js").read_text(encoding="utf-8")
+    inventory = SOURCE_CONFIG.with_name("privacy.html").read_text(encoding="utf-8")
+    for key, writer in keys.items():
+        assert f'data-storage-row data-key="{key}"' in inventory, f"{key} ({writer}) has no line in the notice"
+        assert f'"{key}"' in privacy, f"{key} ({writer}) is not known to the privacy page"
 
 
 def test_privacy_translations_cover_all_page_keys():
-    privacy = (ROOT / "src/bikecraft/studio_assets" / "privacy.js").read_text(encoding="utf-8")
-    html = (ROOT / "src/bikecraft/studio_assets" / "privacy.html").read_text(encoding="utf-8")
+    privacy = (ROOT / "deploy/online/assets" / "privacy.js").read_text(encoding="utf-8")
+    html = (ROOT / "deploy/online/assets" / "privacy.html").read_text(encoding="utf-8")
     html_keys = set(re.findall(r'data-i18n="([^"]+)"', html))
     for language in ("it", "en", "de", "es", "fr", "pt"):
         block = privacy.split(f"    {language}: {{", 1)[1].split("\n    },", 1)[0]
@@ -122,7 +135,7 @@ def test_privacy_translations_cover_all_page_keys():
 
 def test_privacy_assets_have_no_remote_scripts_or_styles():
     for name in ("privacy.html", "index.html"):
-        path = ROOT / "src/bikecraft/studio_assets" / name if name == "privacy.html" else None
+        path = ROOT / "deploy/online/assets" / name if name == "privacy.html" else None
         if path is None:
             continue
         text = path.read_text(encoding="utf-8")
@@ -146,21 +159,46 @@ def test_bundle_has_no_tracker_or_geolocation_api():
             assert marker not in text, f"{path.relative_to(BUNDLE)} contains {marker}"
 
 
+ASSETS = ROOT / "deploy/online/assets"
+
+
+def test_retired_session_keys_do_not_claim_to_outlive_the_tab():
+    page = (ASSETS / "privacy.html").read_text(encoding="utf-8")
+    rows = re.findall(r'data-key="([^"]+)" data-area="(local|session)">(.*?)</tr>', page, re.S)
+    retired = {(key, area): re.search(r'data-i18n="(retired\w*Duration)"', row) for key, area, row in rows}
+    durations = {(area, found.group(1)) for (_, area), found in retired.items() if found}
+    assert durations == {("local", "retiredDuration"), ("session", "retiredSessionDuration")}
+    script = (ASSETS / "privacy.js").read_text(encoding="utf-8")
+    assert len(re.findall(r'^\s+retiredSessionDuration: ".+",$', script, re.M)) == 6
+
+
+def privacy_faults(expected):
+    """Which side differs, as fixed text: never a key or a value of either."""
+    try:
+        expected_config, expected_meta = load_build_module().load_privacy_config(ROOT, str(expected))
+        config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
+        manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+        return [side for side, same in (("the staged privacy notice", config == expected_config),
+                                        ("the manifest's privacy entry", manifest["privacy"] == expected_meta))
+                if not same]
+    except Exception as error:  # noqa: BLE001 - its text and frames may hold the notice
+        return [f"privacy-config.json or manifest.json, unreadable ({type(error).__name__}),"]
+
+
 def test_bundle_contains_privacy_page_and_selected_notice():
     if not BUNDLE.is_dir():
         pytest.skip(f"Bundle not built: {BUNDLE}")
     for name in ("privacy.html", "privacy.css", "privacy.js", "privacy-config.json"):
         assert (BUNDLE / name).is_file(), name
-    index = (BUNDLE / "index.html").read_text(encoding="utf-8")
-    assert 'href="privacy.html"' in index
-    assert "static-demo-privacy-link" in index
+    redirects = (BUNDLE / "_redirects").read_text(encoding="utf-8")
+    assert "/privacy /privacy.html 200" in redirects
     privacy = (BUNDLE / "privacy.html").read_text(encoding="utf-8")
     assert "https://www.garanteprivacy.it/faq/Cookie" in privacy
     assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy
-    config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
+    # pytest.fail without a traceback: an assertion or a traceback would print the operator's values.
     expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
-    expected_config, expected_meta = load_build_module().load_privacy_config(ROOT, str(expected))
-    assert config == expected_config
-    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["privacy"] == expected_meta
+    faults = privacy_faults(expected)
+    if faults:
+        pytest.fail(f"Not as expected: {' and '.join(faults)}. Compare {BUNDLE / 'privacy-config.json'} and "
+                    f"{BUNDLE / 'manifest.json'} with {expected} by hand.", pytrace=False)
     assert "setItem" not in (BUNDLE / "privacy.js").read_text(encoding="utf-8")

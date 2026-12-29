@@ -121,7 +121,7 @@ pub(crate) fn section_label(lang: Lang, section: &str) -> String {
 /// What the preview and its OBJ leave out, when anything: the attached geometry
 /// the CAD plan does not model yet.
 pub(crate) fn omitted_note(lang: Lang, omitted: &[String]) -> Option<String> {
-    omitted_note_for(lang, omitted, crate::commands::online_edition())
+    omitted_note_for(lang, omitted, crate::commands::WEB)
 }
 
 pub(crate) fn omitted_note_for(lang: Lang, omitted: &[String], online: bool) -> Option<String> {
@@ -460,9 +460,9 @@ mod tests {
         let structural = vec!["sliding_dropouts".to_string()];
         for lang in Lang::ALL {
             let online = omitted_note_for(lang, &attached, true).expect("Online omission note");
-            let selfhost = omitted_note_for(lang, &attached, false).expect("Self-hosted/native omission note");
-            assert!(selfhost.starts_with(&online), "Online keeps the localized {{sections}} list ({})", lang.code());
-            assert!(online.len() < selfhost.len(), "Online drops the native CAD sentence ({})", lang.code());
+            let native = omitted_note_for(lang, &attached, false).expect("native omission note");
+            assert!(native.starts_with(&online), "Online keeps the localized {{sections}} list ({})", lang.code());
+            assert!(online.len() < native.len(), "Online drops the native CAD sentence ({})", lang.code());
             assert_eq!(omitted_note_for(lang, &structural, true), omitted_note_for(lang, &structural, false));
         }
     }

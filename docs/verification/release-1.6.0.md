@@ -91,7 +91,7 @@ The complete Online driver passed on final product build `2d608d615f73b03c978e` 
 
 - The [local gate](../../scripts/verify-local.sh) was run with `--browser-first` and uses Rust 1.93.0, Python 3.11.13 and 3.12.12, Node 22 and Playwright 1.62.1. The native and browser tests used loopback servers. The WASM proof includes accepted and rejected edits, solved drawings, dimension layout, custom tubes and the drivetrain picker and lab operations.
 - The [Online release driver](../../scripts/release_online.py) was invoked with `--no-deploy --privacy-final`. Browser tests use the generated static host and the WASM core. They compare its host answers with the native Self-hosted service. The privacy configuration is final and declares hosting logs disabled.
-- The [Self-hosted release driver](../../scripts/release_selfhost.py) completed with `--no-publish --linux arm64 amd64`. The real install checks use the macOS arm64 archive plus Debian arm64 and amd64 under OrbStack. The account-migration replay clones test data from 1.5.0 and exercises fresh and migrated stores for each platform.
+- The Self-hosted release driver completed with `--no-publish --linux arm64 amd64`. The real install checks use the macOS arm64 archive plus Debian arm64 and amd64 under OrbStack. The account-migration replay clones test data from 1.5.0 and exercises fresh and migrated stores for each platform.
 - Browser checks run serially. Desktop is 1366 × 768 and phone landscape is 844 × 390. The 390 × 844 phone check expects the rotate prompt. Where an axe report says 200%, Chrome's actual browser zoom doubled the device pixel ratio and approximately halved the CSS viewport width.
 
 ### Browser evidence

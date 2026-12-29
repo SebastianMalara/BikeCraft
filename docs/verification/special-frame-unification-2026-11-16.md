@@ -12,7 +12,7 @@ directories with `lsof`.
 
 | Merge | Parents | Resolution |
 | --- | --- | --- |
-| `e559ebf` — Tandem | `876ea2b`, `3fd36ca` | Conflicts in `project_wizard.py` and `static_demo/adapter.js`: retained longtail construction and wheel-specific minivelo defaults/sweep checks; selected the tandem-specific front templates only for tandem. Kept all Comparison cases from both sides. |
+| `e559ebf` — Tandem | `876ea2b`, `3fd36ca` | Conflicts in `project_wizard.py` and `the retired Online adapter`: retained longtail construction and wheel-specific minivelo defaults/sweep checks; selected the tandem-specific front templates only for tandem. Kept all Comparison cases from both sides. |
 | `48ae40f` — Long-john drawings | `e559ebf`, `c8de89c` | Clean merge. Retained the resolved long-john members and all comparison witnesses. |
 
 The tandem merge supplied nine new text keys in `messages.js`, with translations

@@ -14,7 +14,7 @@ Il confronto del telaio parte dalle quote originali di `9a0a479`. La colonna dei
 | [`projects.py`](../../src/bikecraft/projects.py) · gravel | Lunghezza tubo sterzo 150 → 153 | Forcella 403,004761 → 400 | -0,001457° |
 | [`projects.py`](../../src/bikecraft/projects.py) · rigid_mtb | Lunghezza tubo sterzo 120 → 144,8 | Forcella 494,713965 → 470 | -0,002192° |
 | [`projects.py`](../../src/bikecraft/projects.py) · road | Lunghezza tubo sterzo 140 → 141,7 | Forcella 371,652759 → 370 | 0,001945° |
-| [`longtail-preset.js`](../../src/bikecraft/studio_assets/longtail-preset.js) | Lunghezza tubo sterzo 170 → 138,5<br>Innesto tubo obliquo dalla base sterzo 20 → 0 | Forcella 408,671885 → 440 | 0,00023° |
+| `longtail-preset.js` | Lunghezza tubo sterzo 170 → 138,5<br>Innesto tubo obliquo dalla base sterzo 20 → 0 | Forcella 408,671885 → 440 | 0,00023° |
 | [`advanced-tubing.json`](../../examples/advanced-tubing.json) | Lunghezza tubo sterzo 140 → 141,7 | Forcella 371,652759 → 370 | 0,001945° |
 | [`albarda-custom-assembly.json`](../../examples/albarda-custom-assembly.json) | Originale integrale | Serie sterzo inferiore 4,871924 → 12 | 0,36456° |
 | [`albarda-custom-m.json`](../../examples/albarda-custom-m.json) | Originale integrale | Serie sterzo inferiore 4,871924 → 12 | 0,36456° |

@@ -164,3 +164,31 @@ async def test_real_hosted_cli_and_mcp(tmp_path):
             assert not reply.isError and len(decode_result(reply)['bodies']) == count
             step_reply = await session.call_tool('freecad_step', {'document': document(path)})
             assert not step_reply.isError and decode_result(step_reply)['solid_count'] == count
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_FREECAD_INTEGRATION') != '1', reason='Requires local FreeCAD runtime')
+@pytest.mark.parametrize(('fixture', 'profile'), [
+    ('tests/fixtures/core_contract/v1/road.json', 'frame'),
+    ('tests/fixtures/core_contract/v1/assembly_flat.json', 'frame_wheels_and_front_end'),
+    ('examples/bakfiets-study-document.json', 'nominal-long-john-v1'),
+    ('examples/bakfiets-bucket-study-document.json', 'nominal-long-john-bucket-v1'),
+    ('examples/beam-seatless-export-study.json', 'explicit-beam-graph-v1'),
+    ('examples/beam-plate-path-study.json', 'explicit-beam-graph-rear-v1'),
+    ('examples/tandem-study-document.json', 'nominal-planar-tandem-v1'),
+])
+@pytest.mark.parametrize('export_format', ['fcstd', 'step'])
+def test_real_freecad_exports_legacy_project_formats(tmp_path, fixture, profile, export_format):
+    doc = document(ROOT / fixture)
+    if export_format == 'step':
+        path = tmp_path / 'model.step'
+        report = build_freecad_step(doc, path)
+        data = path.read_bytes()
+        assert data.startswith(b'ISO-10303-21;')
+        assert b'SI_UNIT(.MILLI.,.METRE.)' in data
+    else:
+        path = tmp_path / 'model.FCStd'
+        report = build_freecad(doc, path)
+        data = path.read_bytes()
+        assert data.startswith(b'PK')
+    assert report['profile'] == profile
+    assert report['sha256'] == hashlib.sha256(data).hexdigest()

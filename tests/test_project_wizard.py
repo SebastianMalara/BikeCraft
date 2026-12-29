@@ -219,25 +219,6 @@ def test_bike_wizard_refuses_partial_avatar_missing_provenance_invalid_values_an
     assert wizard_action('start')['draft']['wizard_version'] == 1
 
 
-@pytest.mark.skipif(__import__('shutil').which('node') is None, reason='Node is required')
-def test_bike_wizard_topologies_match_the_studio_preset_module(tmp_path):
-    import subprocess
-    road = ROOT / 'tests/fixtures/core_contract/v1/road.json'
-    script = """
-import fs from 'node:fs';
-import {pathToFileURL} from 'node:url';
-const [modulePath, documentPath] = process.argv.slice(1);
-const {topologyPresetPayload} = await import(pathToFileURL(modulePath));
-const document = JSON.parse(fs.readFileSync(documentPath, 'utf8'));
-const ids = ['diamond', 'step-through', 'mixte', 'branched'];
-process.stdout.write(JSON.stringify(Object.fromEntries(ids.map(id => [id, topologyPresetPayload(document, id).changes.topology]))));
-"""
-    result = subprocess.run(['node', '--input-type=module', '-e', script,
-                             str(ROOT / 'src/bikecraft/studio_assets/topology-presets.js'), str(road)],
-                            check=True, capture_output=True, text=True, timeout=30)
-    for choice, expected in json.loads(result.stdout).items():
-        assert topology_changes(choice) == expected, choice
-
 
 @requires_core
 @pytest.mark.parametrize('wheel', ['406', '451'])

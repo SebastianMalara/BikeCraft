@@ -18,7 +18,7 @@ pub enum StoreError {
 /// What [`Store::hold`] gives.
 pub enum Hold {
     /// Other writers stay out until the guard drops; `None` where the store
-    /// has no other writers to keep out (memory, a named account).
+    /// has no other writers to keep out (for example an in-memory store).
     Held(Option<Box<dyn std::any::Any>>),
     /// Asked for and not granted yet (another tab or program holds it): ask
     /// again on a later frame. Nothing waits in the meantime.
@@ -232,7 +232,7 @@ impl Store for Files {
 /// folder in `BIKECRAFT_DATA_DIR`, else eframe's data folder for BikeCraft.
 pub fn default_store() -> Box<dyn Store> {
     #[cfg(target_family = "wasm")]
-    return if crate::selfhost::named_account() { Box::new(crate::selfhost::AccountStore::default()) } else { Box::new(Local) };
+    return Box::new(Local);
     #[cfg(not(target_family = "wasm"))]
     {
         let dir = std::env::var_os("BIKECRAFT_DATA_DIR").map(std::path::PathBuf::from).or_else(|| eframe::storage_dir("BikeCraft"));

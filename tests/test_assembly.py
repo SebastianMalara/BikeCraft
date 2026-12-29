@@ -9,7 +9,7 @@ from stay_plane_expectations import chainstay_pitch, rotate_in_xz
 
 from bikecraft.assembly import AssemblyDocument, effective_frame, load_project, resolve_assembly
 from bikecraft.drawing import draw_assembly
-from bikecraft.studio import apply_project_changes
+from bikecraft.project_edits import apply_project_changes
 
 
 @pytest.fixture

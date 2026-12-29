@@ -1,5 +1,9 @@
 # Gate locale BikeCraft 1.2.0
 
+The archived Self-hosted gate below used the release driver from the recorded
+historical checkout. In those commands, `LEGACY_SELFHOST_RELEASE` points to
+that checkout's release driver.
+
 ## Portable evidence summary
 
 The recorded gates exercised commit `e92dde85b9128b6ec8a6f6c970213afad40337c6`.
@@ -84,7 +88,7 @@ BIKECRAFT_PY312="$BC12/cad-ocp-venv/bin/python" BIKECRAFT_SOLIDCRAFT_INTEGRATION
 "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$sha"
 "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --privacy-final --expect-commit "$sha"
 
-"$BIKECRAFT_PACKAGE_PY" scripts/release_selfhost.py --no-publish --expect-commit "$sha" \
+"$BIKECRAFT_PACKAGE_PY" "$LEGACY_SELFHOST_RELEASE" --no-publish --expect-commit "$sha" \
   --linux arm64 amd64 --source-cache build/final-gate/source-cache --evidence "$EVID/pacchetti"
 
 # Dopo l'avvio dei server di collaudo con stage.sh.

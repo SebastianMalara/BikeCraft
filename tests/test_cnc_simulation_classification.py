@@ -2,7 +2,7 @@
 
 Scope: the classification travels with the artefact (G-code header, file name,
 report scope) on the CLI and MCP channels, the generator refuses profile fields
-that could claim otherwise, and the Studio download labels say "simulation".
+that could claim otherwise, and the app's download labels say "simulation".
 This does not claim any controller, machine or standards verification.
 """
 import json
@@ -20,7 +20,7 @@ from bikecraft import native_runtime
 from bikecraft.solidcraft import decode_result
 
 FIXTURES = Path('tests/fixtures/core_contract/v1')
-ASSETS = Path('src/bikecraft/studio_assets')
+ASSETS = Path('apps/bikecraft-egui/app/assets/cnc')
 MITER_DOCUMENT = FIXTURES / 'dropout_miters.json'
 DRILL_DOCUMENT = FIXTURES / 'cnc_boss_drill.json'
 MITER_PROFILE = ASSETS / 'miter-cnc-example.json'
@@ -132,20 +132,10 @@ def test_drill_profiles_cannot_declare_a_productive_scope(claim):
         native_runtime.run('frame.miter_cnc', request)
 
 
-def test_studio_download_labels_keep_saying_simulation():
+def test_app_download_labels_keep_saying_simulation():
     """Both G-code download buttons must say 'simulation' in every shipped language."""
-    index = (ASSETS / 'index.html').read_text()
-    for control in ('cnc-gcode', 'cnc-drill-gcode'):
-        button = re.search(rf'<button id="{control}"[^>]*>([^<]*)</button>', index)
-        assert button and 'imulazione' in button.group(1), control
-    stem = {'messages-fr.js': 'simulation', 'messages-pt.js': 'simula', 'messages-es.js': 'simula',
-            'messages-de.js': 'imulation'}
-    for filename, word in stem.items():
-        text = (ASSETS / filename).read_text()
+    words = {'it': 'imulazione', 'en': 'imulation', 'de': 'imulation', 'es': 'simula', 'fr': 'simulation', 'pt': 'simula'}
+    for language, word in words.items():
+        labels = json.loads(Path(f'apps/bikecraft-egui/app/assets/i18n/studio.{language}.json').read_text())
         for key in ('cnc.gcode', 'cnc.drillGcode'):
-            label = re.search(rf'"{re.escape(key)}": "([^"]*)"', text).group(1)
-            assert word in label, (filename, key, label)
-    text = (ASSETS / 'messages.js').read_text()
-    for key in ('cnc.gcode', 'cnc.drillGcode'):
-        label = re.search(rf'"{re.escape(key)}": \{{"it": "([^"]*)", "en": "([^"]*)"', text)
-        assert 'imulazione' in label.group(1) and 'imulation' in label.group(2), key
+            assert word in labels[key], (language, key, labels[key])

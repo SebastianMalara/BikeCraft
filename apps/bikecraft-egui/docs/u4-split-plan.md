@@ -168,7 +168,7 @@ As in U3 (`docs/u3-split-plan.md`), with these changes:
   `lib.rs`, `Cargo.toml` files, `assets/i18n/shell.json`, `README.md`, every U3
   module in `forms/`, and the crates outside `apps/bikecraft-egui/` (core
   packages excepted). A package that needs one of them says so in its report.
-- **No Studio changes.** Do not touch the JS Studio, `static_demo`, the Online
+- **No Studio changes.** Do not touch the JS Studio, the original Online adapter, the Online
   and Self-hosted editions, `examples/` or the Python package. UI packages do not
   touch the crates either; a gap goes in the report, or to its C package.
 - **Same calls as Studio.** Use the operation or presentation function and the

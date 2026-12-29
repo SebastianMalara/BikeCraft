@@ -1,4 +1,4 @@
-// The previous Studio's encrypted sharing (src/bikecraft/studio_assets/studio.js,
+// The previous Studio's encrypted sharing (the retired Studio script,
 // "#share-export" and shareOpenBytes) with WebCrypto, outside the page: it seals a
 // project the way that Studio downloaded it, and opens a copy the way it did.
 //   node old-studio-share.cjs seal project.json out.bikecraft-share   -> prints the key

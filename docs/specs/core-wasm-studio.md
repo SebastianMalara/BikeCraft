@@ -1,10 +1,16 @@
 # CORE-03 — Studio con Worker e WebAssembly
 
+This specification records the retired JavaScript Studio. For current
+Studio behavior (the retired one is at revision `v1.6.1`), see the [egui app guide](../../apps/bikecraft-egui/README.md)
+and [Online release instructions](../deploy/online.md).
+
 La modifica per [#36](https://github.com/SebastianMalara/BikeCraft/issues/36) è integrata con la [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). Il [core Rust nativo](core-rust-native.md) è integrato con [#41](https://github.com/SebastianMalara/BikeCraft/pull/41). Il contratto e le tolleranze rimangono quelli di [CORE-01](core-contract-v1.md).
 
 Dopo il bootstrap dal server locale, Studio invia modifiche e richieste di anteprima a un Worker nel browser. Il Worker verifica impronta delle risorse e versioni, invoca il binding WebAssembly del core Rust e l'adapter di presentazione SVG, e restituisce il risultato associato alla revisione. Le risposte superate vengono scartate; un errore di avvio o un Worker non disponibile produce uno stato recuperabile. Non esiste un secondo solver JavaScript. Il server Python continua a fornire bootstrap, importazione CSV e generazione CAD tramite SolidCraft; CLI e MCP usano il core nativo tramite gli [adapter CORE-04](core-native-adapters.md). Il disegno e il modello usano lo stesso core Rust nel Worker.
 
-## Compilazione locale
+## Compilazione nello Studio storico
+
+I comandi seguenti si eseguono nel [checkout storico](https://github.com/SebastianMalara/BikeCraft/tree/06291d9b1b360a26029d28c8083b7f934b150130). Per lo Studio attuale, vedi le [istruzioni di verifica locale](../planning/LOCAL-VERIFICATION.md).
 
 Occorrono Rust 1.93, il target `wasm32-unknown-unknown`, Python e la CLI `wasm-bindgen` **0.2.106**, versione identica a quella fissata nei binding. Dalla radice del repository:
 
@@ -15,7 +21,7 @@ python scripts/build_wasm.py
 bikecraft studio
 ```
 
-Lo script compila in release con `--locked` e genera il modulo e il glue web in `src/bikecraft/studio_assets/wasm/`. Cerca la CLI prima nel percorso indicato da `BIKECRAFT_WASM_BINDGEN`, poi in `build/tools/bin` e infine nel `PATH`; rifiuta versioni differenti. Gli asset generati non sono sorgenti e vanno ricostruiti dopo un checkout o una modifica al core. L'assenza degli asset rende indisponibile il calcolo locale: il messaggio nello Studio offre il recupero dopo la compilazione e il riavvio.
+Lo script compila in release con `--locked` e genera il modulo e il glue web in `build/reference-wasm/`. Cerca la CLI prima nel percorso indicato da `BIKECRAFT_WASM_BINDGEN`, poi in `build/tools/bin` e infine nel `PATH`; rifiuta versioni differenti. Gli asset generati non sono sorgenti e vanno ricostruiti dopo un checkout o una modifica al core. L'assenza degli asset rende indisponibile il calcolo locale: il messaggio nello Studio offre il recupero dopo la compilazione e il riavvio.
 
 ## Verifica e misure
 

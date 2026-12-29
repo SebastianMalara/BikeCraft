@@ -1,5 +1,7 @@
 # Corone e pacco pignoni
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 Apri **Pedivelle e trasmissione** dalla barra componenti, poi **Corone e pacco pignoni**.
 Un progetto senza trasmissione offre **Aggiungi trasmissione**. Nell’assieme montato
 il pannello mostra lo schema delle linee catena, il rapporto e le due griglie dei denti.
@@ -9,7 +11,7 @@ Le dimensioni degli elementi attivi includono spessore, diametro e teste dei bul
 Esc chiude la scheda e riporta il focus alla barra.
 
 [Contratto delle griglie](drivetrain-assembly.md#griglie-di-corone-e-pignoni) ·
-[Smoke tastiera, tocco e salvataggio](../../scripts/studio_drivetrain_grid_smoke.cjs)
+[Smoke tastiera, tocco e salvataggio](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_drivetrain_grid_smoke.cjs)
 
 
 ### Catalog compatibility in the setup wizard

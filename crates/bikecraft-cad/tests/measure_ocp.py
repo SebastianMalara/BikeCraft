@@ -1,7 +1,7 @@
 """Regenerate the Rust preview acceptance measurements from real OCP solids.
 
-From the repo root, set PYTHONPATH=src and run this script with the prototype's
-OCP environment. No Rust output is used to generate the reference.
+From the repo root, set PYTHONPATH=src and run this script with an
+OCP-enabled Python environment. No Rust output is used to generate the reference.
 """
 import json
 from pathlib import Path
@@ -9,12 +9,20 @@ from pathlib import Path
 from bikecraft import step_ocp
 
 
+DIRECTORY = Path(__file__).resolve().parent
+REFERENCE = DIRECTORY / "ocp_preview_reference.json"
+FIXTURES = DIRECTORY.parents[1] / "bikecraft-host/tests/fixtures/cad"
+
+
+def reference_plan_paths():
+    cases = json.loads(REFERENCE.read_text(encoding="utf-8"))
+    return [FIXTURES / f"{name}.plan.json" for name in sorted(cases)]
+
+
 def main():
-    directory = Path(__file__).resolve().parent
-    fixtures = directory.parents[2] / "prototypes/cadrum-step/fixtures"
     ocp = step_ocp._load_ocp()
     reference = {}
-    for path in sorted(fixtures.glob("*.plan.json")):
+    for path in reference_plan_paths():
         name = path.name.removesuffix(".plan.json")
         with path.open() as source:
             specs = step_ocp.validate_plan(json.load(source))
@@ -34,7 +42,7 @@ def main():
     for name, measurements in reference.items():
         bodies = ",\n".join(f"    {json.dumps(body)}" for body in measurements)
         cases.append(f"  {json.dumps(name)}: [\n{bodies}\n  ]")
-    (directory / "ocp_preview_reference.json").write_text(
+    REFERENCE.write_text(
         "{\n" + ",\n".join(cases) + "\n}\n", encoding="utf-8"
     )
 

@@ -16,10 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/core_contract/v1/road.json"
 RUNTIME_FILES = {
     "bikecraft/_native/bikecraft-core-cli",
-    "bikecraft/studio_assets/wasm/bikecraft_wasm.js",
-    "bikecraft/studio_assets/wasm/bikecraft_wasm_bg.wasm",
-    "bikecraft/studio_assets/wasm/bikecraft_sheet_pdf.js",
-    "bikecraft/studio_assets/wasm/bikecraft_sheet_pdf_bg.wasm",
 }
 INSTALLED_PACKAGE = """
 import hashlib, json, platform, sys

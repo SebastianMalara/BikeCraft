@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Tube materials for the head tube and the stays: a project can now save a per-member material choice (steel, aluminium, titanium or carbon) for the head tube, each chainstay and seat stay, the chainstay and seat-stay bridges, and the Long John steering column. The choices travel with the frame through family changes and survive Undo; a member that is removed (a bridge, the steering column) loses its choice and starts unset if it is added again, naming a tube the frame does not have is refused, and a geometry template brings its own. Older versions refuse the new `member_materials` key; update before opening a project that uses it.
+- Before upgrading from Self-hosted, use the last published Self-hosted release to export the projects you want to keep. In multi-user installations, sign in with each account that owns projects and export its required revisions as project JSON. Open those files in Online or a native desktop app.
+- BikeCraft now has two editions, Online and native desktop. Retired the old JavaScript Studio, Python HTTP service, Docker and archive packages, and static-folder download. Older releases remain in GitHub release history.
 
 ## 0.3.0
 

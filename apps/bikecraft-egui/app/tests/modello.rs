@@ -157,7 +157,10 @@ fn the_fixture_is_the_engines_mesh() {
         std::fs::write(&path, &obj).unwrap();
     }
     let fixture = std::fs::read(&path).unwrap();
-    assert!(fixture == obj, "the core's mesh changed: rerun with BIKECRAFT_UPDATE_FIXTURES=1, then studio-golden.mjs");
+    assert!(
+        fixture == obj,
+        "the core's mesh changed: rerun with BIKECRAFT_UPDATE_FIXTURES=1, then studio-golden.mjs with the historical assets"
+    );
     // The canvas shows the same bodies, in plan order, with their triangles.
     let m = model(a);
     assert_eq!(m.bodies.len(), preview.bodies.len());

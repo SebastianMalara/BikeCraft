@@ -1458,11 +1458,11 @@ def _build_verified(ocp, plan, specs, destination, plan_digest, source_kind, sou
     }
 
 
-def plan_from_document(document: object, cope_tube_ends: bool = False) -> dict:
+def plan_from_document(document: object) -> dict:
     """Resolve a saved BikeCraft document to its CAD plan.
 
-    Port guides and requested copes use the native CAD plan, which supplies the
-    finite cutting tools. Plain exports retain the shared FreeCAD adapter.
+    Port guides use the native CAD plan and its finite cutting tools. Plain
+    exports use the shared FreeCAD adapter.
     """
     if not isinstance(document, dict):
         _unsupported('Direct STEP document input must be a JSON object.')
@@ -1475,36 +1475,29 @@ def plan_from_document(document: object, cope_tube_ends: bool = False) -> dict:
         if unsupported:
             _unsupported('Direct STEP cannot export ' + ' and '.join(unsupported) + '.')
     cables = document.get('cables') if 'assembly_version' in document else None
-    if cables or cope_tube_ends:
+    if cables:
         from . import native_runtime
-        guides = []
-        if cables:
-            if not isinstance(cables, dict) or cables.get('routes'):
-                _unsupported('Direct STEP supports cable ports without routes only.')
-            guides = cables.get('guides')
-            if not isinstance(guides, list) or not guides:
-                _unsupported('Direct STEP needs port guides in cables.guides.')
-            for guide in guides:
-                if not isinstance(guide, dict) or guide.get('kind') != 'port':
-                    _unsupported('Direct STEP supports only port guides in cables.guides.')
 
+        if not isinstance(cables, dict) or cables.get('routes'):
+            _unsupported('Direct STEP supports cable ports without routes only.')
+        guides = cables.get('guides')
+        if not isinstance(guides, list) or not guides:
+            _unsupported('Direct STEP needs port guides in cables.guides.')
+        for guide in guides:
+            if not isinstance(guide, dict) or guide.get('kind') != 'port':
+                _unsupported('Direct STEP supports only port guides in cables.guides.')
         if document.get('accessories'):
             _unsupported('Direct STEP does not support attached accessories.')
         try:
-            plan = native_runtime.run('project.cad_plan', {'document': document, 'cope_tube_ends': cope_tube_ends})
+            plan = native_runtime.run('project.cad_plan', {'document': document})
         except native_runtime.NativeCoreError as exc:
             raise UnsupportedStepData(f'Cannot apply the requested STEP cuts: {exc}') from exc
-        if guides:
-            for marker in plan.get('features', {}).get('markers', []):
-                _unsupported(f"Port {marker['id']}: {marker['reason']}")
-            drilled = {h['id'] for b in plan['bodies'] if b['kind'] == 'drilled' for h in b['holes']}
-            for guide in guides:
-                if guide.get('id') not in drilled:
-                    _unsupported(f"Port {guide.get('id')} cannot be cut on this host.")
-        if cope_tube_ends:
-            tubes = [body for body in plan['bodies'] if body['name'] in ('top_tube', 'down_tube')]
-            if not tubes or any(body['kind'] != 'fitted_tube' for body in tubes):
-                _unsupported('Cannot cope tube ends for this project. ' + ' '.join(plan.get('limitations', [])))
+        for marker in plan.get('features', {}).get('markers', []):
+            _unsupported(f"Port {marker['id']}: {marker['reason']}")
+        drilled = {h['id'] for b in plan['bodies'] if b['kind'] == 'drilled' for h in b['holes']}
+        for guide in guides:
+            if guide.get('id') not in drilled:
+                _unsupported(f"Port {guide.get('id')} cannot be cut on this host.")
         return plan
     from .freecad_plan import make_freecad_plan
 
@@ -1592,11 +1585,11 @@ def export_step(source: object, destination: str | os.PathLike[str]) -> dict:
     raise UnsupportedStepData('Direct STEP accepts a BikeCraft CAD plan or a saved project document.')
 
 
-def build_new_step(document: object, root: str | os.PathLike[str], cope_tube_ends: bool = False) -> dict:
+def build_new_step(document: object, root: str | os.PathLike[str]) -> dict:
     """Export ``document`` into a fresh private folder under ``root``."""
     from tempfile import mkdtemp
 
-    plan = plan_from_document(document, cope_tube_ends)
+    plan = plan_from_document(document)
     validate_plan(plan)
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)

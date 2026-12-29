@@ -20,7 +20,7 @@ CLI users can run `bikecraft project-presets` to discover the IDs and
 `bikecraft new --preset metal_endurance_road_m` to write a starter as JSON.
 Single-user MCP offers the same choices through `project_presets` and
 `project_new`. Online Studio solves and edits with WASM. STEP export is
-available through Self-hosted or the local CAD toolchain.
+available through the native app or the local CAD toolchain.
 
 ## Official reference datums
 

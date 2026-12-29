@@ -9,9 +9,9 @@ target/release/bikecraft solve tests/fixtures/core_contract/v1/road.json
 target/release/bikecraft mcp
 ```
 
-Use `target/release/bikecraft mcp` as the MCP subprocess command. Self-hosted
-packages keep the Python `bikecraft` and `bikecraft-mcp` launchers and bundle
-only `bikecraft-core-cli` as their native executable. `bikecraft tools`
+Use `target/release/bikecraft mcp` as the MCP subprocess command. The Python
+`bikecraft` and `bikecraft-mcp` launchers are available from the development
+checkout or Python wheel. `bikecraft tools`
 prints the same metadata as MCP discovery. `bikecraft call TOOL [JSON_FILE]`
 runs any listed tool with identical argument and result JSON. It reads from
 stdin when the filename is omitted or is `-`. Named CLI commands follow their

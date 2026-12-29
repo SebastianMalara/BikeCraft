@@ -1,16 +1,10 @@
-# BikeCraft online
+# BikeCraft Online
 
-BikeCraft ha due edizioni. Questa pagina descrive come costruire, verificare
-e pubblicare l’edizione online su Cloudflare.
-
-| Online | [Self-hosted](self-hosting.md) |
-| --- | --- |
-| Studio nel browser, da un host di file statici | Studio nel browser, da archivio con `start.sh` o Docker Compose |
-| Motore WebAssembly nella pagina | Servizio Python locale con core Rust nativo |
-| Calcolo e disegno 2D | Calcolo e disegno 2D, CLI, MCP e generazione 3D/CAD |
-
-L'edizione online è una cartella di file: non ha Python, MCP o catene CAD a
-runtime, non ha account e non ha un'API. L’edizione self-hosted offre anche MCP e la generazione CAD tramite il servizio locale.
+BikeCraft has two editions. Online runs the egui Studio in the browser with
+WebAssembly and Cloudflare Workers static assets. The
+[native desktop apps](../../apps/bikecraft-egui/README.md) add built-in STEP
+export on macOS, Linux and Windows. Online stores projects in the browser.
+Download a project JSON to keep a portable copy.
 
 ## Build and verification
 
@@ -27,8 +21,7 @@ The driver builds the egui Studio into `dist/bikecraft-online/`. The entry,
 file by size and SHA-256. The main and export WASM modules, JavaScript and
 fonts live under `a/<hash>/`. The catalog has its own fingerprint under
 `c/<hash>.json`. The Online Studio runs in the browser and stores revisions
-locally. The Self-hosted service provides account, server archive and CAD
-endpoints.
+locally. The deployment bundle is a release artifact for the Cloudflare Worker.
 
 The driver serves the actual production folder with local Wrangler. Chromium
 opens the editor, edits a dimension, saves and reopens the project, downloads
@@ -71,7 +64,7 @@ Fatta una volta, il 16 novembre 2026, per il primo rilascio:
    Il token sta in un file privato della macchina che pubblica, mai nel
    repository o in una chat.
 
-**Privacy.** Non è un passo di sblocco. `src/bikecraft/studio_assets/privacy-config.json` ha
+**Privacy.** Non è un passo di sblocco. `deploy/online/assets/privacy-config.json` ha
 `policy.status: "draft"` e i campi del titolare e dell'hosting a `null`; la
 pagina pubblicata lo dichiara come informativa provvisoria e mostra «Da
 definire» senza inventare nulla. Il requisito esistente del progetto riguarda
@@ -219,7 +212,7 @@ nessuna esecuzione parte o fallisce da sola. Resta solo come ricetta
 di riferimento per un runner, avviabile a mano se un giorno Actions sarà
 finanziato:
 
-1. **bundle**: toolchain fissata (Rust 1.93.0, `wasm-bindgen-cli` 0.2.106),
+1. **bundle**: toolchain fissata (Rust 1.100.0, `wasm-bindgen-cli` 0.2.130),
    build sul commit corrente, test Python, prove browser, parità,
    `wrangler deploy --dry-run`, artefatto `bikecraft-online`.
 2. **deploy**: solo con l'input `deploy` su `main`, nell'ambiente `online`
@@ -227,32 +220,13 @@ finanziato:
    `CLOUDFLARE_ACCOUNT_ID`). Pubblica l'artefatto verificato, rifiuta un
    bundle da un albero non pulito, non viene annullato da altre esecuzioni.
 
-## Limiti
+## Online storage and exports
 
-- **Niente 3D/CAD e niente MCP.** Sono le differenze volute dell'edizione.
-- **Niente archivi su relay.** Serve un servizio in rete che l'edizione non ha.
-- **Archivio nel browser.** `localStorage`, 24 revisioni o 4 MB. Cancellare i
-  dati del sito lo svuota: il JSON salvato è la copia da conservare.
-- **Documenti di studio senza preflight CAD.** Tandem e long john salvano il
-  documento dopo la convalida del core (configurazione risolta, collegamenti
-  del telaio, posa dello sterzo, parete del cassone). La compilazione CAD
-  completa avviene nell'edizione che genera il modello, alla riapertura.
-- **Testi che citano il 3D.** Alcuni aiuti (carro, sgolature) nominano il
-  modello 3D: descrivono dati del progetto usati dall’edizione self-hosted.
-- **Studio beam senza i comandi CAD.** L'elenco dei corpi dichiarati usa i
-  nomi dei solidi generati dall’edizione self-hosted; qui è una verifica del
-  documento.
-- **Guida e privacy.** La guida è in italiano. L'informativa è provvisoria
-  finché `privacy-config.json` non è compilato ([privacy.md](privacy.md)).
-- **Nomi interni.** File e chiavi nati con la demo statica (`static_demo/`,
-  `static-demo-*.js`, `bikecraft-static-demo-archive-v1`,
-  `dist/bikecraft-online`) restano invariati per non rompere archivi locali e
-  prove esistenti.
-- **Rilascio da una macchina sola.** Senza CI, la verifica dipende dagli
-  strumenti della macchina che pubblica (Node, Playwright, Rust, wasm-bindgen);
-  `manifest.json` ne registra le versioni.
-- **Aggiornamento a pagina aperta.** Una pagina aperta durante una
-  pubblicazione può caricare in ritardo un modulo della build nuova; un
-  ricaricamento riallinea tutto.
-
-Dettagli su build, guida e privacy del bundle: [static-demo.md](static-demo.md).
+- Online stores archive revisions, settings and My parts in browser storage.
+  Clearing site data removes those records. Keep portable copies of projects
+  and parts you want to move or recover.
+- Studio includes drawing, workshop and 3D preview tools. Open the saved
+  project in a native app for STEP export.
+- The guide and privacy notice remain on the same origin. See
+  [privacy.md](privacy.md) for the draft and final privacy configuration.
+- Reload a tab if it still points at an older build after a release.

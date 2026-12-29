@@ -1,8 +1,8 @@
 # Drivetrain catalog contract
 
-Both Studio hosts return the same `catalog_references.components` and
-`catalog_references.sources` in the project bootstrap. Self-hosted also exposes
-them through MCP `catalog_search` and `catalog_sources`, and the CLI `catalog`.
+The project bootstrap returns `catalog_references.components` and
+`catalog_references.sources`. MCP `catalog_search` and `catalog_sources`, and
+the CLI `catalog`, expose them too.
 Join `source_ids` and `field_sources` to source records by ID. Source records
 identify the document, URL, edition year when published, and page or section.
 The SQLite projection uses the same component and source IDs.
@@ -38,7 +38,7 @@ metadata. They leave the discrete gear table unfilled.
 Studio adds a localized **Unofficial value** mark beside affected
 values. The tooltip names the source and a keyboard-accessible disclosure
 provides the exact printed figure, publisher, date and source link.
-Self-hosted assembly exports keep the same evidence in the CAD plan and
+Assembly exports keep the same evidence in the CAD plan and
 mass-report JSON. BOM CSV includes catalog rows with the value, localized
 notice and full citations. A reference-only row carries the
 `reference_only` status. Studio uses its interface language when
@@ -494,11 +494,11 @@ separate from generating a plate. Incomplete indexing data returns
 “Indexing to verify”, even when the pulley has sufficient travel.
 A Growtac stock listing describes the published application separately.
 
-The Self-hosted MCP wrappers are `drivetrain_lab_analyze`,
+The MCP wrappers are `drivetrain_lab_analyze`,
 `drivetrain_lab_save` and `drivetrain_lab_export`. Save returns a new
 assembly without writing a file. Export returns portable study JSON,
-a report with source details, or per-gear CSV. The two Studio editions
-use those same Rust operations. The source snapshot is local to the
+a report with source details, or per-gear CSV. Studio uses those same
+Rust operations. The source snapshot is local to the
 engine and the calculations do not make network requests.
 
 [Implementation sequence and decisions](../planning/epic-183-drivetrain-lab.md)

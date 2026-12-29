@@ -1,5 +1,7 @@
 # Esportazione nativa FreeCAD
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 BikeCraft usa FreeCAD in un processo Python locale per costruire un documento
 `.FCStd` dal progetto salvato. La generazione usa il motore BikeCraft per
 risolvere le quote e il kernel di FreeCAD per creare i corpi. Il percorso

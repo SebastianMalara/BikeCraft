@@ -1,5 +1,7 @@
 # Inquadratura e scala della vista
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 Apri **Inquadratura** nella barra delle viste. **+** e **−** cambiano l’ingrandimento dal centro. Sul disegno, Alt + rotella o scorrimento del trackpad cambia lo zoom intorno al puntatore. Alt + trascinamento sposta subito la vista anche da una maniglia o da un tubo. Sul touch, pizzica per lo zoom o trascina con due dita. Nell’angolo superiore del disegno un promemoria indica i gesti disponibili. Con **Sposta vista** attivo, trascina il disegno con mouse o tocco. Quando il disegno ha il focus, usa **+**, **−**, le frecce, **0** per adattare o **Esc** per terminare lo spostamento.
 
 Gli stessi gesti e tasti funzionano nelle piante, nel disegno del ciclista, nella finestra separata e nell’anteprima della tavola. La finestra separata segue un nuovo inquadramento dalla finestra di origine. Puoi esplorare localmente la tavola mantenendo la scala impostata per la stampa.
