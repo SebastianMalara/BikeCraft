@@ -126,7 +126,7 @@ fn lit_svg(svg: &str, key: &str, width: f32) -> String {
 }
 
 fn lit_width(id: &str, on_drawing: bool) -> f32 {
-    if id == "motor" {
+    if matches!(id, "motor" | "drive_compat") {
         4.8
     } else if id == "motor-outer" {
         4.6
@@ -138,7 +138,7 @@ fn lit_width(id: &str, on_drawing: bool) -> f32 {
         )
     {
         4.2
-    } else if id.starts_with("handlebar-") || matches!(id, "tube_sections" | "chainstay_section" | "primary" | "drive_compat") {
+    } else if id.starts_with("handlebar-") || matches!(id, "tube_sections" | "chainstay_section" | "primary") {
         3.6
     } else if matches!(id, "saddle" | "posture") || id.starts_with("saddle-") || id.starts_with("seatpost-") || id.starts_with("shoes-") {
         3.2
