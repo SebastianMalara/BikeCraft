@@ -503,12 +503,12 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         reason.as_deref().filter(|reason| footer_status.is_none() && !beside_footer(app, ui, rect, (foot, foot_inner), labels, reason));
     let (spare, unsaid) = split_reason(ui, lang, unsaid);
     let special_strip = footer_status.or(unsaid.map(|reason| (reason, t.text_dim))).and_then(|(message, ink)| {
-        let line = summary_row.and_then(|row| {
+        let line = summary_row.map(|row| {
             let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, row.width());
-            (text.size().y <= row.height()).then(|| {
-                let area = Rect::from_min_size(pos2(row.left(), row.center().y - text.size().y * 0.5), vec2(row.width(), text.size().y));
-                (area, text, ink)
-            })
+            let height = text.size().y.min(row.height() + body.height() * 0.4);
+            let top = (row.center().y - height * 0.5).min(row.bottom() - height);
+            body.max.y = body.max.y.min(top - 6.0);
+            (Rect::from_min_size(pos2(row.left(), top), vec2(row.width(), height)), text, ink)
         }).unwrap_or_else(|| status_line(ui, &mut body, message, ink));
         if special { Some((message.to_owned(), line)) } else {
             paint_status(ui, &t, message, line);
@@ -672,7 +672,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             let mut separate = summary_row.map(|rect| footer_row(ui, rect, false));
             let row = separate.as_mut().unwrap_or(&mut f);
             let reveal = button(row, label, widgets::Kind::Secondary, true);
-            if label != see {
+            if !summary.is_empty() {
                 row.ctx().accesskit_node_builder(reveal.id, |node| node.set_label(format!("{see} · {summary}")));
             }
             if reveal.clicked() {

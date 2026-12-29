@@ -58,7 +58,6 @@ fn construction_label(key: &str) -> Option<&'static str> {
         "gussets" => "gusset.title",
         "tube_overrides" => "cmd.profile",
         "chainstay_layout" => "geometry.field.chainstay_layout",
-        "headset_standard" => "cmd.headset",
         "joining" => "cmd.joints",
         "parts_used" => "diagram.special.preview.pinnedParts",
         "bb_standard" => "features.bb.standard",
@@ -517,13 +516,15 @@ pub(in crate::forms) fn draw(app: &BikeCraftApp, ui: &mut egui::Ui, delta: &Spec
 
 #[inline(never)]
 pub(in crate::forms) fn tandem_schematic(app: &BikeCraftApp, ui: &mut egui::Ui, height: f32) {
-    let svg = app.lang().t("diagram.special_tandem.svg");
-    crate::form_ui::form_svg(ui, app.engine.svg_options(), "", svg, height, false);
+    let lang = app.lang();
+    let svg = lang.t("diagram.special_tandem.svg");
+    crate::form_ui::form_svg(ui, app.engine.svg_options(), lang.t("cmd.tandem"), svg, height, false);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use egui_kittest::kittest::{NodeT, Queryable};
 
     fn preview_fixture(ctx: &egui::Context) -> BikeCraftApp {
         let mut app = BikeCraftApp::new(ctx, Default::default(), false);
@@ -601,6 +602,39 @@ mod tests {
         let losses = delta(&app, &app.form().unwrap(), &source);
         assert!(losses.frame.iter().any(|row| row.removed && row.text == app.lang().t("cmd.rear")));
         assert!(losses.unlisted.is_empty());
+    }
+
+    fn preview_window() -> egui_kittest::Harness<'static, Option<BikeCraftApp>> {
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(460.0, 280.0)).build_ui_state(
+            |ui, app: &mut Option<BikeCraftApp>| app.get_or_insert_with(|| preview_fixture(ui.ctx())).ui(ui),
+            None,
+        );
+        h.state_mut().as_mut().unwrap().form_select("family", "long_john".into());
+        h.run_steps(5);
+        h
+    }
+
+    #[test]
+    fn r3_short_summary_still_announces_counts() {
+        let mut h = preview_window();
+        let preview = h.state_mut().as_mut().unwrap().panel_mut().unwrap().special_preview.as_mut().unwrap();
+        preview.delta.summary = "Rimossi: 100 · Cambiati: 200 · Quote: 300".into();
+        h.run_steps(3);
+        let button = h.get_by_label_contains("Vedi cosa cambia");
+        assert!(button.accesskit_node().label().unwrap().contains("Quote: 300"));
+    }
+
+    #[test]
+    fn r3_wrapped_refusal_sits_above_buttons() {
+        let mut h = preview_window();
+        let preview = h.state_mut().as_mut().unwrap().panel_mut().unwrap().special_preview.as_mut().unwrap();
+        let reason = "La modifica non entra nel telaio. Controlla la posizione dei tubi, gli attacchi, la ruota anteriore e la distanza dal pianale. ".repeat(3);
+        preview.result = Err(reason.clone());
+        preview.failure = None;
+        h.run_steps(3);
+        let refusal = h.get_by_label(&reason).rect();
+        let button = h.get_by_role_and_label(egui::Role::Button, "Conferma conversione").rect();
+        assert!(button.top() - refusal.bottom() < 24.0, "{button:?} {refusal:?}");
     }
 
     #[test]
