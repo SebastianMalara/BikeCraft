@@ -29,6 +29,10 @@ class ArchiveUnavailable(RuntimeError):
     pass
 
 
+class MultiUserArchive(ArchiveUnavailable, PublicInputError):
+    """Refused with a reason MCP clients may see: it names a fixed file only."""
+
+
 def _encode(document):
     raw = json.dumps(document, ensure_ascii=False, sort_keys=True,
                      separators=(',', ':'), allow_nan=False).encode('utf-8')
@@ -73,8 +77,7 @@ def changed_dimensions(previous_revision, previous, current):
 
     Numeric top-level geometry fields are listed by key (at most twelve; count
     has the total). other is true when anything else differs, apart from the
-    evidence records that accompany a dimension edit. The online edition
-    computes the same summary in static_demo/adapter.js.
+    evidence records that accompany a dimension edit. The Rust archive code computes the same summary for Studio.
     """
     before, after = _geometry(previous), _geometry(current)
     fields = []
@@ -105,6 +108,9 @@ class ProjectArchive:
 
     @contextmanager
     def _database(self, *, create=False):
+        if self.path.with_name('studio-multiuser.sqlite').exists():
+            raise MultiUserArchive('La cartella contiene un archivio multiutente (studio-multiuser.sqlite): '
+                                     'esporta i progetti con la versione che lo gestiva.')
         db = None
         try:
             if create:

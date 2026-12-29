@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn refuses_an_oval_loft_with_an_incorrect_declared_volume() {
         let mut plan: Plan = serde_json::from_str(include_str!(
-            "../../../prototypes/cadrum-step/fixtures/advanced-tubing.plan.json"
+            "../../bikecraft-host/tests/fixtures/cad/advanced-tubing.plan.json"
         ))
         .unwrap();
         let body = plan

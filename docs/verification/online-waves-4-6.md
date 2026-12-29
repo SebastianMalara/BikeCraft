@@ -111,7 +111,7 @@ answer 301 to `/` (`RETIRED_STUDIO` in `scripts/stage_egui_online.py`).
 Each of the 170 files that 1.6.1 served was requested from the new bundle.
 142 answer 301 to `/`. 27 answer 200 because the egui bundle still carries
 them: guides and their figures, privacy page, licences and notices,
-`version.json`, `selfhost-sources.tsv` and `404.html`. The remaining file,
+`version.json`, `third-party-sources.tsv` and `404.html`. The remaining file,
 `_headers`, is never served. `/` itself answers 200 with the egui Studio
 through the internal rewrite. A redirect therefore takes one hop and never
 leads to another. Cloudflare keeps the incoming query string on the

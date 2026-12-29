@@ -55,7 +55,7 @@ def test_native_reference_views_share_drivetrain_geometry(view,phase):
     import xml.etree.ElementTree as ET
     from bikecraft import native_runtime
     from bikecraft.assembly import add_drivetrain
-    from bikecraft.studio import reference_preview
+    from bikecraft.reference_preview import reference_preview
     frame=AssemblyDocument.model_validate_json(Path('examples/albarda-custom-assembly.json').read_text())
     document=add_drivetrain(frame)
     document=document.model_copy(update={'drivetrain':document.drivetrain.model_copy(update={'crank_phase_deg':phase})})

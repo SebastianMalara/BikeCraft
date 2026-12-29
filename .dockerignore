@@ -1,6 +1,0 @@
-.git
-.venv
-build
-dist
-target
-apps/bikecraft-egui/target

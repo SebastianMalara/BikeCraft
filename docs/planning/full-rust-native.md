@@ -39,7 +39,7 @@ stable.
 | Python tests | 228 | 44,278 | 47 test files use the Python reference engine as an oracle |
 | Studio UI (JS) | 125 `.js` | 56,184 | Of which 23,316 are message tables (6 languages: it, en, de, es, fr, pt) |
 | Studio UI (HTML / CSS) | 9 / 5 | 5,642 / 3,153 | `index.html` declares 55 dialogs |
-| Online adapters (`static_demo/`) | 5 | 2,642 | Answer Studio's `/api/…` calls inside the page |
+| Online adapters (`the retired Online adapter`) | 5 | 2,642 | Answer Studio's `/api/…` calls inside the page |
 | Scripts | 135 | 41,045 | 106 Playwright smokes (`.cjs`), build and release tooling |
 | Leptos pilot (`pilot/leptos`) | — | 506 Rust | Opt-in; not adopted (decision on #53, 9 Nov 2026) |
 
@@ -267,16 +267,13 @@ apps/
                                      the desktop app and to WebAssembly for Online; own
                                      workspace so the root workspace still builds without
                                      GPU libraries
-web/ (today src/bikecraft/studio_assets + static_demo)
-                                     web Studio stays JS + WASM until the egui web build
-                                     passes the gate (Phase 6); the static folder of Online
-                                     is also the "host it yourself" download
+web/
+                                     Online serves the egui WebAssembly build on Cloudflare
 ```
 
-Editions (Q81, 9 December 2026): **Online** (Cloudflare, static assets plus
-WebAssembly) and the **native app**. There is no server edition any more:
-anyone who wants to host BikeCraft downloads Online's static folder and puts
-it on any web server. CLI, MCP and CAD (STEP) live in the native app.
+Q237 confirms two editions, **Online** on Cloudflare and the **native desktop
+apps**. Phase R retires the server, archive and Docker distributions and the
+planned static-folder download.
 
 Rules: the core stays UI-free; the egui app and, until Phase 6, the web
 Studio call the same `bikecraft-host` functions, so behaviour cannot drift; every phase keeps
@@ -298,7 +295,7 @@ months, **XL** > 3 months.
 | **5. Packaging** | macOS signing and notarisation, Windows signing, Linux AppImage or Flatpak, updates, CI matrix. | Signed installers | M | Certificates and costs; Linux GPU drivers |
 | **6. Web gate** | Compare the egui WebAssembly build with today's web Studio: download size, start time, smoothness, text input, browser zoom, accessibility, 390 px, the existing Online smokes. If it passes, Online becomes the egui app and the JS Studio is retired. | Online on the egui app | M | Canvas-only UI loses browser features (find, text selection, screen readers through the DOM) |
 | **7. Retire Python** | Freeze the Python reference results as JSON fixtures, port the 47 oracle tests to Rust, remove `src/bikecraft` Python, pydantic and FastMCP. | Repo with no Python at runtime or in tests | M | Losing an independent oracle; fixture maintenance |
-| **R. Retire Self-hosted** (own phase, Q81) | Offer Online's static folder as a download with a short "put it on any web server" note and one smoke that serves it from a generic static server. Then remove the Python HTTP host, Docker Compose, the Self-hosted package, its docs and its separate release checks. | One web edition plus the native app | S–M | Today Self-hosted is the only place with MCP, CLI and CAD: removing it before Phases 2–3 ship the `bikecraft` binary leaves those users without them, so the code removal follows Phases 2–3 (the static download can ship at any time) |
+| **R. Retire Self-hosted** (Q237) | Remove the Python HTTP host, JavaScript Studio, Docker, archive and static-folder build paths. | Online and the native apps | Done | Preserve CLI and MCP consumers until Phase 7 and keep covered CAD references. |
 
 Phases 1–3 are useful even if the native app is cancelled: they remove
 duplicated logic and Python from the existing editions.
@@ -318,8 +315,8 @@ prototype and, if useful, keeping it compiling against new snapshots.
 | OCP / `step_ocp.py` | Test oracle until cadrum matches, then removed or kept as optional sidecar (Q76) |
 | FreeCAD driver | Kept as an optional integration, outside the main path (Q77, §5.1) |
 | SolidCraft driver | Kept as optional, through MCP from Rust (Q77) |
-| Online on Cloudflare | Kept; moves to the shared WASM host in Phase 1; becomes the egui WebAssembly app after the Phase 6 gate (Q75); its static folder is the self-hosting download (Q81) |
-| Self-hosted (archive / Docker) | Retired as an edition (Q81): no server, Docker or dedicated package; code removed in Phase R |
+| Online on Cloudflare | Runs the egui WebAssembly app after the Phase 6 gate (Q75). |
+| Self-hosted (archive / Docker) | Retired in Phase R, including the static-folder download (Q237). |
 | Web Studio (JS) | Kept as reference until the egui app reaches parity, and on Online until it passes the Phase 6 gate; then removed |
 | SQLite catalog export | Kept only if someone uses it; `rusqlite` if so |
 | Leptos pilot | Removed (the web UI is egui, Q75) |
@@ -358,7 +355,7 @@ for it; FreeCAD brings its own.
 | Q78 | Self-hosted edition | ~~Kept, rebuilt as one Rust program~~ — replaced by Q81 |
 | Q79 | Python reference engine and tests | Freeze its results into reference files, then remove Python |
 | Q80 | Platform order | macOS first, then Windows and Linux (they still compile from day one) |
-| Q81 | Editions (replaces Q78) | Two editions: Online (Cloudflare) and the native app. Self-hosted is no longer an edition with its own server: only Online's static folder is offered for download, to put on any web server (no Docker or dedicated package, no separate Self-hosted release checks; at most one smoke that the folder works from a generic static server). Removing Self-hosted from the code is its own phase (Phase R) |
+| Q81 | Editions (replaces Q78) | Online and native desktop apps, with a static-folder download proposed. Q237 retained the two editions and cancelled the download. |
 | Q82 | Toolkit comparison | Superseded the same day by Q74 = egui: no side-by-side GPUI comparison. Phase 0 keeps the egui prototype (eframe + wgpu, optionally vello, exact egui version pinned) natively and on the web |
 
 Further guidance from the user (9 December 2026):

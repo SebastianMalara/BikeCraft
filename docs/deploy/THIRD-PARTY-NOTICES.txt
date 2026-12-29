@@ -2,27 +2,20 @@ BikeCraft third-party notices — source and object distribution
 
 The original BikeCraft code is offered under MIT OR Apache-2.0. Each component
 below retains its own copyright and terms. This combined notice accompanies
-the self-hosted archive, Python wheel, Docker image and Online bundle.
-The Online runtime does not include OCP or the container operating system.
+the Online bundle and the Python wheel. Desktop packages also include their
+platform-specific notices and relinking materials under Resources.
 
-Self-hosted uses Open CASCADE Technology 8.0.1 (LGPL-2.1 with the OCCT
-exception), LibRaw (LGPL-2.1, selected option), and FreeImage (FreeImage
-Public License 1.0, selected option) as shared libraries. FreeType uses the
-FreeType License. The project permits modification for the user's own use
-and reverse engineering for debugging such modifications. Compatible shared
-libraries may be substituted. This distribution includes software developed
-by the FreeType Project; portions of the JPEG code are based in part on the
-work of the Independent JPEG Group.
+The Open CASCADE, FreeType, LibRaw and FreeImage notices below also cover
+libraries included in historical Self-hosted releases. For those binaries,
+obtain the matching sources, patches and build recipes from the corresponding
+release or distributor. FreeImage and its changes are provided in source form
+under the FreeImage Public License. This distribution includes software
+developed by the FreeType Project; portions of the JPEG code are based in part
+on the work of the Independent JPEG Group.
 
-Obtain the matching sources, patches and build recipes in the
-bikecraft-corresponding-sources-<commit>.tar supplied alongside the binaries
-by the distributor. For a private delivery, give recipients that tar with
-the binaries. For GitHub/GHCR, serve it in the GitHub release for the exact
-commit named by the binary manifest. FreeImage and its changes are provided
-in source form under the FreeImage Public License. The accompanying
-selfhost-sources.tsv identifies the original downloads and their SHA-256.
-See licenses.md for platform versions and how to replace the libraries.
-The source archive can be reproduced with scripts/package_selfhost_sources.py.
+The accompanying third-party-sources.tsv identifies the original downloads
+and their SHA-256 digests. See licenses.md for the distribution inventory and
+historical library replacement details.
 
 The web app is built with two crates modified by BikeCraft: eframe 0.38.0
 (src/web/events.rs, changed by eframe-0.38-web-input.patch) and resvg 0.47.0

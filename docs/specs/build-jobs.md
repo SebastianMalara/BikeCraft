@@ -1,6 +1,6 @@
 # Job di generazione SolidCraft
 
-I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio dello Studio; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft. Gli [aggiornamenti di revisione](cad-revision-updates.md) estendono il percorso a copie verificate dei modelli nativi, con evidenza delle identità conservate o sostituite.
+I job salvano una copia del documento e avviano una generazione CAD isolata in un processo separato. Il processo può continuare dopo la chiusura della CLI o il riavvio del server MCP; lo stato si consulta tramite l'identificatore restituito. Questa consegna migliora l'affidabilità della build BikeCraft. Gli [aggiornamenti di revisione](cad-revision-updates.md) estendono il percorso a copie verificate dei modelli nativi, con evidenza delle identità conservate o sostituite.
 
 ## Identità e ciclo di vita
 
@@ -24,20 +24,11 @@ bikecraft job-retry JOB_ID
 
 `--key` è facoltativa. I comandi restituiscono JSON; la CLI può terminare mentre il worker continua. I tool MCP corrispondenti sono `build_job_start(document, idempotency_key?, source_job_id?, study?)`, `build_job_status(job_id)`, `build_job_cancel(job_id)` e `build_job_retry(job_id)`.
 
-Lo Studio usa gli endpoint locali seguenti, con host `127.0.0.1` e header `X-BikeCraft-Token` della sessione:
-
-| Metodo e percorso | Corpo / risultato |
-| --- | --- |
-| `POST /api/build/start` | `{document, core, idempotency_key?, source_job_id?, study?}`; `core` deve corrispondere ai metadati della sessione. |
-| `GET /api/build/status?id=JOB_ID` | Stato corrente e, quando completo e verificato, link di download. |
-| `POST /api/build/cancel` | `{job_id}`; può restituire `cancelling`. |
-| `POST /api/build/retry` | `{job_id}`; conserva l'ID. |
-
-La risposta pubblica contiene `job_id`, `status`, `input_sha256`, `attempt` ed `error` (`null` oppure `{code, message}`). Quando disponibile include `body_count` e `download` con `native`, `step`, `manifest`, `validation` e `report` (alias della validazione). I link sono capacità di download della sessione Studio, vincolate a tentativo e impronta del manifest; vengono ricreati dopo il riavvio e non si riassegnano a un successivo tentativo. Una build con mappa nativa ha `update_eligible:true`; un aggiornamento completato include `source`, `update_summary` e `download.update_report`. I link `source_native`, `source_step`, `source_manifest` e `source_report` leggono la copia privata della sorgente conservata dal job figlio, anche se il job originale viene rigenerato. I report massa/distinta aggiungono `mass_report` e `bom` quando presenti, con varianti `source_` per la copia sorgente. Il precedente `POST /api/build` sincrono resta disponibile per build nuove.
+Lo stato riporta `job_id`, `status`, `input_sha256`, `attempt` ed `error` (`null` oppure `{code, message}`) e, a build completa, i percorsi degli artefatti verificati. Una build con mappa nativa ha `update_eligible:true`; un aggiornamento riporta anche `source` e `update_summary`, e la copia privata della sorgente resta nel job figlio anche se il job originale viene rigenerato. Gli endpoint HTTP e i link di download dello Studio web ritirato sono alla revisione `v1.6.1`.
 
 ## Job per tandem e cargo
 
-Da un documento telaio, in **Forcella e cockpit**, apri lo studio tandem o cargo e calcola. **Genera CAD di studio** diventa disponibile per il risultato aggiornato e, nel cargo, per una posa risolta. Il comando chiude lo studio e porta il focus allo stato della generazione. I download SolidCraft e STEP indicano il tipo di studio e l’angolo del cargo. Il file del progetto resta invariato.
+Un documento telaio con uno studio tandem o cargo si genera con `job-start --study` o con l'argomento `study` di `build_job_start`. Il file del progetto resta invariato.
 
 `study` contiene `kind` (`tandem` o `bakfiets`), la `configuration` dello studio e, per `bakfiets`, `handlebar_deg`. CLI accetta lo stesso oggetto in un file con `job-start progetto.json --study opzioni.json`. Il worker conserva le opzioni normalizzate insieme al documento e le lega a piano, manifest e tentativo. I job di studio generano corpi nominali nuovi e hanno un perimetro separato dagli aggiornamenti CAD e dalle sgolature. Per cambiare una posa, ricalcola e genera un nuovo job. [Tandem](tandem-study.md#studio-cad-nominale) · [Cargo](bakfiets-study.md#studio-cad-nominale-long-john)
 
@@ -47,7 +38,7 @@ Il job registra hash dell'input originale e normalizzato, identità e versioni d
 
 Lo stato completo e i download vengono riverificati contro gli hash e i risultati di validazione. Se un file o il manifest non corrisponde, il job passa a `failed` con `artifact_corrupt` e i download non sono disponibili. Questi controlli individuano modifiche o danni agli artefatti conservati; non sono una firma crittografica contro chi possa modificare anche il record del job.
 
-[Test del ciclo di vita](../../tests/test_build_jobs.py) coprono avvio dalla CLI, idempotenza, conflitti, cancellazione e timeout con chiusura del processo, retry, rilevamento di worker interrotto e recupero dell'inizializzazione. Il test opt-in con SolidCraft avvia **due job contemporanei**, verifica l'isolamento e la riapertura di entrambi i formati e rileva artefatti o manifest alterati. Il [test HTTP](../../tests/test_studio.py) copre token, idempotenza e cancellazione. Le verifiche CAD richiedono `BIKECRAFT_INTEGRATION=1` e il backend installato.
+[Test del ciclo di vita](../../tests/test_build_jobs.py) coprono avvio dalla CLI, idempotenza, conflitti, cancellazione e timeout con chiusura del processo, retry, rilevamento di worker interrotto e recupero dell'inizializzazione. Il test opt-in con SolidCraft avvia **due job contemporanei**, verifica l'isolamento e la riapertura di entrambi i formati e rileva artefatti o manifest alterati. Le verifiche CAD richiedono `BIKECRAFT_INTEGRATION=1` e il backend installato.
 
 Senza sorgente ogni tentativo genera un nuovo documento CAD. Con `source_job_id` modifica una copia privata del documento nativo verificato: la mappa e il rapporto distinguono identità conservate, aggiunte, rimosse e sostituite, con confronto dopo la riapertura. I vecchi job privi di mappa restano scaricabili ma non aggiornabili. La riproducibilità richiede inoltre la disponibilità delle stesse versioni e risorse registrate; il manifest non conserva automaticamente una copia degli eseguibili o del catalogo.
 
@@ -57,7 +48,7 @@ For a completed verified SolidCraft job, `bikecraft job-bodies JOB_ID` lists the
 exportable native body names. `bikecraft job-body-step JOB_ID BODY > body.step`
 exports one body in assembly coordinates, in millimetres. The equivalent MCP
 tools are `build_job_bodies` and `build_job_body_step`. The latter returns the
-STEP as Base64. Studio lists the same bodies in **3D results**. A download
+STEP as Base64. A download
 uses a temporary SolidCraft export from the verified native file and pins the
 job attempt and manifest across the conversion.
 

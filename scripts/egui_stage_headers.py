@@ -5,7 +5,7 @@ import hashlib
 from pathlib import Path
 import re
 
-from build_static_bundle import RESPONSE_HEADERS, RUNTIME_CACHE
+from online_bundle import RESPONSE_HEADERS, RUNTIME_CACHE
 
 
 def response_headers(html: str) -> dict[str, str]:

@@ -218,9 +218,6 @@ def _main():
     station=p.add_mutually_exclusive_group()
     station.add_argument('--fraction',type=float,default=None)
     station.add_argument('--fractions',type=float,nargs='+',help='Check 1–8 distinct fractions independently')
-    p=sub.add_parser('studio',help='Run the local 2D editor')
-    p.add_argument('spec',type=Path,nargs='?'); p.add_argument('--port',type=int,default=8769)
-    p.add_argument('--shared-archive-relay', help='Enable read-only archive access to this fixed relay origin')
     p=sub.add_parser('new',help='Create a generic project as JSON')
     p.add_argument('--preset',default='blank')
     p.add_argument('--name')
@@ -632,16 +629,7 @@ def _main():
     p.add_argument('catalog_file', type=Path); p.add_argument('path', type=Path)
     p.add_argument('--source', action='append', nargs=2, metavar=('ID', 'FILE'), default=[])
     p.add_argument('--require-all-sources', action='store_true')
-    from . import multiuser_cli
-    multiuser_cli.add_commands(sub)
     args=parser.parse_args()
-    if args.command=='users':
-        multiuser_cli.run(args)
-        return
-    if args.command=='archive':
-        from .multiuser import MultiUserStore
-        if MultiUserStore().path.exists():
-            parser.error('Use multi-user Studio or the personal-token MCP bridge for projects.')
 
     if args.command.startswith('job-'):
         jobs=BuildJobs()
@@ -703,11 +691,6 @@ def _main():
         else:
             report = asyncio.run(verify_tube_interior(args.bundle,args.tube,args.fraction if args.fraction is not None else .5))
         print(json.dumps(report,indent=2,allow_nan=False))
-        return
-    if args.command=='studio':
-        from .studio import serve
-        document=load_project(json.loads(args.spec.read_text()) if args.spec else native_runtime.run('project.new',{})['document'])
-        serve(document,args.port,args.shared_archive_relay,starter_preset=None if args.spec else 'blank')
         return
     if args.command=='annotations':
         result = native_runtime.run('project.annotations', {
@@ -1389,11 +1372,11 @@ def main():
     except native_runtime.NativeCoreUnavailable as exc:
         print(f'Native core unavailable: {exc}', file=sys.stderr)
         raise SystemExit(2) from None
-    except ValueError as exc:
-        print(f'Invalid input: {exc}', file=sys.stderr)
-        raise SystemExit(2) from None
     except ArchiveUnavailable as exc:
         print(str(exc), file=sys.stderr)
+        raise SystemExit(2) from None
+    except ValueError as exc:
+        print(f'Invalid input: {exc}', file=sys.stderr)
         raise SystemExit(2) from None
     except FreeCADRuntimeError as exc:
         print(f'FreeCAD build failed: {exc}', file=sys.stderr)

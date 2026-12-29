@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run opt-in SolidCraft integration on a separate, unchanged release checkout.
+# Run CAD integration on a dedicated, unchanged release checkout.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,6 +40,7 @@ export BIKECRAFT_OUTPUT_DIR="$logs/output"
 export BIKECRAFT_PRESET_DIR="$logs/output/presets"
 export TMPDIR="$logs/tmp"
 export BIKECRAFT_INTEGRATION=1 BIKECRAFT_RUST_INTEGRATION=1
+export BIKECRAFT_SOLIDCRAFT_INTEGRATION=1 BIKECRAFT_FREECAD_INTEGRATION=1
 export CARGO_TARGET_DIR="$logs/cargo"
 export BIKECRAFT_CORE_BINARY="$CARGO_TARGET_DIR/release/bikecraft-core-cli"
 unset BIKECRAFT_BUILD_TIMEOUT_SECONDS BIKECRAFT_TEST_WHEEL PYTEST_ADDOPTS PYTEST_PLUGINS
@@ -82,7 +83,7 @@ packages=(-p bikecraft-core-cli)
 if [[ "$mode" == full ]]; then
   packages+=(-p bikecraft-cli)
 fi
-if ! cargo build --release --locked "${packages[@]}" > "$logs/rust.log" 2>&1; then
+if ! cargo build --release --locked "${packages[@]}" --features bikecraft-core-cli/step > "$logs/rust.log" 2>&1; then
   tail -50 "$logs/rust.log" >&2
   echo "Exact native build failed. See $logs." >&2
   exit 1
@@ -98,8 +99,9 @@ printf 'native_path=%s\nnative_sha256=%s\n' "$BIKECRAFT_CORE_BINARY" "$native_ha
 "$BIKECRAFT_CORE_BINARY" --capabilities > "$logs/native-capabilities.json"
 
 smoke=(
-  'tests/test_native_studio_build.py::test_native_studio_build_and_download[False]'
-  'tests/test_native_studio_build.py::test_native_studio_build_and_download[True]'
+  tests/test_solidcraft_integration.py::test_wheel_assembly_exports_six_separate_bodies
+  tests/test_freecad_runtime.py::test_installed_headless_runtime_exports_step_and_returns_json
+  tests/test_step_ocp.py::test_step_export_drills_both_stays_at_port_centres
   tests/test_cables.py::test_five_nominal_housings_are_reopened_in_solidcraft_and_step
 )
 selection=( "${smoke[@]}" )
@@ -124,7 +126,7 @@ if [[ "$test_status" != 0 ]]; then
   exit "$test_status"
 fi
 
-# Neither mode qualifies if the actual CAD/HTTP smoke witnesses were skipped.
+# Neither mode qualifies if the actual CAD smoke witnesses were skipped.
 "$python" - "$logs/results.xml" "${smoke[@]}" <<'PY'
 from pathlib import Path
 import sys
@@ -141,7 +143,7 @@ required = {
     for module, name in (node.split("::", 1) for node in sys.argv[2:])
 }
 if missing := sorted(required - passed):
-    raise SystemExit(f"Required CAD/HTTP witnesses did not pass: {missing}")
+    raise SystemExit(f"Required CAD witnesses did not pass: {missing}")
 PY
 
 printf '%s\n' "$revision" > "$logs/PASSED"

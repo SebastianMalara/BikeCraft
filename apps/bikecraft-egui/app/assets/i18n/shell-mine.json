@@ -1584,12 +1584,12 @@
     "pt": "Sem notas privadas nem valores por terminar. Não conta como cópia de segurança."
   },
   "mine.sessionOnly": {
-    "de": "Dieser Server bewahrt Meine Teile nur bis zum Neuladen oder Schließen der Seite auf. Lade eine Sicherung herunter, um sie zu behalten.",
-    "en": "This server keeps My parts only until the page is reloaded or closed. Download a backup to keep them.",
-    "es": "Este servidor guarda Mis piezas solo hasta que se recarga o se cierra la página. Descarga una copia de seguridad para conservarlas.",
-    "fr": "Ce serveur garde Mes pièces seulement jusqu'au rechargement ou à la fermeture de la page. Téléchargez une sauvegarde pour les garder.",
-    "it": "Questo server conserva le mie parti solo finché la pagina non viene ricaricata o chiusa. Scarica un backup per tenerle.",
-    "pt": "Este servidor guarda as minhas peças só até a página ser recarregada ou fechada. Transfira uma cópia de segurança para as manter."
+    "de": "Meine Teile bleiben nur bis zum Schließen der App erhalten. Lade eine Sicherung herunter, um sie zu behalten.",
+    "en": "My parts are kept only until the app is closed. Download a backup to keep them.",
+    "es": "Mis piezas se guardan solo hasta que se cierra la aplicación. Descarga una copia de seguridad para conservarlas.",
+    "fr": "Mes pièces sont conservées seulement jusqu'à la fermeture de l'application. Téléchargez une sauvegarde pour les garder.",
+    "it": "Le mie parti restano solo fino alla chiusura dell'app. Scarica un backup per tenerle.",
+    "pt": "As minhas peças ficam guardadas só até a aplicação ser fechada. Transfira uma cópia de segurança para as manter."
   },
   "mine.undoStale": {
     "de": "Meine Teile wurden inzwischen in einem anderen Fenster geändert. Rückgängig würde diese Änderung löschen und ist nicht mehr möglich.",

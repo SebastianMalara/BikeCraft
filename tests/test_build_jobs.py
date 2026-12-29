@@ -1,4 +1,5 @@
 """Persistent job lifecycle and cross-process cancellation."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -150,6 +151,59 @@ def test_two_real_jobs_are_isolated_and_verified_then_damage_is_detected(tmp_pat
     tampered=json.loads(manifest_path.read_text()); tampered['revision']={'head':'forged'}
     manifest_path.write_text(json.dumps(tampered))
     assert jobs.status(two['job_id'])['error']['code']=='artifact_corrupt'
+
+
+@pytest.mark.skipif(os.environ.get('BIKECRAFT_INTEGRATION')!='1',reason='requires installed SolidCraft')
+def test_edited_assembly_job_verifies_seating_drivetrain_mass_and_reopens_single_bodies(tmp_path, monkeypatch):
+    from bikecraft import native_runtime
+    monkeypatch.setenv('BIKECRAFT_OUTPUT_DIR', str(tmp_path))
+    document=json.loads(Path('tests/fixtures/core_contract/v1/assembly_drop.json').read_text())
+    def edit(operation, changes):
+        nonlocal document
+        document=native_runtime.run(operation, {'document':document, 'changes':changes})['document']
+    edit('project.geometry', {'reach':document['frame']['geometry']['reach']+7})
+    edit('assembly.seating', {'post_kind':'dropper', 'dropper_travel_mm':150,
+                              'dropper_compression_mm':150, 'saddle_tilt_deg':-8})
+    edit('assembly.drivetrain', {'crank_phase_deg':37, 'selected_chainring':1, 'selected_cog':8})
+    inventory=native_runtime.run('assembly.solve', {'document':document})['mass_properties']['inventory']
+    edit('assembly.mass_properties', {'components':{row['id']:{
+        'basis':'declared', 'source':'Synthetic integration fixture', 'mass_g':1000, 'mass_uncertainty_g':10,
+        'center_mm':[0,0,100], 'center_basis':'assumed', 'center_source':'Synthetic coordinates',
+        'center_uncertainty_mm':[5,5,5]} for row in inventory}})
+    jobs=BuildJobs(tmp_path/'jobs')
+    job_id=jobs.start(document)['job_id']
+    job=wait_for(jobs, job_id, {'complete','failed','interrupted'}, timeout=240)
+    assert job['status']=='complete', job
+    folder=Path(job['result']['directory'])
+    manifest=json.loads((folder/'manifest.json').read_text())
+    assert manifest['engine']['id']=='rust-native'
+    assert json.loads((folder/'document.json').read_text())==document
+    assert manifest['document_sha256']==hashlib.sha256((folder/'document.json').read_bytes()).hexdigest()
+    checks=json.loads((folder/'validation.json').read_text())
+    for roundtrip in ('native_roundtrip','step_roundtrip'):
+        assert checks[roundtrip]['body_checks'] and all(row['passed'] for row in checks[roundtrip]['body_checks'])
+    assert checks['seating_checks']
+    assert checks['drivetrain_checks'] and all(row['passed'] for row in checks['drivetrain_checks'])
+    report=json.loads(jobs.artifact(job_id,'mass_report').read_text())
+    assert report['document_sha256']==manifest['document_sha256']
+    assert report['mass_properties']['groups']['combined']['mass_g']==1000*len(inventory)
+    assert report['mass_properties']==native_runtime.run('assembly.solve', {'document':document})['mass_properties']
+    for kind, filename in (('native','frame.solidcraft'), ('step','frame.step'),
+                           ('mass_report','mass-report.json'), ('bom','BOM.csv')):
+        assert hashlib.sha256(jobs.artifact(job_id,kind).read_bytes()).hexdigest()==manifest['artifacts'][filename]['sha256']
+    source={body['name']:body for body in json.loads((folder/'measurements.json').read_text())['bodies']}
+    for name in ('BB_shell_PROXY','front_end_stem_extension'):
+        filename, data=jobs.body_step(job_id, name)
+        assert filename==name+'.step' and name.encode() in data
+        (tmp_path/filename).write_bytes(data)
+        metrics=tmp_path/(name+'.json')
+        subprocess.run([os.environ.get('BIKECRAFT_SOLIDCRAFT_CLI','solidcraft-cli'), 'eval', str(tmp_path/filename),
+                        '--json-out', str(metrics)], check=True, capture_output=True, timeout=60)
+        imported,=json.loads(metrics.read_text())['bodies']
+        assert imported['closed'] and imported['kernel']['shells']==1
+        assert imported['volume_mm3']==pytest.approx(source[name]['volume_mm3'], rel=.001)
+        for bound in ('min','max'):
+            assert imported['bbox'][bound]==pytest.approx(source[name]['bbox'][bound], abs=.1)
 
 
 def test_timeout_terminates_backend_and_is_reported(tmp_path,monkeypatch):

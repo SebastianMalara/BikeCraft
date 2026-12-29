@@ -53,17 +53,17 @@ async function exercise(page) {
     if (build) assert.equal(await page.locator('meta[name=bikecraft-build]').getAttribute('content'), build);
     assert.ok(!assets.some(asset => /export-worker\.js|\/export\//.test(asset)), 'startup requested the export worker');
     await shot(page, '01-start');
-    await click(page, 806, 442); // Road starter.
+    await click(page, 1209, 448); // Road starter.
     const original = JSON.parse(await download(page, 156, 17));
     assert.equal(original.geometry.name, 'Road');
 
     await command(page, 'primary dimensions');
     await shot(page, '02-dimensions');
-    await click(page, 1510, 291); // Reach field.
+    await click(page, 1505, 473); // Reach field.
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+End');
     await page.keyboard.type('391');
-    await click(page, 1598, 678); // Done.
+    await click(page, 1594, 898); // Done.
     const saved = JSON.parse(await download(page, 156, 17));
     assert.notEqual(saved.geometry.reach, original.geometry.reach);
     assert.ok(Math.abs(saved.geometry.reach - 391) < 0.05, `saved reach ${saved.geometry.reach}`);

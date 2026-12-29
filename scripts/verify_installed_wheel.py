@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify offline editing, legacy reopens and host imports in an installed wheel."""
+"""Verify the native runtime and CAD exports in an installed CLI and MCP wheel."""
 import argparse
 import asyncio
 import base64
@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -35,47 +36,6 @@ def installed_entry_points():
     if not all(os.access(path, os.X_OK) for path in entry_points):
         raise SystemExit("The installed BikeCraft CLI and MCP entry points are required.")
     return entry_points
-
-
-async def check_studio(cli, working, env):
-    source = json.loads((SCRIPTS.parent / 'tests/fixtures/core_contract/v1/road.json').read_text())
-    source['geometry']['name'] = 'Copia cifrata indipendente'
-    (working / 'host-source.json').write_text(json.dumps(source), encoding='utf-8')
-    subprocess.run([cli, 'share-export', working / 'host-source.json', working / 'host.bikecraft-share',
-                    '--key-file', working / 'host.key'], cwd=working, env=env, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
-    subprocess.run([cli, 'share-open', working / 'host.bikecraft-share', '--key-file', working / 'host.key',
-                    '--output', working / 'host-project.json'], cwd=working, env=env, check=True,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
-    studio = await asyncio.create_subprocess_exec(
-        cli, "studio", "--port", "0", cwd=working, env=env,
-        stdout=asyncio.subprocess.PIPE,
-    )
-    try:
-        line = (await asyncio.wait_for(studio.stdout.readline(), timeout=15)).decode()
-        match = re.fullmatch(r"BikeCraft · (http://127\.0\.0\.1:\d+)\n", line)
-        if not match:
-            raise RuntimeError(f"Installed Studio did not start: {line.strip()}")
-        witness = working / "offline-witness.json"
-        runner = await asyncio.create_subprocess_exec(
-            "node", SCRIPTS / "studio_worker_recovery.cjs", cwd=working,
-            env={**env, "BIKECRAFT_STUDIO_URL": match[1], "BIKECRAFT_UX_ARTIFACTS": str(working),
-                 "BIKECRAFT_INSTALLED_WHEEL_WITNESS": str(witness)},
-        )
-        if await runner.wait():
-            raise RuntimeError("Installed Studio Worker recovery test failed.")
-        share = await asyncio.create_subprocess_exec(
-            'node', SCRIPTS / 'studio_encrypted_share.cjs', cwd=working,
-            env={**env, 'BIKECRAFT_STUDIO_URL': match[1], 'BIKECRAFT_SHARE_INTEROP_DIR': str(working)},
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
-        )
-        if await share.wait():
-            raise RuntimeError('Installed Studio encrypted-sharing test failed.')
-        return json.loads(witness.read_text(encoding="utf-8"))
-    finally:
-        if studio.returncode is None:
-            studio.terminate()
-            await studio.wait()
 
 
 def preview_request(document, view, request_id):
@@ -313,9 +273,6 @@ def installed_runtime_evidence():
     package = Path(native_runtime.__file__).resolve().parent
     runtime_files = {
         "native":package / "_native" / "bikecraft-core-cli",
-        **{name:package / "studio_assets" / "wasm" / name for name in (
-            "bikecraft_wasm.js", "bikecraft_wasm_bg.wasm",
-            "bikecraft_sheet_pdf.js", "bikecraft_sheet_pdf_bg.wasm")},
     }
     runtime_sha256 = {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in runtime_files.items()}
     build = runtime_build_evidence(package, {
@@ -488,8 +445,8 @@ def write_report(path, data):
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--browser-witness", type=Path, help="Compare CLI and MCP with a saved legacy browser witness and adjacent share fixtures")
     parser.add_argument("--report", type=Path, help="Write the completed machine-readable JSON report")
-    parser.add_argument("--cad-only", action="store_true", help="Run the installed CAD witness instead of the browser replay")
     args = parser.parse_args()
     env = {key: value for key, value in os.environ.items()
            if key not in {"PYTHONPATH", "PYTHONHOME", "BIKECRAFT_CORE_BINARY"}}
@@ -497,11 +454,15 @@ async def main():
     cli, mcp = installed_entry_points()
     with tempfile.TemporaryDirectory(prefix="bikecraft-installed-wheel-") as directory:
         working = Path(directory)
-        if args.cad_only:
-            report = await check_installed_cad(cli, mcp, working, env)
-        else:
-            witness = await check_studio(cli, working, env)
+        if args.browser_witness:
+            witness = json.loads(args.browser_witness.read_text(encoding="utf-8"))
+            for host in ("host", "browser"):
+                for suffix in (".bikecraft-share", ".key", "-project.json"):
+                    name = f"{host}{suffix}"
+                    shutil.copyfile(args.browser_witness.parent / name, working / name)
             report = await check_hosts(cli, mcp, working, env, witness)
+        else:
+            report = await check_installed_cad(cli, mcp, working, env)
     encoded = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
     if args.report:
         write_report(args.report, encoded)

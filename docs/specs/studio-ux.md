@@ -1,10 +1,14 @@
 # UX di BikeCraft Studio
 
+This specification records the retired JavaScript Studio. For current
+Studio behavior (the retired one is at revision `v1.6.1`), see the [egui app guide](../../apps/bikecraft-egui/README.md)
+and [Online release instructions](../deploy/online.md).
+
 Specifica di lavoro, aggiornata il 10 novembre 2026. Lo Studio deve permettere di scegliere un componente nell'assieme, capire quali quote e riferimenti lo governano, controllare il risultato nella vista adatta e ritrovare la stessa revisione negli export. La prima prova usa le ruote generiche dell'Albarda Custom M.
 
 ## Punto di partenza
 
-**Disponibile nella baseline:** apertura e salvataggio JSON, importazione CSV, viste laterale e pianta del carro, quote e blocchi, ruote e avantreno generico, selezione di componenti e generazione 3D di studio. Le capacità esatte dipendono dal documento aperto; ruote e avantreno generici sono assunzioni, non componenti certificati. [Markup](../../src/bikecraft/studio_assets/index.html) · [Interazioni](../../src/bikecraft/studio_assets/studio.js) · [Disegno](../../src/bikecraft/drawing.py)
+**Disponibile nella baseline:** apertura e salvataggio JSON, importazione CSV, viste laterale e pianta del carro, quote e blocchi, ruote e avantreno generico, selezione di componenti e generazione 3D di studio. Le capacità esatte dipendono dal documento aperto; ruote e avantreno generici sono assunzioni, non componenti certificati. Markup · Interazioni · [Disegno](../../src/bikecraft/drawing.py)
 
 **Obiettivo, non stato già consegnato:** le sezioni da «Area di lavoro» in poi descrivono il comportamento desiderato e i lotti futuri; non attestano che ogni vista, layer, selezione o analisi sia già disponibile. L'aggiornamento dell'ispettore descritto nella SOP seguente è il lavoro in corso e va verificato nel PR che lo implementa.
 
@@ -880,7 +884,7 @@ Verificati tastiera, limite del diametro, correzione, riuso dei diametri nel PDF
 
 **Parti visibili** parte chiuso. Chi ispeziona il telaio può applicare **Telaio e forcella** e ritrovare le spunte aggiornate. **Ripristina visibilità** riporta tutte le proiezioni ai valori iniziali. I due comandi annunciano l’esito. I dettagli delle ruote appaiono accanto alle spunte pertinenti e mantengono il valore quando la ruota è nascosta. Le piante possono usare filtri distinti. La pianta cockpit espone **Quote geometriche** per larghezza e avancentro dell’attacco. Le scelte cambiano lo SVG esportato e restano nella sessione di Studio. [Contratto](drawing-view.md#parti-visibili)
 
-La prova browser copre preset e recupero, selezione da tastiera dei livelli ruota, cambio e ripristino dei profili, riapertura del JSON, SVG filtrato e tavola con geometria intera. Il layout è verificato a 1366 e 390 px, a 720 px di reflow e a zoom reale 200% in Chromium. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+La prova browser copre preset e recupero, selezione da tastiera dei livelli ruota, cambio e ripristino dei profili, riapertura del JSON, SVG filtrato e tavola con geometria intera. Il layout è verificato a 1366 e 390 px, a 720 px di reflow e a zoom reale 200% in Chromium. Lo screen reader resta da verificare. [Prova browser](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs)
 
 
 ### Linea catena in pianta
@@ -892,14 +896,14 @@ Il riepilogo **Linea catena in pianta** parte chiuso e compare con una trasmissi
 
 In **Progetto → Template riutilizzabili**, **Visibilità del disegno** è una scelta del dettaglio **Crea un template dal progetto**, inizialmente chiuso. Il riepilogo di import spiega che il template sostituisce i filtri della vista. Un profilo non valido porta il focus al messaggio di errore e conserva le impostazioni correnti. Il successo restituisce il focus al comando di apertura. Il ripristino si trova in **Parti visibili**. [Contratto](project-templates.md#visibilità-del-disegno)
 
-Verificati passaggio fra due assiemi, recupero da un profilo invalido, ripristino di filtri attivi e disattivati, JSON invariato ed export SVG filtrato. Le prove in Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+Verificati passaggio fra due assiemi, recupero da un profilo invalido, ripristino di filtri attivi e disattivati, JSON invariato ed export SVG filtrato. Le prove in Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs)
 
 
 ### Template del ciclista
 
 **Misure e posa del ciclista** è disponibile in **Progetto → Template riutilizzabili** per gli assiemi. Il riepilogo distingue una sostituzione delle impostazioni dalla loro rimozione. Il recupero da un template invalido restituisce il focus all’errore, conserva l’assieme e permette di scegliere un altro file. L’applicazione si può annullare e ripetere. [Contratto](project-templates.md#misure-e-posa-del-ciclista)
 
-Verificati trasferimento tra due assiemi, recupero da misure fuori intervallo, annullamento, ripetizione e riapertura. Le prove Chromium coprono tastiera, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+Verificati trasferimento tra due assiemi, recupero da misure fuori intervallo, annullamento, ripetizione e riapertura. Le prove Chromium coprono tastiera, 390 px, reflow e zoom reale 200%. Lo screen reader resta da verificare. [Prova browser](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs)
 
 
 ### Template di tavola e cartiglio
@@ -911,7 +915,7 @@ Il dettaglio **Crea un template dal progetto** include **Tavola e cartiglio**. I
 
 In **Confronta → Foto calibrata**, **Template di calibrazione** parte chiuso e compare dopo l’apertura della foto. Il download si attiva dopo una calibrazione applicata. Il recupero indica se riaprire la foto originale o correggere il file. Un errore conserva l’allineamento precedente e permette di riprovare. [Contratto](drawing-comparison.md#template-della-foto-calibrata)
 
-Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, foto originale rinominata, rifiuto di punti coincidenti e conservazione dell’ultima calibrazione. Le prove Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, foto originale rinominata, rifiuto di punti coincidenti e conservazione dell’ultima calibrazione. Le prove Chromium coprono tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs)
 
 
 ### CSV delle differenze tra revisioni
@@ -920,14 +924,14 @@ Verificati riuso su una seconda bici, foto diversa a parità di risoluzione, fot
 
 **Scarica differenze CSV** è in **Confronta → Quote a confronto**, inizialmente chiuso. Il comando è disponibile quando ci sono due revisioni valide e il confronto è pronto. Il CSV contiene le righe della vista e identifica entrambe le revisioni con l’impronta completa. Se il file di riferimento è invalido, Studio conserva il confronto precedente. [Contratto](drawing-comparison.md#esportare-le-differenze)
 
-Verificati recupero da riferimento invalido e download da tastiera su desktop, 390 px, reflow e zoom reale al 200%. Il CSV è stato letto con un parser indipendente e confrontato con CLI e MCP. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+Verificati recupero da riferimento invalido e download da tastiera su desktop, 390 px, reflow e zoom reale al 200%. Il CSV è stato letto con un parser indipendente e confrontato con CLI e MCP. Lo screen reader resta da verificare. [Prova browser](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs)
 
 
 ### Controlli continui dei tubi
 
 In **Profili e curve**, l’ispettore distingue un inviluppo analitico verificato da un esito inconcludente. Il limite inferiore della parete compare nel dettaglio **Sezione del tubo** e si riferisce all’intero taglio. Il messaggio non modifica il progetto. [Contratto](advanced-tubing.md#controlli-continui-sul-profilo)
 
-Verificati profilo rastremato, sezione e messaggio nel pannello, mantenimento del disegno dopo input invalido e riapertura. Il percorso browser copre tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](../../scripts/studio_ux_smoke.cjs)
+Verificati profilo rastremato, sezione e messaggio nel pannello, mantenimento del disegno dopo input invalido e riapertura. Il percorso browser copre tastiera, desktop, 390 px, reflow e zoom reale al 200%. Lo screen reader resta da verificare. [Prova browser](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs)
 
 ## Tolleranze degli appoggi
 
@@ -939,7 +943,7 @@ In **Preferenze**, **Lingua dell’interfaccia** si applica quando si salvano le
 
 Studio offre italiano, inglese, tedesco, spagnolo, francese e portoghese europeo. Le quote di riepilogo usano la virgola in italiano, tedesco, spagnolo, francese e portoghese europeo e il punto in inglese. Date e conteggi seguono le convenzioni della lingua selezionata. Il documento e i nomi scelti dall’utente restano identici. Il controllo offline riguarda la sessione già avviata.
 
-Per estendere la copertura, aggiungi una chiave che descriva il significato del messaggio in `studio_assets/messages.js` e inserisci i testi in `studio_assets/messages-de.js`, `studio_assets/messages-es.js`, `studio_assets/messages-fr.js` e `studio_assets/messages-pt.js`. Conserva gli stessi segnaposto in ogni lingua. Nel markup associa il nodo con `data-l10n`, oppure usa `data-l10n-aria-label` o `data-l10n-title` per gli attributi. Per messaggi dinamici usa `bindMessage` quando il testo deve aggiornarsi anche al cambio di lingua. Mantieni fuori dal catalogo nomi di progetti, parti, note e dati importati. Il runner Studio verifica la copertura delle chiavi, i segnaposto e i flussi di cambio lingua in inglese, tedesco, spagnolo, francese e portoghese europeo. Per aggiungere una lingua, registrane il catalogo in `i18n.js`, la risorsa nel server Studio e le opzioni nelle preferenze. Aggiungi la lingua ai render che generano le etichette delle viste, delle tavole e delle animazioni.
+Per estendere la copertura, aggiungi una chiave che descriva il significato del messaggio in `messages.js` e inserisci i testi in `messages-de.js`, `messages-es.js`, `messages-fr.js` e `messages-pt.js`. Conserva gli stessi segnaposto in ogni lingua. Nel markup associa il nodo con `data-l10n`, oppure usa `data-l10n-aria-label` o `data-l10n-title` per gli attributi. Per messaggi dinamici usa `bindMessage` quando il testo deve aggiornarsi anche al cambio di lingua. Mantieni fuori dal catalogo nomi di progetti, parti, note e dati importati. Il runner Studio verifica la copertura delle chiavi, i segnaposto e i flussi di cambio lingua in inglese, tedesco, spagnolo, francese e portoghese europeo. Per aggiungere una lingua, registrane il catalogo in `i18n.js`, la risorsa nel server Studio e le opzioni nelle preferenze. Aggiungi la lingua ai render che generano le etichette delle viste, delle tavole e delle animazioni.
 
 Le etichette generate nelle viste laterale, pianta del carro e pianta cockpit cambiano sul disegno corrente, anche offline. Inquadratura e selezione rimangono disponibili. SVG, immagini e DXF della vista corrente usano la lingua dell’interfaccia. Il DXF conserva la grafia come contorni sul livello delle etichette e mantiene la geometria a scala reale. Il dialogo **Tavola in scala** usa la lingua dell’interfaccia per i propri comandi e stati. Per la tavola generata, l’opzione **Lingua del cartiglio** governa anche le etichette della vista sulla tavola.
 
@@ -970,7 +974,7 @@ Con la fixture `assembly_flat.json`, apri il file dal selettore, chiudi Geometri
 
 Le prime cinque righe contano le azioni sui controlli, senza il Tab necessario per raggiungerli. La sesta conta tutte le pressioni. I conteggi coincidono a 1366, 390 e 720 px. Il percorso esperto dai pannelli conserva le azioni della baseline. Nell’esecuzione automatica il ritorno disegno–campo passa da 57–70 a 35–36 ms. Gli altri tempi sono dominati dal selettore del file e dalle risposte del motore. La misura riguarda l’esecuzione automatica. Restano da misurare i tempi di orientamento delle persone e il percorso con lettore di schermo.
 
-Nella baseline la verifica si trova nel gruppo Forcella e cockpit e un errore chiuso richiede di ritrovare il gruppo. Le prove della revisione controllano la selezione della ruota da disegno e da elenco, il campo invalido con il gruppo chiuso, il focus, annulla e ripeti, export SVG e salvataggio con riapertura. Verificati mouse su desktop, tastiera a 390 e 720 px e Chrome a zoom reale 200%. La prova ripetibile è `exerciseStudioTaskNavigation` nel [runner Studio](../../scripts/studio_ux_smoke.cjs).
+Nella baseline la verifica si trova nel gruppo Forcella e cockpit e un errore chiuso richiede di ritrovare il gruppo. Le prove della revisione controllano la selezione della ruota da disegno e da elenco, il campo invalido con il gruppo chiuso, il focus, annulla e ripeti, export SVG e salvataggio con riapertura. Verificati mouse su desktop, tastiera a 390 e 720 px e Chrome a zoom reale 200%. La prova ripetibile è `exerciseStudioTaskNavigation` nel [runner Studio](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_ux_smoke.cjs).
 
 ## Identità visiva di Studio
 
@@ -1405,7 +1409,7 @@ all'avvio. L'utente inserisce il token, cerca e seleziona esplicitamente una
 copia; la chiave di decifratura è separata. Errori di token, rete o chiave
 conservano il progetto e permettono di correggere i campi. La conferma precede
 la sostituzione del documento. Il token non viene salvato e la chiave non viene
-inviata al servizio. [Contratto](project-archive.md#apertura-da-studio)
+inviata al servizio. [Contratto](project-archive.md)
 
 ### Consultazione dell'archivio pubblico
 
@@ -1414,7 +1418,7 @@ solo se l'operatore ha configurato un relay all'avvio. Ricerca e selezione sono
 esplicite; l'etichetta distingue i progetti pubblici non cifrati dalle copie
 private. Se un risultato non esiste più, l'errore resta visibile senza sostituire
 il documento. Con modifiche non salvate, l'apertura richiede conferma.
-[Contratto](project-archive.md#consultazione-pubblica-da-studio)
+[Contratto](project-archive.md)
 
 ### Gestione pubblica del proprietario
 
@@ -1423,7 +1427,7 @@ pubblicare il progetto corrente l'utente rivede l'intero JSON, conferma di
 averlo controllato e digita `PUBLIC`. Una modifica del progetto invalida la
 revisione; errori e campi restano visibili per la correzione. La rimozione si
 applica solo al risultato selezionato e richiede conferma. Il token proprietario
-non viene conservato e il campo si svuota alla chiusura. [Contratto](project-archive.md#gestione-pubblica-da-studio)
+non viene conservato e il campo si svuota alla chiusura. [Contratto](project-archive.md)
 
 ### Preset del solo pneumatico
 
@@ -1558,7 +1562,7 @@ annullamento, aggiunta/modifica/rimozione e documento/disegno equivalenti.
 Verificati tastiera, 1366 × 768, 390 × 844 e Chrome reale 200%; schermate in
 `build/leptos-pilot/`. È uno studio in italiano su un documento isolato, non
 include il manicotto inferiore o la cronologia Studio e non è stato verificato
-con screen reader. [Perimetro e prova](../../pilot/leptos/README.md#pannello-di-studio-manicotto-superiore)
+con screen reader. [Perimetro e prova](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/pilot/leptos/README.md#pannello-di-studio-manicotto-superiore)
 
 ### Esportazione della sagoma borsa
 

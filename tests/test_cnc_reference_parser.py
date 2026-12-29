@@ -15,7 +15,7 @@ from cnc_reference_parser import ProgramError, decode, decode_drill, check_canon
 from bikecraft import native_runtime
 
 ROAD = Path('tests/fixtures/core_contract/v1/road.json')
-MACHINE = Path('src/bikecraft/studio_assets/miter-cnc-example.json')
+MACHINE = Path('apps/bikecraft-egui/app/assets/cnc/miter-cnc-example.json')
 
 
 def test_actual_cli_output_decodes_with_independent_modal_state():

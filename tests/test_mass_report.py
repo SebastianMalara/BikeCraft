@@ -31,7 +31,7 @@ def test_native_and_reference_preview_expose_same_mass_analysis():
     from pathlib import Path
     from bikecraft import native_runtime
     from bikecraft.assembly import load_project
-    from bikecraft.studio import reference_preview
+    from bikecraft.reference_preview import reference_preview
     doc=load_project(json.loads(Path('examples/albarda-custom-assembly.json').read_text()))
     expected=reference_preview(doc)['mass_properties']
     actual=native_runtime.preview(doc.model_dump(mode='json'))['mass_properties']

@@ -1,5 +1,7 @@
 # Carro posteriore: riferimenti e verifiche
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 This specification documents the generic rear triangle and its CAD, MCP and Studio checks.
 
 Il telaio usa BB all'origine, X avanti, Y a sinistra e Z in alto; il lato trasmissione è Y negativo. Il percorso legacy usa `rear_old` anche come distanza tra gli estremi dei foderi e mantiene il cilindro di ingombro dello yoke. Il nuovo carro opzionale distingue i piani di riferimento dei due forcellini dall’OLD e modella quattro foderi circolari e due piastre generiche; non attribuisce un pezzo a catalogo né certifica uno standard. [Geometria](../../src/bikecraft/geometry.py) · [Compiler](../../src/bikecraft/solidcraft.py)

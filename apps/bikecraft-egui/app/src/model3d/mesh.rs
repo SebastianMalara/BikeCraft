@@ -411,4 +411,37 @@ f 1//1 3//1 2//1\nf 1//1 4//1 3//1\nf 5//2 6//2 7//2\nf 5//2 7//2 8//2\no tire\n
         assert_eq!(s.len(), 8);
         assert!(s.iter().all(|p| p[0] == 0.5));
     }
+
+    fn cut(triangles: &[[[f32; 3]; 3]], axis: usize, position: f64) -> Vec<[f32; 3]> {
+        section_segments(triangles.iter().copied(), axis, position)
+    }
+
+    #[test]
+    fn section_edge_cases_follow_studio() {
+        let p = [[-1., 0., 0.], [1., 2., 0.], [1., 0., 2.]];
+        assert_eq!(cut(&[p], 0, 0.0), [[0., 1., 0.], [0., 0., 1.]]);
+        // One corner on the plane, then a whole edge on it.
+        assert_eq!(cut(&[[[0., 0., 0.], [-1., 2., 0.], [1., 0., 2.]]], 0, 0.0), [[0., 0., 0.], [0., 1., 1.]]);
+        let edge = [[0., 0., 0.], [0., 2., 0.], [1., 0., 2.]];
+        assert_eq!(cut(&[edge], 0, 0.0), [[0., 0., 0.], [0., 2., 0.]]);
+        // Tangent, coplanar, zero area, and a near miss that no tolerance widens into a cut.
+        for none in [
+            [[0., 0., 0.], [1., 2., 0.], [1., 0., 2.]],
+            [[0., 0., 0.], [0., 2., 0.], [0., 0., 2.]],
+            [[-1., 0., 0.], [0., 0., 0.], [1., 0., 0.]],
+            [[1e-7, 0., 0.], [1e-7, 2., 0.], [1., 0., 2.]],
+        ] {
+            assert!(cut(&[none], 0, 0.0).is_empty(), "{none:?}");
+        }
+        // An edge two triangles share is drawn once for each.
+        assert_eq!(cut(&[edge, [[0., 0., 0.], [0., 2., 0.], [-1., 0., 2.]]], 0, 0.0).len(), 4);
+        // A nonfinite triangle is skipped, not the ones after it.
+        assert_eq!(cut(&[[[f32::NAN, 0., 0.], p[1], p[2]], p], 0, 0.0).len(), 2);
+        // The other two axes, off the origin.
+        assert_eq!(cut(&[[[-1., 0., 0.], [1., 0., 0.], [1., 2., 0.]]], 1, 1.0), [[1., 1., 0.], [0., 1., 0.]]);
+        assert_eq!(cut(&[[[0., 0., -1.], [2., 0., 1.], [0., 2., 1.]]], 2, 0.0), [[1., 0., 0.], [0., 1., 0.]]);
+        assert!(cut(&[p], 3, 0.0).is_empty());
+        assert!(cut(&[p], 0, f64::INFINITY).is_empty());
+        assert!(cut(&[p], 0, 1e39).is_empty());
+    }
 }

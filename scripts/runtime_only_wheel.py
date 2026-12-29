@@ -10,14 +10,9 @@ import tempfile
 import tomllib
 from zipfile import ZipFile
 
-from build_wasm import build_wasm
-
 
 ORACLE_FILES = ('_reference_assembly.py', '_reference_geometry.py', 'reference_engine.py')
 ASSETS = {'bikecraft-core-cli': '_native/bikecraft-core-cli'}
-for name in ('bikecraft_wasm', 'bikecraft_sheet_pdf'):
-    for filename in (f'{name}.js', f'{name}_bg.wasm'):
-        ASSETS[filename] = f'studio_assets/wasm/{filename}'
 MANIFEST = 'runtime_build.json'
 
 
@@ -102,7 +97,6 @@ def build_runtime_only(root, output, native_target, check_native, *, native_env=
         binary = target / native_target / 'release' / 'bikecraft-core-cli'
         check_native(binary)
         shutil.copy2(binary, staging)
-        build_wasm(staging, target_dir=target, source_root=snapshot)
         manifest = write_manifest(staging, revision, version, native_target, reference_hashes)
         wheels = workspace / 'wheel'
         subprocess.run([sys.executable, '-m', 'hatchling', 'build', '-t', 'wheel', '-d', str(wheels)],

@@ -20,10 +20,7 @@ from bikecraft import native_runtime, wheel_integrity
 package = pathlib.Path(native_runtime.__file__).resolve().parent
 assert package.is_relative_to(pathlib.Path(sys.prefix).resolve())
 assert wheel_integrity.installed_record() is not None
-for name in ('_native/bikecraft-core-cli', 'studio_assets/wasm/bikecraft_wasm.js',
-             'studio_assets/wasm/bikecraft_wasm_bg.wasm', 'studio_assets/wasm/bikecraft_sheet_pdf.js',
-             'studio_assets/wasm/bikecraft_sheet_pdf_bg.wasm'):
-    wheel_integrity.verify(name)
+wheel_integrity.verify('_native/bikecraft-core-cli')
 assert native_runtime.run('project.new', {'preset':'road'})['document']
 '''
 
@@ -79,7 +76,7 @@ def install(wheel, expected, wheelhouse, destination, project=None):
                 if json.loads(normalized) != original:
                     raise ValueError('Project normalization changed its JSON; retain the old environment and review compatibility.')
             evidence = {'wheel_sha256':actual, 'project_checked':project is not None,
-                        'native_and_wasm_record_verified':True}
+                        'native_record_verified':True}
             marker = destination / 'BIKECRAFT-INSTALL-VERIFIED.json'
             pending = marker.with_suffix('.json.tmp')
             pending.write_text(json.dumps(evidence, indent=2)+'\n', encoding='utf-8')
@@ -104,7 +101,7 @@ def main():
         print(f'Installation failed: {exc}', file=sys.stderr)
         return 1
     executable = shlex.quote(str(args.destination.absolute() / 'bin/bikecraft'))
-    print(f'Installed and verified. Start: {executable} studio')
+    print(f'Installed and verified. Available commands: {executable} --help')
     return 0
 
 

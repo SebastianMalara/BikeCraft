@@ -2,9 +2,9 @@
 
 Studio's **Import geometry** button is next to **Open JSON**. Choose the export file or paste the full share link, then check the import. The review groups measurements read directly, measurements calculated from source coordinates, and BikeCraft defaults. The current project stays open through review and can be replaced only on confirmation. The new project can be saved as BikeCraft JSON and reopened normally.
 
-Both editions decode and convert the source inside Studio's WebAssembly worker. An address without embedded measurements produces a distinct error. A link with a comparison bike imports the main bike and explains that choice in the review. The address and file stay in the browser. The Online privacy notice's description of project data staying in the browser still applies.
+Studio decodes and converts the source inside Studio's WebAssembly worker. An address without embedded measurements produces a distinct error. A link with a comparison bike imports the main bike and explains that choice in the review. The address and file stay in the browser. The Online privacy notice's description of project data staying in the browser still applies.
 
-Self-hosted also exposes the review and project through these entry points.
+The CLI also exposes the review and project through these entry points.
 
 ```sh
 bikecraft import-bikegeocalc --file bikecalc.txt
