@@ -10,12 +10,18 @@ use bikecraft_egui::forms::{self, Kind};
 use bikecraft_egui::settings::Settings;
 use egui::Vec2;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::NodeT as _;
 use serde_json::{json, Value};
 
 type State = Option<BikeCraftApp>;
 
 fn harness() -> Harness<'static, State> {
-    let mut h = Harness::builder().with_size(Vec2::new(1650.0, 962.0)).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
+    harness_at(Vec2::new(1650.0, 962.0))
+}
+
+fn harness_at(size: Vec2) -> Harness<'static, State> {
+    let mut h = Harness::builder().with_size(size).with_pixels_per_point(1.0).with_max_steps(12).build_ui_state(
         move |ui, app: &mut State| {
             let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false));
             app.ui(ui);
@@ -34,6 +40,13 @@ fn settle(h: &mut Harness<'static, State>) {
 
 fn app<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
     h.state_mut().as_mut().expect("app")
+}
+
+fn draw_special<'a>(h: &'a mut Harness<'static, State>) -> &'a mut BikeCraftApp {
+    h.step();
+    h.input_mut().time = Some(h.ctx.input(|input| input.time) + 0.301);
+    h.step();
+    app(h)
 }
 
 fn with_sample() -> Harness<'static, State> {
@@ -337,7 +350,7 @@ fn material_changes_update_the_mass_reading() {
 #[test]
 fn each_special_frame_preset_applies_and_the_drawing_solves() {
     let mut h = with_sample();
-    let a = app(&mut h);
+    let mut a = app(&mut h);
     let catalog = bikecraft_core::special_frames::catalog();
     a.open_command("special");
     let form = a.form().unwrap();
@@ -367,6 +380,7 @@ fn each_special_frame_preset_applies_and_the_drawing_solves() {
                 payload["configuration"] = Value::Object(configuration);
             }
             let expected = a.engine.operation("project.special_frame.apply", payload);
+            a = draw_special(&mut h);
             apply_one(a);
             let expected = expected.unwrap_or_else(|e| panic!("{id}/{variant}: {e}"));
             assert_eq!(bytes(&doc(a)), bytes(&expected), "{id}/{variant}: Studio's result");
@@ -404,6 +418,7 @@ fn special_frame_refusals_show_in_the_panel() {
     let n = steps(a);
     // Outside Studio's input range: refused before the core.
     set(a, "cfg.boom_x_mm", "2000");
+    let a = draw_special(&mut h);
     assert!(!a.apply_panel());
     assert!(a.panel().unwrap().error.clone().unwrap().contains("1050"));
     assert_eq!(steps(a), n);
@@ -414,6 +429,7 @@ fn special_frame_refusals_show_in_the_panel() {
     set(a, "cfg.deck_top_from_axle_mm", "50");
     set(a, "cfg.deck_front_from_axle_mm", "900");
     set(a, "cfg.deck_width_mm", "80");
+    let a = draw_special(&mut h);
     assert!(!a.apply_panel());
     let err = a.panel().unwrap().error.clone().unwrap();
     assert_eq!(err, a.lang().t("longtail.error.deckBehind"));
@@ -429,10 +445,246 @@ fn a_deck_the_tyre_touches_is_refused_with_the_clearance_it_needs() {
     a.form_select("family", "longtail".into());
     set(a, "cfg.deck_top_from_axle_mm", "240");
     let before = doc(a);
+    let a = draw_special(&mut h);
     assert!(!a.apply_panel());
     let err = a.panel().unwrap().error.clone().unwrap();
     assert_eq!(err, a.lang().f("diagram.refusal.deckTyre", &[("clearance", "10 mm")]));
     assert_eq!(bytes(&doc(a)), bytes(&before));
+}
+
+#[test]
+fn piece_f_special_waits_for_quiet_typing_and_enter_never_applies() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    a.open_command("special");
+    a.form_select("family", "tandem".into());
+    settle(&mut h);
+    let before = doc(app(&mut h));
+    let n = steps(app(&mut h));
+    for (time, digits) in [(1.0, "740"), (1.05, "750"), (1.10, "760")] {
+        set(app(&mut h), "cfg.boom_x_mm", digits);
+        h.input_mut().time = Some(time);
+        h.step();
+        assert!(h.query_by_label_contains("Quote modificate (").is_none());
+    }
+    h.input_mut().time = Some(1.39);
+    h.step();
+    assert!(h.query_by_label_contains("Quote modificate (").is_none());
+    h.input_mut().time = Some(1.41);
+    h.step();
+    assert!(h.query_by_label_contains("Quote modificate (").is_some());
+    let id = egui::Id::NULL.with(("form-field", "cfg.boom_x_mm"));
+    h.ctx.memory_mut(|m| m.request_focus(id));
+    h.input_mut().time = Some(1.42);
+    h.step();
+    set(app(&mut h), "cfg.boom_x_mm", "765");
+    h.key_press(egui::Key::Enter);
+    h.input_mut().time = Some(1.43);
+    h.step();
+    assert!(h.query_by_label_contains("Quote modificate (").is_some(), "Enter previews the current value without waiting");
+    assert_eq!(doc(app(&mut h)), before);
+    assert_eq!(steps(app(&mut h)), n);
+    settle(&mut h);
+    let causes = h.ctx.repaint_causes();
+    assert!(causes.iter().all(|cause| !cause.file.ends_with("forms/telaio.rs")), "{causes:?}");
+    h.get_by_label("Conferma conversione").click();
+    settle(&mut h);
+    let a = app(&mut h);
+    assert_eq!(steps(a), n + 1);
+    let geometry = engine::geometry(&a.doc().document);
+    let bb = geometry["topology"]["joints"].as_array().unwrap().iter().find(|j| j["id"] == "captain-bb-drive").unwrap();
+    assert_eq!(bb["position_mm"][0], 765.0);
+}
+
+#[test]
+fn piece_f_r2_summary_reveals_the_changes() {
+    let mut h = harness_at(Vec2::new(390.0, 844.0));
+    app(&mut h).open_sample();
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "long_john".into());
+    settle(&mut h);
+    let reveal = h.get_by_label_contains("Vedi cosa cambia");
+    let target = reveal.rect();
+    assert!(reveal.accesskit_node().label().unwrap().contains("Quote:"));
+    assert!(target.height() >= 44.0);
+    for label in ["Conferma conversione", "Annulla"] {
+        assert!(h.get_by_role_and_label(egui::Role::Button, label).rect().height() >= 44.0);
+    }
+    let first = ["Componenti montati", "Telaio e progetto", "Quote modificate ("]
+        .into_iter().find(|label| h.query_by_label_contains(label).is_some()).unwrap();
+    let heading = h.get_by_label_contains(first).rect();
+    assert!(heading.top() > target.top());
+    reveal.click();
+    settle(&mut h);
+    let shown = h.get_by_label_contains(first).rect();
+    assert!(shown.bottom() < target.top());
+    assert!(shown.top() >= app(&mut h).probe.layout.unwrap().params.unwrap().top());
+}
+
+#[test]
+fn piece_f_r2_wheel_state_leads_and_height_is_not_repeated() {
+    let mut h = harness();
+    assert!(app(&mut h).load(serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap(), None, "Gravel", true));
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "long_john".into());
+    settle(&mut h);
+    let change = h.get_by_label_contains("Sostituito · Ruota anteriore");
+    let node = change.accesskit_node();
+    assert!(!node.label().or_else(|| node.value()).unwrap().contains("Altezza gomma"));
+}
+
+#[test]
+fn piece_f_r2_invalid_conversion_keeps_its_caption() {
+    let mut h = with_sample();
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "tandem".into());
+    for bad in ["abc", "100"] {
+        set(app(&mut h), "cfg.boom_x_mm", bad);
+        draw_special(&mut h);
+        settle(&mut h);
+        assert!(h.get_by_label("Conferma conversione").accesskit_node().is_disabled());
+        assert!(h.query_by_label("Applica modifiche").is_none());
+    }
+    let a = app(&mut h);
+    let tandem = a.engine.operation("project.special_frame.apply", json!({
+        "family":"tandem", "variant":"diamond", "configuration":{"boom_x_mm":765}
+    })).unwrap();
+    assert!(a.load(tandem, None, "opened", true));
+    a.open_command("special");
+    set(a, "variant", "step-through");
+    set(a, "cfg.boom_x_mm", "abc");
+    draw_special(&mut h);
+    settle(&mut h);
+    assert!(h.get_by_label("Conferma conversione").accesskit_node().is_disabled());
+}
+
+#[test]
+fn piece_f_r2_calculating_does_not_leave_a_toast() {
+    let mut h = with_sample();
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "tandem".into());
+    settle(&mut h);
+    set(app(&mut h), "cfg.boom_x_mm", "765");
+    h.input_mut().time = Some(1.0);
+    h.step();
+    let button = h.get_by_label("Conferma conversione").rect().center();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton { pos: button, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        h.step();
+    }
+    h.input_mut().time = Some(1.31);
+    settle(&mut h);
+    assert!(h.query_by_label_contains("Quote modificate (").is_some());
+    assert!(!app(&mut h).toasts.iter().any(|toast| toast.text.contains("Calcolo dell")));
+}
+
+#[test]
+fn piece_f_r2_fixed_tubes_show_no_loading() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let config: Value = serde_json::from_str(include_str!("../../../../examples/tandem-two-station-study.json")).unwrap();
+    let marker = a.engine.operation("project.special_frame.apply", json!({
+        "family":"tandem", "variant":"diamond", "configuration":config
+    })).unwrap();
+    assert!(a.load(marker, None, "opened", true));
+    a.open_command("add_tube");
+    settle(&mut h);
+    assert!(h.query_by_label_contains("tubi fissi").is_some());
+    assert!(h.query_by_label("Caricamento dello schema…").is_none());
+}
+
+#[test]
+fn piece_f_r2_construction_losses_are_named() {
+    let mut h = harness();
+    assert!(app(&mut h).load(serde_json::from_str(include_str!("../../../../examples/advanced-tubing.json")).unwrap(), None, "opened", true));
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "tandem".into());
+    settle(&mut h);
+    let before = doc(app(&mut h));
+    assert!(before["geometry"]["tube_overrides"].is_object());
+    let profile = app(&mut h).lang().t("cmd.profile");
+    let named = h.query_by_label_contains(profile).is_some();
+    assert!(app(&mut h).apply_panel());
+    assert!(doc(app(&mut h))["geometry"]["tube_overrides"].is_null());
+    assert!(named, "the preview omitted the author-defined tube profiles");
+}
+
+#[test]
+fn piece_f_marker_frames_have_fixed_tubes_in_add_and_import() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    for (family, fixture, name) in [
+        ("tandem", include_str!("../../../../examples/tandem-two-station-study.json"), "Tandem"),
+        ("long_john", include_str!("../../../../examples/bakfiets-long-john-study.json"), "Long"),
+    ] {
+        let fixture: Value = serde_json::from_str(fixture).unwrap();
+        let frame = a.engine.operation("project.special_frame.apply", json!({
+            "family":family, "variant":"diamond", "configuration":fixture
+        })).unwrap();
+        assert!(a.load(frame.clone(), None, "opened", true));
+        a.open_command("add_tube");
+        let form = a.form().unwrap();
+        assert!(form.read_only && form.fields.is_empty());
+        assert!(form.notes.iter().any(|note| note.contains(name) && note.contains("tubi fissi")));
+        let before = doc(a);
+        assert!(!a.apply_panel());
+        assert!(a.panel().unwrap().error.as_deref().is_some_and(|error| error.contains("tubi fissi")));
+        assert_eq!(doc(a), before);
+        assert_eq!(steps(a), 1);
+        a.close_panel();
+        let mut changed = frame;
+        changed["geometry"]["topology"]["omit_top_tube"] = json!(true);
+        let tabs = a.docs.len();
+        assert!(!a.load(changed, None, "opened", true));
+        assert_eq!(a.docs.len(), tabs);
+        assert!(a.toasts.last().unwrap().text.contains("questa variante ha tubi fissi"));
+    }
+}
+
+#[test]
+fn special_apply_before_first_draw_leaves_document_and_history_alone() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let before = doc(a);
+    let n = steps(a);
+    a.open_command("special");
+    a.form_select("family", "tandem".into());
+    assert!(!a.apply_panel());
+    assert_eq!(doc(a), before);
+    assert_eq!(steps(a), n);
+    assert!(a.panel_pending());
+}
+
+#[test]
+fn special_preview_for_mounted_gravel_must_match_the_current_draft() {
+    let mut h = harness();
+    let mut gravel: Value = serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap();
+    gravel["wheels"]["rear"]["tire_width_mm"] = json!(40.0);
+    for (family, measured_field) in [
+        ("tandem", "cfg.boom_x_mm"),
+        ("long_john", "cfg.deck_length_mm"),
+        ("wheel_deck", "cfg.deck_length_mm"),
+        ("longtail", "cfg.deck_length_mm"),
+    ] {
+        let a = app(&mut h);
+        assert!(a.load(gravel.clone(), None, "Gravel", true));
+        a.open_command("special");
+        a.form_select("family", family.into());
+        let a = draw_special(&mut h);
+        let before = doc(a);
+        let n = steps(a);
+        assert_ne!(before["wheels"]["front"]["tire_width_mm"], before["wheels"]["rear"]["tire_width_mm"]);
+        let change = shown(a, measured_field).replace(',', ".").parse::<f64>().unwrap() + 10.0;
+        set(a, measured_field, &change.to_string());
+        assert!(!a.apply_panel(), "{family}: stale preview committed");
+        assert_eq!(doc(a), before, "{family}");
+        assert_eq!(steps(a), n, "{family}");
+        let a = draw_special(&mut h);
+        apply_one(a);
+        assert_eq!(shown(a, measured_field).replace(',', ".").parse::<f64>().unwrap(), change, "{family}");
+        assert!(!a.panel_pending(), "{family}: panel stays open and clean");
+        a.close_panel();
+    }
 }
 
 #[test]
@@ -443,6 +695,7 @@ fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     let n = steps(a);
     a.open_command("special");
     assert!(!a.panel_pending());
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     a.close_panel();
     assert_eq!(doc(a), before);
@@ -450,6 +703,7 @@ fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     a.open_command("special");
     a.form_select("family", "tandem".into());
     assert!(a.panel_holds());
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     assert_eq!(steps(a), n + 1);
     assert_eq!(shown(a, "family"), "tandem");
@@ -457,12 +711,14 @@ fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     assert!(a.toasts.last().unwrap().text.contains("Tandem"));
     assert!(!a.panel_pending());
     let last_toast = a.toasts.last().unwrap().at;
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     assert_eq!(steps(a), n + 1);
     assert_eq!(a.toasts.last().unwrap().at, last_toast);
     a.doc_mut().views[0] = Some(bikecraft_egui::app::ViewXf { center: [10.0, 20.0], scale: 2.0 });
     set(a, "cfg.boom_x_mm", "730.00");
     assert!(!a.panel_pending(), "equivalent numeric input leaves the panel clean");
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     assert_eq!(a.doc().views[0].unwrap().scale, 2.0);
     assert_eq!(a.toasts.last().unwrap().at, last_toast);
@@ -473,6 +729,7 @@ fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
     set(a, "cfg.stoker_seat_angle_deg", "74");
     set(a, "cfg.stoker_bb_z_mm", "15");
     set(a, "variant", "mixte");
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     assert_eq!(steps(a), n + 2);
     check_undo(a, &previous);
@@ -493,7 +750,7 @@ fn special_footer_keeps_untouched_frames_and_records_each_changed_apply() {
 #[test]
 fn starter_conversion_names_follow_the_family_and_preserve_explicit_names() {
     let mut h = with_sample();
-    let a = app(&mut h);
+    let mut a = app(&mut h);
     for code in bikecraft_core::projects::STARTER_LANGUAGES {
         a.settings.lang = bikecraft_egui::i18n::Lang::from_code(code).unwrap();
         let starter = a.engine.new_project("road", code).unwrap();
@@ -503,6 +760,7 @@ fn starter_conversion_names_follow_the_family_and_preserve_explicit_names() {
         assert!(a.load(reopened, None, "opened", true));
         a.open_command("special");
         a.form_select("family", "tandem".into());
+        a = draw_special(&mut h);
         assert!(a.apply_panel(), "{code}: {:?}", a.panel().unwrap().error);
         let expected = a
             .form()
@@ -529,6 +787,7 @@ fn starter_conversion_names_follow_the_family_and_preserve_explicit_names() {
         assert!(a.load(named, None, "opened", true));
         a.open_command("special");
         a.form_select("family", "tandem".into());
+        a = draw_special(&mut h);
         assert!(a.apply_panel());
         assert_eq!(engine::geometry(&a.doc().document)["name"], old);
     }
@@ -543,6 +802,7 @@ fn special_cargo_custom_configuration_can_return_to_preset_zero() {
     a.form_select("cargo", "1".into());
     set(a, "variant", "mixte");
     set(a, "cfg.deck_length_mm", "900");
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     assert_eq!(shown(a, "cargo"), "custom");
     assert_eq!(shown(a, "cfg.deck_length_mm"), "900");
@@ -552,6 +812,7 @@ fn special_cargo_custom_configuration_can_return_to_preset_zero() {
     assert_eq!(shown(a, "cargo"), "custom");
     a.form_select("cargo", "0".into());
     assert!(a.panel_pending());
+    let a = draw_special(&mut h);
     assert!(a.apply_panel());
     assert_eq!(shown(a, "cargo"), "0");
     assert_eq!(shown(a, "cfg.deck_length_mm"), "710");
@@ -560,7 +821,7 @@ fn special_cargo_custom_configuration_can_return_to_preset_zero() {
 #[test]
 fn special_footer_refuses_frame_and_dimension_locks_through_pending_dialog() {
     let mut h = with_sample();
-    let a = app(&mut h);
+    let mut a = app(&mut h);
     let unlocked = doc(a);
     for constraints in [json!({"frame_locked": true}), json!({"locked_fields": ["reach"]})] {
         let locked = a.engine.set_constraints(&unlocked, constraints).unwrap();
@@ -568,6 +829,7 @@ fn special_footer_refuses_frame_and_dimension_locks_through_pending_dialog() {
         let before = doc(a);
         a.open_command("special");
         a.form_select("family", "tandem".into());
+        a = draw_special(&mut h);
         a.open_command("rear");
         a.answer_pending(Some(true));
         assert_eq!(a.panel().unwrap().cmd, "special");
@@ -1116,6 +1378,7 @@ fn frame_type_drop_notices_the_removed_headset_standard() {
     a.form_select("family", "long_john".into());
     let before = doc(a);
     let n = steps(a);
+    let a = draw_special(&mut h);
     assert!(a.apply_panel(), "long_john: {:?}", a.panel().unwrap().error);
     assert_eq!(steps(a), n + 1, "one undo step");
     assert_ne!(geo(a)["head_id"], json!(34.0), "premise: Long-john replaces the bore");
@@ -1135,6 +1398,7 @@ fn frame_type_drop_notices_the_removed_headset_standard() {
     declare_and_bore_34(a);
     a.open_command("special");
     a.form_select("family", "tandem".into());
+    let a = draw_special(&mut h);
     assert!(a.apply_panel(), "tandem: {:?}", a.panel().unwrap().error);
     assert_eq!(geo(a)["head_id"], json!(34.0), "premise: tandem keeps the bore");
     assert_eq!(standard(a)["upper"], json!("ZS44/28.6"), "the declaration rides along");

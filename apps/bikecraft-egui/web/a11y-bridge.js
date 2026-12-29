@@ -81,7 +81,9 @@ function configure(el, n) {
   }
   attr(el, "aria-label", n.label || (!n.labels.length && role === "combobox" ? value : null));
   attr(el, "aria-labelledby", n.labels.map(domId).join(" "));
-  attr(el, "aria-describedby", n.descriptions.map(domId).join(" "));
+  // A browser takes aria-describedby over aria-description: an invalid field's own reason
+  // has to win over the hint it shares.
+  attr(el, "aria-describedby", n.invalid && n.description ? null : n.descriptions.map(domId).join(" "));
   attr(el, "aria-description", n.description);
   attr(el, "aria-invalid", n.invalid || null);
   attr(el, "aria-readonly", n.readonly || null);

@@ -1,6 +1,6 @@
+import asyncio
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -12,6 +12,7 @@ MIGRATION_HEADING = "## Moving from the Python server\n"
 TOOL_NAME = re.compile(r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`")
 # Existing fields, starter IDs and diagnostic codes, rather than MCP tools.
 OTHER_IDENTIFIERS = {
+    "docs/MCP.md": {"ground_uncertainty", "source_job_id"},
     "crates/bikecraft-cli/README.md": set("""
         angle_limit bar_x bar_z endurance_road hands_x hands_z saddle_height
         saddle_x saddle_z tube_intersection
@@ -36,7 +37,8 @@ def test_guide_covers_the_rust_registry_and_python_migration():
     rows = re.findall(r"^\| `([a-z0-9_]+)` \|", guide, re.M)
     assert set(rows) == rust, {"missing": sorted(rust - set(rows)), "unknown": sorted(set(rows) - rust)}
     assert len(rows) == len(rust), "List each tool once"
-    assert set(TOOL_NAME.findall(guide)) <= rust
+    names = set(TOOL_NAME.findall(guide)) - OTHER_IDENTIFIERS["docs/MCP.md"]
+    assert names <= rust
     previous_names = re.findall(r"^\| (.+?) \|", migration, re.M)
     assert set(TOOL_NAME.findall("\n".join(previous_names))) == old
     assert set(TOOL_NAME.findall(migration)) <= rust | old
@@ -56,7 +58,7 @@ def test_related_guides_reference_current_tools():
         assert names <= rust, (path, sorted(names - rust))
 
 
-def test_python_mcp_warns_once_and_keeps_stdout_for_protocol():
+async def test_python_mcp_warns_once_and_keeps_stdout_for_protocol():
     messages = [
         {"id": 1, "method": "initialize", "params": {
             "protocolVersion": "2025-11-25", "capabilities": {},
@@ -65,14 +67,31 @@ def test_python_mcp_warns_once_and_keeps_stdout_for_protocol():
         {"method": "notifications/initialized"},
         {"id": 2, "method": "ping"},
     ]
-    wire = "".join(json.dumps({"jsonrpc": "2.0", **item}) + "\n" for item in messages)
-    result = subprocess.run(
-        [sys.executable, "-m", "bikecraft.server"], input=wire, text=True,
-        capture_output=True, check=True, timeout=30,
+    process = await asyncio.create_subprocess_exec(
+        sys.executable, "-m", "bikecraft.server",
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
-    initialized, ping = map(json.loads, result.stdout.splitlines())
+    replies = []
+    try:
+        # Keep stdin open until the server has answered both requests.
+        for item in messages:
+            process.stdin.write((json.dumps({"jsonrpc": "2.0", **item}) + "\n").encode())
+            await process.stdin.drain()
+            if "id" in item:
+                line = await asyncio.wait_for(process.stdout.readline(), timeout=30)
+                assert line, f"No reply to {item['method']}"
+                replies.append(json.loads(line))
+        stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=30)
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()
+    initialized, ping = replies
+    assert process.returncode == 0
+    assert stdout == b""
     assert initialized["id"] == 1
     assert ping["id"] == 2 and "result" in ping
     notice = "bikecraft-mcp is deprecated. Use bikecraft-cli mcp instead."
-    assert result.stderr.count(notice) == 1
+    assert stderr.decode().count(notice) == 1
     assert initialized["result"]["instructions"].count(notice) == 1

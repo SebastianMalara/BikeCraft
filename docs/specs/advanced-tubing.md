@@ -1,5 +1,7 @@
 # Tubazioni avanzate: contratto e verifiche
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 BC-003 / issue #3 è **parziale e aperta**. Il presente documento descrive il modello di studio e le prove disponibili.
 
 Il percorso standard senza override taglia i profili di spessore dei tubi di catalogo senza scalarli e genera i tubi superiore e obliquo circolari; piantone e foderi usano geometrie di studio limitate. I profili di catalogo non attribuiscono automaticamente tubi Columbus a un telaio Nordest. [Catalogo](../../src/bikecraft/catalog.py) · [Compiler](../../src/bikecraft/solidcraft.py)

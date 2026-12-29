@@ -99,6 +99,57 @@ fn check_number(app: &BikeCraftApp, row: usize, expected: &Value, tolerance: f64
 }
 
 #[test]
+fn piece_f_r2_tandem_recovery_has_no_letter_instruction() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    let a = h.state_mut().as_mut().unwrap();
+    let tandem = a.engine.operation("project.special_frame.apply", json!({
+        "family":"tandem", "variant":"diamond", "configuration":{"boom_x_mm":755}
+    })).unwrap();
+    assert!(a.load(tandem, None, "opened", true));
+    a.open_command("tandem");
+    settle(&mut h);
+    let a = h.state().as_ref().unwrap();
+    let hint = a.lang().t("letter_hint");
+    assert!(h.query_by_label(a.lang().t("diagram.tandem.openRoad")).is_some());
+    assert!(h.query_by_label(hint).is_none());
+}
+
+#[test]
+fn piece_f_material_tandem_opens_the_study_on_a_separate_road_tab() {
+    let mut a = app();
+    a.new_from_starter("road");
+    let tandem = a.engine.operation("project.special_frame.apply", json!({
+        "document": a.doc().document, "family": "tandem", "variant": "diamond", "change_type": true,
+        "configuration": {"boom_x_mm": 755.0}
+    })).unwrap();
+    let bytes = bikecraft_host::project::save(&tandem);
+    let reopened = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+    assert!(a.load(reopened, None, "opened", true));
+    let tandem_id = a.doc().id;
+    let tandem_before = a.doc().document.clone();
+    let tandem_steps = a.doc().history.steps().len();
+    a.open_command("tandem");
+    let form = a.form().unwrap();
+    assert_eq!(form.field("tandem.open_road").unwrap().label, "Apri nuovo telaio Strada");
+    assert_eq!(form.diagram, Some("special_tandem"));
+    a.form_action("tandem.open_road");
+    assert_ne!(a.doc().id, tandem_id);
+    assert_eq!(a.doc().document["geometry"]["source_id"], "road");
+    assert_eq!(a.doc().history.steps().len(), 1);
+    assert_eq!(a.panel().unwrap().cmd, "tandem");
+    let road_before = a.doc().document.clone();
+    set(&mut a, "boom_x_mm", "780");
+    a.form_action(PREVIEW);
+    assert_eq!(a.doc().document["studies"]["tandem"]["configuration"]["boom_x_mm"], 780.0);
+    a.go_to(0);
+    assert_eq!(a.doc().document, road_before);
+    let tandem = a.docs.iter().find(|doc| doc.id == tandem_id).unwrap();
+    assert_eq!(tandem.document, tandem_before);
+    assert_eq!(tandem.history.steps().len(), tandem_steps);
+    assert!(!tandem.dirty());
+}
+
+#[test]
 fn study_readings_match_studio_payloads() {
     for (cmd, operation, fixture, key, text, model_value, row, pointer, tolerance) in [
         ("long_john", "project.bakfiets", "bakfiets-study-document", "handlebar_deg", "10", json!(10), 0, "/pose/fork_deg", 0.051),
@@ -714,6 +765,15 @@ fn with_saved_study(family: &'static str, other: &str) -> BikeCraftApp {
 }
 
 #[test]
+fn piece_f_longtail_distinguishes_study_save_and_frame_apply() {
+    let mut a = with_saved_study("longtail", "deck_width_mm");
+    change_frame(&mut a, "longtail", "deck_length_mm");
+    let form = a.form().unwrap();
+    assert_eq!(form.field(PREVIEW).unwrap().label, "Salva studio");
+    assert_eq!(form.field("apply_project").unwrap().label, "Applica al telaio");
+}
+
+#[test]
 fn only_edited_study_numbers_are_written() {
     for (family, dragged, other) in FAMILIES {
         for command in ["apply_project", PREVIEW] {
@@ -1033,7 +1093,7 @@ fn window_apply_saves_the_study_and_cancel_discards_only_unapplied_edits() {
         set(a, "handlebar_deg", "15");
     }
     settle(&mut h);
-    h.get_by_label("Apply").click();
+    h.get_by_label("Save study").click();
     settle(&mut h);
     let preview = h.state().as_ref().unwrap();
     assert!(!preview.panel_pending());

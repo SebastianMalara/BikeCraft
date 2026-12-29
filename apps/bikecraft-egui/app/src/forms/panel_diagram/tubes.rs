@@ -1013,7 +1013,7 @@ pub(in crate::forms) fn show_miter_zoom_body(app: &BikeCraftApp, ui: &mut Ui, sv
 
     // Footer bar (pinned outside scroll — ALWAYS visible at 390×844!).
     ui.separator();
-    match widgets::dialog_actions(ui, stacked, &actions) {
+    match widgets::dialog_actions(ui, stacked, &actions, None) {
         Some(0) => close_now = true,
         Some(_) => trigger_download = true,
         None => {}

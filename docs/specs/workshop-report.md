@@ -1,5 +1,7 @@
 # Quote d’officina e distinta di taglio
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 In Studio aprire **Tubi e costruzione → Officina → Quote e distinta**. La vista **Attrezzaggio** mostra le coordinate della dima. **Distinta di taglio** confronta lunghezza centro-centro, lunghezza sviluppata e grezzo. Il dettaglio per tubo mostra fonte, inversione, rifili e profili calcolabili. Le due viste hanno CSV separati. Il rapporto è in sola lettura. Le impostazioni della dima si possono cambiare nel dialogo durante la sessione.
 
 ## Workshop and fabrication destination

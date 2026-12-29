@@ -60,6 +60,15 @@ class ReleaseError(RuntimeError):
     pass
 
 
+# Nothing read from the privacy proposal, the staged notice or the manifest's privacy
+# entry is printed unless it was first checked against a closed set; never a key or text.
+def read_private(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ReleaseError(f"{path.name} is unreadable ({type(error).__name__}).") from None
+
+
 def step(title: str) -> None:
     print(f"\n== {title}", flush=True)
 
@@ -98,7 +107,7 @@ def check_clean_tree(expect_commit: str | None) -> str:
 def publication_check(head: str) -> dict:
     """Check provenance, complete inventory, bytes and all build stamps."""
     check_clean_tree(head)
-    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    manifest = read_private(BUNDLE / "manifest.json")
     if manifest["source"]["commit"] != head:
         raise ReleaseError("The bundle was not built from this commit.")
     if manifest["source"]["tracked_worktree_clean"] is not True:
@@ -141,7 +150,12 @@ def publication_check(head: str) -> dict:
     privacy = manifest["privacy"]
     if not privacy["complete"]:
         # Not a gate: the published page says it is provisional (docs/deploy/privacy.md).
-        print(f"Note: privacy notice is {privacy['policy_status']} with {privacy['missing_fields']} "
+        status, missing = privacy["policy_status"], privacy["missing_fields"]
+        if status not in ("draft", "final"):
+            raise ReleaseError("The manifest's privacy policy_status is neither draft nor final.")
+        if type(missing) is not int:
+            raise ReleaseError("The manifest's privacy missing_fields is not a whole number.")
+        print(f"Note: privacy notice is {status} with {missing} "
               "required fields missing; the page shows it as provisional.")
     print(f"Bundle {build} of {head}: {len(listed) + 1} files, hashes match, one build id")
     return manifest
@@ -224,7 +238,7 @@ def fetch(url: str, *, follow: bool = True) -> tuple[int, dict[str, str], bytes]
 def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> None:
     """Prove the published site: same build, headers, MIME, redirect, browser."""
     base = url if url.endswith("/") else url + "/"
-    expected = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    expected = read_private(BUNDLE / "manifest.json")
     for attempt in range(attempts):
         try:
             status, _, body = fetch(base + "version.json")
@@ -281,14 +295,18 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
 
     for page in GUIDES:
         status, _, body = fetch(base + page)
-        if status != 200 or b'id="elaborati"' not in body:
-            raise ReleaseError(f"/{page}: status {status} or not the guide")
+        language = {"guide": "it", "guide-pt": "pt-PT"}.get(page, page[-2:])
+        if status != 200 or b'id="elaborati"' not in body or f'<html lang="{language}"'.encode() not in body:
+            raise ReleaseError(f"/{page}: status {status} or not the {language} guide")
     for path, target in MOVED.items():
         status, headers, _ = fetch(base + path.lstrip("/"), follow=False)
         location = urllib.parse.urljoin(base, headers.get("location", ""))
         if status != 301 or location != base + target.lstrip("/"):
             raise ReleaseError(f"{path} answers {status} to {location!r}, expected 301 to {target}")
-    print(f"Guides: {len(GUIDES)} pages; {len(MOVED)} moved addresses answer 301")
+    status, _, body = fetch(base + "selfhost-sources.tsv")
+    if status != 200 or body != (BUNDLE / "third-party-sources.tsv").read_bytes():
+        raise ReleaseError(f"/selfhost-sources.tsv does not reach the staged source inventory (status {status})")
+    print(f"Guides: {len(GUIDES)} pages in their languages; {len(MOVED)} moved addresses answer 301")
 
     # The retired web Studio's paths answer 301 to the start page, which answers 200 above.
     for path in RETIRED_STUDIO:
@@ -407,7 +425,7 @@ def main() -> int:
         python_env["BIKECRAFT_UX_ARTIFACTS"] = os.environ["BIKECRAFT_UX_ARTIFACTS"]
     try:
         if args.live_only:
-            manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+            manifest = read_private(BUNDLE / "manifest.json")
             step(f"Live address {args.url}")
             check_live(args.url, manifest["build_id"], python_env)
             return 0
@@ -427,9 +445,12 @@ def main() -> int:
         build_command = [args.python, "scripts/stage_egui_online.py", "--web-dist", str(target / "web-dist"),
                          "--expect-commit", head]
         with tempfile.TemporaryDirectory(prefix="bikecraft-release-privacy-") as directory:
+            gate_env = dict(python_env)
             if args.privacy_release_date is not None:
                 proposal = ROOT / "docs" / "deploy" / "privacy-config.proposta.json"
-                privacy = json.loads(proposal.read_text(encoding="utf-8"))
+                privacy = read_private(proposal)
+                if not isinstance(privacy, dict) or not isinstance(privacy.get("policy"), dict):
+                    raise ReleaseError("The privacy proposal has no policy object.")
                 if args.privacy_final:
                     privacy["policy"]["status"] = "final"
                 day = args.privacy_release_date.isoformat()
@@ -437,22 +458,24 @@ def main() -> int:
                 config_path = Path(directory) / "privacy-config.json"
                 config_path.write_text(json.dumps(privacy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 build_command.extend(["--privacy-config", str(config_path)])
-                print(f"Privacy proposal {privacy['policy']['version']} ({privacy['policy']['status']}), "
-                      f"updated and effective {day}", flush=True)
+                # The privacy gate compares the bundle with the configuration it was staged from.
+                gate_env["BIKECRAFT_EXPECT_PRIVACY_CONFIG"] = str(config_path)
+                print(f"Privacy proposal: updated and effective {day}", flush=True)
 
             run(build_command, env=python_env)
             check_clean_tree(head)
             manifest = publication_check(head)
             fingerprint = bundle_fingerprint()
-            bundled_privacy = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
-            logs_enabled = bundled_privacy["hosting"]["logs_enabled"]
+            logs_enabled = read_private(BUNDLE / "privacy-config.json")["hosting"]["logs_enabled"]
+            if logs_enabled is not None and not isinstance(logs_enabled, bool):
+                raise ReleaseError("The staged notice's hosting.logs_enabled is not true, false or null.")
             declared = "null (unconfirmed)" if logs_enabled is None else json.dumps(logs_enabled)
             print(f"Bundled privacy notice declares hosting.logs_enabled = {declared}", flush=True)
 
-        step("3. Release gate tests")
-        run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
-             "tests/test_egui_stage_headers.py", "tests/test_guide_bundle.py", "tests/test_privacy_bundle.py",
-             "-q", "-p", "no:cacheprovider"], env=python_env)
+            step("3. Release gate tests")
+            run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
+                 "tests/test_egui_stage_headers.py", "tests/test_guide_bundle.py", "tests/test_privacy_bundle.py",
+                 "-q", "-p", "no:cacheprovider"], env=gate_env)
         step("4. Browser and HTTP proof from the production stage")
         check_staged(manifest["build_id"], python_env)
         step("5. Publication check")

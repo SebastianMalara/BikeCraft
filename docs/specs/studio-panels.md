@@ -1,7 +1,7 @@
 # Schede componenti di Studio
 
 This specification records the retired JavaScript Studio. For current
-Studio behavior, see the [egui app guide](../../apps/bikecraft-egui/README.md)
+Studio behavior (the retired one is at revision `v1.6.1`), see the [egui app guide](../../apps/bikecraft-egui/README.md)
 and [Online release instructions](../deploy/online.md).
 
 La barra apre le 18 schede dell’inventario con un solo clic o Invio, in quattro gruppi nominati: **Telaio**, **Guida e seduta**, **Ruote e trasmissione**, **Equipaggiamento e progetto**. Dimensioni primarie illustra le quote del telaio. Manubrio adatta lo schema al tipo di piega. Forcella, Serie sterzo, Attacco, Sella, Reggisella, Ruote, Freni e Pedivelle e trasmissione hanno ciascuna un ingresso, uno schema e un editor propri. A telaio nudo le quote disponibili della forcella e delle ruote restano modificabili dalle rispettive schede.

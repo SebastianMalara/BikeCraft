@@ -244,14 +244,27 @@ fn bcad_takes_the_files_fork_or_says_it_did_not() {
     let i = level(&[("FORK0R", Some("0"))], &resources);
     assert_eq!((g(&i, "fork_length"), g(&i, "fork_offset")), (380., 0.));
     assert!(!warns(&i, FORK));
-    // 10: the straight length, never L; one head length row.
+    // 10: the straight length, never L; one head length row; file_values pins raw inputs for converted rows only.
     for extra in [vec![], front_centre.to_vec()] {
         let i = level(&extra, &resources);
         let rows = i.report["mapped_fields"].as_array().unwrap();
         let fork = rows.iter().find(|r| r["key"] == "FORK0L").expect("fork row");
         assert!((fork["value"].as_f64().unwrap() - 382.8955).abs() < 1e-3);
         assert_eq!(rows.iter().filter(|r| r["field"] == "head_length").count(), 1);
+        let fv = i.report["file_values"].as_object().expect("file_values map");
+        assert_eq!(fv.get("FORK0L").and_then(Value::as_f64), Some(380.0));
+        assert!(fv.get("Head angle").is_none(), "unconverted property omitted from file_values: {fv:?}");
+        if extra.is_empty() {
+            assert!(fv.get("FCD textfield").is_none(), "mode-3 reach omitted: {fv:?}");
+        } else {
+            assert_eq!(fv.get("FCD textfield").and_then(Value::as_f64), Some(595.93));
+        }
     }
+    let unconverted = level(&with(&front_centre, &[("Wheel diameter front", Some("700"))]), &resources);
+    assert!(
+        unconverted.report["file_values"].as_object().expect("file_values").get("FCD textfield").is_none(),
+        "unconverted straight front centre omitted from file_values"
+    );
 }
 
 #[test]

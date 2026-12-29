@@ -5,10 +5,10 @@
 use bikecraft_core::Refusal;
 
 use crate::app::{BikeCraftApp, PRIMARY};
-use crate::forms::{Unit, format, limit_text, with_unit};
+use crate::forms::{Form, Unit, format, limit_text, with_unit};
 
 #[inline(never)]
-pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str>) -> Option<String> {
+pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str>, form: Option<&Form>) -> Option<String> {
     let lang = app.lang();
     let [first, second, _] = refusal.names;
     let [a, b] = refusal.nums;
@@ -63,7 +63,7 @@ pub(crate) fn localize(app: &BikeCraftApp, refusal: &Refusal, field: Option<&str
         }
         rule => {
             let field = field?;
-            let form = app.form();
+            let form = form.cloned().or_else(|| app.form());
             // The main dimensions have no form: their boxes are named by their own list.
             let primary = app.panel().filter(|p| p.cmd == "primary").and_then(|_| PRIMARY.iter().find(|f| f.key == field));
             let label = match form.as_ref().and_then(|form| form.field(field)) {

@@ -61,7 +61,7 @@ enum Command {
     },
     /// List the available MCP tools and input schemas.
     Tools,
-    /// Run any listed tool. Read a JSON argument object from a file or stdin.
+    /// Run a tool that needs no write grant. Read a JSON argument object from a file or stdin.
     Call {
         tool: String,
         #[arg(default_value = "-")]

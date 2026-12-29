@@ -1,5 +1,7 @@
 # Studio di sgolatura e dime in scala
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 In Studio aprire **Tubi e costruzione → Sgolature → Studia una giunzione**. Scegliere l’orizzontale allo sterzo o al piantone, oppure l’obliquo allo sterzo, al solo movimento centrale o a movimento e piantone insieme. **Calcola dima** mostra i due contorni, la circonferenza sviluppata e la profondità dal centro della giunzione. Nell’anteprima scegliere **Formato dima**. Il formato carta compare solo per il PDF. Lo studio e il download usano il progetto aperto senza modificarlo. Per una giunzione allo sterzo, **Diametri dello sterzo per la dima** apre due quote di studio facoltative. Il valore inferiore si riferisce alla base e quello superiore alla sommità. I due valori seguono la stessa dima in tutti i formati. Per produrre un modello CAD si usano i diametri del progetto.
 
 `bikecraft miter progetto.json top_head` restituisce il rapporto JSON. Usare `--format svg|pdf|dxf` per scrivere il file su stdout. `--svg` resta disponibile. Per il PDF, `--paper a4|a3|letter` seleziona il foglio e A4 è il valore predefinito. `--head-diameters 52 44` definisce un tronco di cono con 52 mm alla base e 44 mm alla sommità per il solo studio.

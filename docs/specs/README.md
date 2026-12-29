@@ -20,7 +20,7 @@ Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle
 | [Geometria cargo longtail](cargo-longtail.md) | Piano posteriore dichiarato, ruote miste 559/406, interasse e distanza ruota-piano; distingue la longtail dal long john e non aggiunge membri strutturali. |
 | [Accettazione delle topologie speciali](special-topology-connectivity.md) | Matrice per topologia con fixture, prove, canali, copertura costruttiva e gap; distingue grafo standalone da `nominal_graph` nativo e criteri #20 espliciti da idee future. |
 | [Grafo nominale generale](general-graph.md) | Documento additivo di membri, giunzioni e datum senza ruoli telaio fissi; validazione, CLI/MCP e limiti nominali. |
-| [Backend STEP diretto con OCP](step-ocp.md) | Export STEP facoltativo senza FreeCAD né SolidCraft, usato da Genera 3D e dagli studi in Studio: tubi di rivoluzione, curvi e ovali, scatola MC, piastre e cassone, con verifica indipendente e rifiuto esplicito delle geometrie non rappresentabili. |
+| [Backend STEP diretto con OCP](step-ocp.md) | Export STEP facoltativo da Python e riga di comando, senza FreeCAD né SolidCraft: tubi di rivoluzione, curvi e ovali, scatola MC, piastre e cassone, con verifica indipendente e rifiuto esplicito delle geometrie non rappresentabili. |
 
 ## Base da cui partire
 

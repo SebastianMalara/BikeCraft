@@ -116,5 +116,53 @@
   "es": "Inserción inferior en dirección: distancia desde la base al nudo del tubo diagonal.",
   "fr": "Retrait du nœud inférieur : distance du bas de la douille à la jonction du tube diagonal.",
   "pt": "Recuo da junta inferior: distância da base da direção à junção do tubo diagonal."
+ },
+ "diagram.import.inFile": {
+  "it": "Nel file",
+  "en": "In the file",
+  "de": "In der Datei",
+  "es": "En el archivo",
+  "fr": "Dans le fichier",
+  "pt": "No ficheiro"
+ },
+ "diagram.import.calculated": {
+  "it": "Calcolati da BikeCraft",
+  "en": "Calculated by BikeCraft",
+  "de": "Von BikeCraft berechnet",
+  "es": "Calculado por BikeCraft",
+  "fr": "Calculé par BikeCraft",
+  "pt": "Calculado pelo BikeCraft"
+ },
+ "diagram.import.chooseRow": {
+  "it": "Scegli almeno una riga.",
+  "en": "Choose at least one row.",
+  "de": "Wähle mindestens eine Zeile.",
+  "es": "Elige al menos una fila.",
+  "fr": "Choisissez au moins une ligne.",
+  "pt": "Escolha pelo menos uma linha."
+ },
+ "diagram.import.turnedUp": {
+  "it": "Con le ruote a terra la parte anteriore del telaio è {degrees}° più alta rispetto al file.",
+  "en": "With both wheels on the ground, the front of the frame sits {degrees}° higher than in the file.",
+  "de": "Mit beiden Rädern am Boden steht der Rahmen vorn {degrees}° höher als in der Datei.",
+  "es": "Con las ruedas en el suelo, la parte delantera del cuadro queda {degrees}° más alta que en el archivo.",
+  "fr": "Roues au sol, l’avant du cadre est {degrees}° plus haut que dans le fichier.",
+  "pt": "Com as rodas no chão, a frente do quadro fica {degrees}° mais alta do que no ficheiro."
+ },
+ "diagram.import.turnedDown": {
+  "it": "Con le ruote a terra la parte anteriore del telaio è {degrees}° più bassa rispetto al file.",
+  "en": "With both wheels on the ground, the front of the frame sits {degrees}° lower than in the file.",
+  "de": "Mit beiden Rädern am Boden steht der Rahmen vorn {degrees}° tiefer als in der Datei.",
+  "es": "Con las ruedas en el suelo, la parte delantera del cuadro queda {degrees}° más baja que en el archivo.",
+  "fr": "Roues au sol, l’avant du cadre est {degrees}° plus bas que dans le fichier.",
+  "pt": "Com as rodas no chão, a frente do quadro fica {degrees}° mais baixa do que no ficheiro."
+ },
+ "diagram.import.oppositeSign": {
+  "it": "BikeCraft {value} (segno opposto)",
+  "en": "BikeCraft {value} (opposite sign)",
+  "de": "BikeCraft {value} (umgekehrtes Vorzeichen)",
+  "es": "BikeCraft {value} (signo opuesto)",
+  "fr": "BikeCraft {value} (signe opposé)",
+  "pt": "BikeCraft {value} (sinal oposto)"
  }
 }

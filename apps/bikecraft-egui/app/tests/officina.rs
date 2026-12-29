@@ -18,6 +18,7 @@ use bikecraft_egui::{
 };
 use egui::Vec2;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use serde_json::{json, Value};
 
 const EXAMPLES: &[&str] = &["albarda-m", "step-through-study", "mixte-rear-stay-study"];
@@ -62,6 +63,49 @@ fn file(a: &mut BikeCraftApp, key: &str) -> (String, Vec<u8>) {
 
 fn error(a: &BikeCraftApp) -> Option<String> {
     a.panel().unwrap().error.clone()
+}
+
+#[test]
+fn piece_f_r2_missing_tube_sheets_are_named_above_the_drawing() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::It, ..Settings::default() }, false);
+    let a = state(&mut h);
+    let document = a.engine.operation("project.special_frame.apply", json!({"family":"longtail", "variant":"diamond"})).unwrap();
+    open(a, document);
+    a.open_command("cut_list");
+    a.choose_form_selector("view", "tube_sheets".into());
+    settle(&mut h);
+    let note = h.get_by_label_contains("Scheda di taglio non disponibile per");
+    let preview = h.get_by_role_and_label(egui::Role::Image, Lang::It.t("shop.tubeSheets"));
+    assert!(note.rect().bottom() <= preview.rect().top());
+}
+
+#[test]
+fn piece_f_tube_sheets_explain_template_only_tubes() {
+    let mut a = app(Lang::It);
+    for family in ["longtail", "tandem"] {
+        let mut payload = json!({"family":family, "variant":"diamond"});
+        if family == "tandem" {
+            payload["configuration"] = json!({"boom_x_mm":730});
+        }
+        let document = a.engine.operation("project.special_frame.apply", payload).unwrap();
+        open(&mut a, document);
+        a.open_command("cut_list");
+        a.choose_form_selector("view", "tube_sheets".into());
+        let form = a.form().unwrap();
+        assert!(form.notes.iter().any(|note| note.starts_with("Scheda di taglio non disponibile per")), "{family}: {:?}", form.notes);
+        if family == "longtail" {
+            let rail = a.lang().t("shop.memberLabels.longtail-rail-left");
+            assert!(form.notes.iter().any(|note| note.contains(rail)), "{:?}", form.notes);
+        }
+        if family == "tandem" {
+            let stoker = bikecraft_egui::forms::telaio::extra_tube_label(a.lang(), &a.tubes(), "stoker-seat");
+            assert!(form.notes.iter().all(|note| !note.contains(&stoker)));
+        }
+        assert!(form.field("member").is_some());
+        assert!(file(&mut a, "tube_sheets").1.starts_with(b"%PDF"));
+        assert_eq!(a.doc().history.steps().len(), 1);
+        a.close_panel();
+    }
 }
 
 fn texts(a: &BikeCraftApp) -> Vec<String> {

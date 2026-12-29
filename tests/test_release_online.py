@@ -142,24 +142,106 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
                 'hosting': {'logs_enabled': None}}
     proposal.write_text(json.dumps(original))
 
+    staged, tested = [], []
+
     def check_build(command, **kwargs):
-        if command[1] != 'scripts/stage_egui_online.py':
-            return
-        path = Path(command[command.index('--privacy-config') + 1])
-        config = json.loads(path.read_text())
-        assert config == {**original, 'policy': {**original['policy'], 'status': status, 'updated_at': day,
-                                                 'effective_at': day}}
-        raise release.ReleaseError('stop after checking build input')
+        if 'scripts/stage_egui_online.py' in command:
+            staged.append(json.loads(Path(command[command.index('--privacy-config') + 1]).read_text()))
+            release.BUNDLE.mkdir(parents=True)
+            (release.BUNDLE / 'privacy-config.json').write_text(json.dumps(staged[0]))
+        elif 'pytest' in command:
+            # The privacy gate compares the bundle with the file this variable names.
+            tested.append(json.loads(Path(kwargs['env']['BIKECRAFT_EXPECT_PRIVACY_CONFIG']).read_text()))
+            raise release.ReleaseError('stop after checking the gate input')
 
     monkeypatch.setattr(release, 'run', check_build)
+    monkeypatch.setattr(release, 'publication_check', lambda commit: {'build_id': 'b'})
+    monkeypatch.setattr(release, 'bundle_fingerprint', lambda: 'same')
     monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
     assert release.main() == 1
-    assert 'stop after checking build input' in capsys.readouterr().err
+    assert 'stop after checking the gate input' in capsys.readouterr().err
+    assert staged == tested == [{**original, 'policy': {**original['policy'], 'status': status, 'updated_at': day,
+                                                        'effective_at': day}}]
     assert json.loads(proposal.read_text()) == original
 
 
+PASTED = 'incollato-z5@example.invalid'
+
+
+def stopped_run(release, monkeypatch, capsys, options=()):
+    """A run with every external step stubbed, so only the driver itself can stop it."""
+    monkeypatch.setattr(release, 'run', lambda command, **kwargs: '')
+    monkeypatch.setattr(release, 'check_staged', lambda build, env: None)
+    monkeypatch.setattr(release, 'wrangler', lambda args, **kwargs: '')
+    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
+    assert release.main() == 1
+    captured = capsys.readouterr()
+    assert PASTED not in captured.out + captured.err
+    return captured.err
+
+
+@pytest.mark.parametrize('pasted', [PASTED, {'email': PASTED}, {PASTED: 1}], ids=['text', 'value', 'key'])
+@pytest.mark.parametrize('field', ['policy_status', 'missing_fields', 'logs_enabled'])
+def test_driver_stops_on_pasted_bundle_metadata(release, monkeypatch, capsys, field, pasted):
+    manifest = make_bundle(release, monkeypatch)
+    if field == 'logs_enabled':
+        data = json.dumps({'hosting': {'logs_enabled': pasted}}).encode()
+        (release.BUNDLE / 'privacy-config.json').write_bytes(data)
+        row = next(row for row in manifest['files'] if row['path'] == 'privacy-config.json')
+        row.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    else:
+        manifest['privacy'] = {'complete': False, 'policy_status': 'draft', 'missing_fields': 2, field: pasted}
+    (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
+    assert field in stopped_run(release, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize(('text', 'said'), [
+    (json.dumps([PASTED]), 'policy object'),
+    (json.dumps(PASTED), 'policy object'),
+    (json.dumps({'policy': PASTED}), 'policy object'),
+    (json.dumps({PASTED: 1}), 'policy object'),
+    ('{"policy": ' + PASTED, 'unreadable'),
+], ids=['list', 'string', 'policy-text', 'no-policy', 'broken'])
+@pytest.mark.parametrize('options', [['--privacy-final'], ['--privacy-release-date', '2027-01-02']],
+                         ids=['final', 'draft'])
+def test_driver_stops_on_pasted_proposal_data(release, monkeypatch, capsys, options, text, said):
+    make_bundle(release, monkeypatch)
+    proposal = release.ROOT / 'docs/deploy/privacy-config.proposta.json'
+    proposal.parent.mkdir(parents=True)
+    proposal.write_text(text)
+    assert said in stopped_run(release, monkeypatch, capsys, options)
+
+
+@pytest.mark.parametrize('version', ['2027-01-20', PASTED, {'email': PASTED}, {PASTED: 1}],
+                         ids=['label', 'text', 'value', 'key'])
+@pytest.mark.parametrize('options', [['--privacy-final', '--privacy-release-date', '2027-01-02'],
+                                     ['--privacy-release-date', '2027-01-02']], ids=['final', 'draft'])
+def test_driver_passes_any_version_on_and_never_prints_it(release, monkeypatch, capsys, options, version):
+    """The stage validates the proposal; the driver only keeps the version out of the log."""
+    make_bundle(release, monkeypatch)
+    proposal = release.ROOT / 'docs/deploy/privacy-config.proposta.json'
+    proposal.parent.mkdir(parents=True)
+    proposal.write_text(json.dumps({'policy': {'status': 'draft', 'version': version}}))
+    staged = []
+
+    def run(command, **kwargs):
+        if 'scripts/stage_egui_online.py' in command:
+            staged.append(json.loads(Path(command[command.index('--privacy-config') + 1]).read_text()))
+        return ''
+
+    monkeypatch.setattr(release, 'run', run)
+    monkeypatch.setattr(release, 'check_staged', lambda build, env: None)
+    monkeypatch.setattr(release, 'wrangler', lambda args, **kwargs: '')
+    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
+    assert release.main() == 0
+    assert staged[0]['policy']['version'] == version
+    captured = capsys.readouterr()
+    assert PASTED not in captured.out + captured.err
+    assert 'Privacy proposal: updated and effective 2027-01-02' in captured.out
+
+
 @pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served',
-                                   'guide_missing'])
+                                   'guide_missing', 'guide_wrong_language', 'sources_wrong'])
 def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
@@ -195,17 +277,23 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
             guides_seen.append(suffix)
             if fault == 'guide_missing' and suffix == 'guide-fr':
                 return 404, {}, b''
-            return 200, {}, b'<html><section id="elaborati">'
+            served = 'it' if fault == 'guide_wrong_language' and suffix == 'guide-fr' else languages[suffix]
+            return 200, {}, f'<html lang="{served}"><section id="elaborati">'.encode()
         if suffix in moved:
-            moved_seen.append(suffix)
-            assert kwargs == {'follow': False}
-            return 301, {'location': moved[suffix]}, b''
+            if kwargs:
+                assert kwargs == {'follow': False}
+                moved_seen.append(suffix)
+                return 301, {'location': moved[suffix]}, b''
+            followed.append(suffix)
+            return 200, {}, b'another file' if fault == 'sources_wrong' else b'name\tsource\n'
         assert suffix in ('_headers', 'api/project')
         return 404, {}, b''
 
     guides = ['guide', 'guide-en', 'guide-de', 'guide-es', 'guide-fr', 'guide-pt']
     moved = {'selfhost-sources.tsv': '/third-party-sources.tsv', 'guide-figures/results.webp': '/guide#elaborati'}
-    guides_seen, moved_seen = [], []
+    languages = dict(zip(guides, ['it', 'en', 'de', 'es', 'fr', 'pt-PT']))
+    guides_seen, moved_seen, followed = [], [], []
+    (release.BUNDLE / 'third-party-sources.tsv').write_bytes(b'name\tsource\n')
     retired = [p.lstrip('/').replace('*', '0000/studio.js') for p in release.RETIRED_STUDIO]
     retired_seen = []
     monkeypatch.setattr(release, 'fetch', fetch)
@@ -221,6 +309,12 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert not browser_calls
         return
+    if fault in ('guide_wrong_language', 'sources_wrong'):
+        match = '/guide-fr: status 200' if fault == 'guide_wrong_language' else 'selfhost-sources.tsv does not reach'
+        with pytest.raises(release.ReleaseError, match=match):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls
+        return
     if fault == 'missing_security_header':
         with pytest.raises(release.ReleaseError, match='Header X-Frame-Options'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
@@ -230,7 +324,7 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert len(browser_calls) == 1
         assert retired_seen == retired and 'index.html' in retired and '_studio/0000/studio.js' in retired
-        assert guides_seen == guides and moved_seen == list(moved)
+        assert guides_seen == guides and moved_seen == list(moved) and followed == ['selfhost-sources.tsv']
     else:
         with pytest.raises(release.ReleaseError, match='bikecraft_sheet_pdf_bg.wasm: status 404'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)

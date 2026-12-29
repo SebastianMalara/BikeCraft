@@ -35,7 +35,7 @@ MCP is read-only by default. To allow writes, start it with `bikecraft-cli mcp -
 
 - CAD exports use the requested output directory, then `BIKECRAFT_OUTPUT_DIR`, then `build/bikecraft` relative to the server's working directory. Persistent jobs use the `jobs` subfolder of that root.
 - Private archives use Studio's local data directory. Set `BIKECRAFT_DATA_DIR` to select a different one. Grant that folder to save snapshots or archive task reports. Snapshot reads need no write grant. A retired multi-user database marker causes archive operations to be refused.
-- CSV presets use `BIKECRAFT_PRESET_DIR`, then the `presets` subfolder of `BIKECRAFT_OUTPUT_DIR`, then the CLI's local data directory. Grant the preset folder or an existing parent to save presets.
+- CSV presets use `BIKECRAFT_PRESET_DIR` as given. Otherwise, they use the `presets` subfolder of `BIKECRAFT_OUTPUT_DIR`, then `BIKECRAFT_DATA_DIR`, then the CLI's platform data directory. On Linux the platform default is `$XDG_DATA_HOME/BikeCraft/presets` or `~/.local/share/BikeCraft/presets`. Grant the preset folder or an existing parent to save presets.
 
 ## Parts library
 
@@ -45,6 +45,8 @@ Select a library with `bikecraft-cli --parts-dir /absolute/path/to/Parts mcp`. T
 2. Check readiness with `parts_validate` and its local profile. Save an incomplete record with `parts_draft_create` and revise it with `parts_draft_update`, passing the current revision. Unknown fields can warn during drafting and block confirmation.
 3. Review and confirm the draft with `bikecraft-cli parts confirm user:my-fork` in a terminal. The review groups readings by their cited sources and asks for acknowledgement of geometry drivers, conversions and conflicts. Ready records can be selected in `parts_list`. Use `part_apply` to propose an installation. Review the returned document and warnings before saving; the project keeps its own pinned part copy.
 4. Use `parts_export` for portable bundles and `parts_import_preview` to check conflicts. `parts_import` creates drafts and protects ready records. Keep private notes and draft inputs in a personal CLI backup. Ordinary sharing leaves those fields out.
+
+Datasheet URLs use HTTP or HTTPS without credentials. Only an unknown measured value in mm may be null. A reviewer can use `bikecraft-cli parts show user:my-fork --json --review` to get its revision and review tokens, then pass the revision and each reviewed `--check` to `parts confirm --json`. Use `--convert-axial` when importing a fork measurement marked as axial with its offset recorded.
 
 ## Tools by job
 
@@ -252,15 +254,20 @@ Select a library with `bikecraft-cli --parts-dir /absolute/path/to/Parts mcp`. T
 
 ## Limits and safety
 
+- Pass the full pinned tube key as `stock.pieces[].spec` in `frame_workshop` to match stock in hand. In `assembly_mass_properties`, put `ground_uncertainty` inside changes to declare symmetric axle X/Z and tire-radius bounds in mm. Null clears those bounds.
+- For a frame with `topology.omit_seat_tube`, use `frame_connectivity` or `project_connectivity` for its nominal connections. Tools that require ordinary frame geometry refuse this topology. See the [special-topology matrix](specs/special-topology-connectivity.md) for supported outputs.
 - Use millimetres and degrees. Distinguish published and measured evidence from assumed values. Catalog information, nominal geometry, clearance studies and brake checks do not certify manufacturing, fit, strength or safety. A graph may omit the frame's material choices and rear-stay proxies. Check the conversion report.
 - Verification tools take supplied bytes. They do not fetch URLs. Normal protocol input frames are limited to 4 MiB. Source and component-asset verification can additionally carry Base64 for up to 16 MiB of supplied bytes. Mapped CSV input is limited to 1,000,000 characters. Drawings in a PDF or ZIP batch are limited to 20 entries.
 - Native builds need the STEP feature. Published CAD bundles contain document.json, plan.json, frame.step, validation.json and manifest.json. Check the omitted list and limitations before relying on the result. For example, supported seat sleeves are built and sliding dropout plates can be left out. A CAD section check needs a verified native STEP bundle. It measures the chosen station and does not establish a minimum across the tube.
-- Large builds can use a detached job. An idempotency key returns the existing job for the same request and engine inputs. The build limit is 300 seconds and `BIKECRAFT_BUILD_TIMEOUT_SECONDS` can lower it. A stalled filesystem can delay status and cancel calls during the final rename and state write. Retries keep earlier attempts for diagnosis. Poll for the final state before using outputs.
+- CLI and MCP share the same [persistent job runner](specs/build-jobs.md) for cancellation, retries and recovery after restart. An idempotency key returns the existing job for the same request and engine inputs. The build limit is 300 seconds and `BIKECRAFT_BUILD_TIMEOUT_SECONDS` can lower it. A stalled filesystem can delay status and cancel calls during the final rename and state write. Retries keep earlier attempts for diagnosis. Poll for the final state before using outputs.
+- `source_job_id` is retired and non-null values are refused. Edit the project document and start a fresh job to build the revised design.
 - The private snapshot archive allows 24 entries, 4,000,000 bytes total and 512,000 bytes per project. Offline share plaintext also has a 512,000-byte limit. Send the share key separately from the encrypted file.
 
 ## Moving from the Python server
 
 Change your client's command to the Rust CLI and set its arguments to `["mcp"]` plus any needed path grants. Recheck schemas with `tools/list`. The Rust CLI uses Studio's local archive format; older SQLite snapshots stay with the legacy tools. Prefer saved project JSON to move designs across.
+
+To move projects from Self-hosted 1.6.1 or earlier to BikeCraft Online or the native app, export each project as JSON from that release and open it in the current edition. See the [project-moving instructions](../README.md#run-the-egui-studio) for single-user archives and older downloads.
 
 | Previous Python tools | Current workflow |
 | --- | --- |
@@ -268,7 +275,7 @@ Change your client's command to the Rust CLI and set its arguments to `["mcp"]` 
 | `catalog_export_database` | Retired. Use `catalog_search` for records and `catalog_manifest` for fingerprints. There is no MCP database export. |
 | `frame_plan` | Use `project_cad_plan` with your project document. |
 | `freecad_step` | Use `project_cad_step` to return verified STEP. |
-| `freecad_build` | Retired. Use `document_build` or `assembly_build` for a checked STEP bundle. |
+| `freecad_build` | Retired. For a checked STEP bundle, use `document_build` or `assembly_build`. For saved tandem or long-john studies use `tandem_document_build` or `bakfiets_document_build`, respectively. Use `project_cad_step` to return verified STEP directly. |
 | `brake_bolt_projection_check`, `brake_boss_spacing_check`, `brake_front_flat_mount_bracket`, `brake_front_flat_thru_slots` | Call `brake_mount_check` with the old name in check and its parameters in inputs. |
 | `brake_is_fork_axle_check`, `brake_is_fork_hole_check`, `brake_is_fork_thickness_check`, `brake_is_rear_mount_report` | Same brake check workflow. |
 | `brake_paul_racer_reach_check`, `brake_post_mount_lateral_check`, `brake_post_mount_thread_check`, `brake_zipp_rotor_seat_check` | Same brake check workflow. |

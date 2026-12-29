@@ -1,4 +1,5 @@
 {
+  "extraTube.fixedVariant": {"it":"{family} ({variant}) usa i tubi fissi della variante. Per aggiungere un tubo, parti da un telaio di base.","en":"{family} ({variant}) uses the variant’s fixed tubes. Start from a base frame to add a tube.","de":"{family} ({variant}) hat die festgelegten Rohre der Variante. Verwende einen Basisrahmen, um ein Rohr hinzuzufügen.","es":"{family} ({variant}) usa los tubos fijos de la variante. Parte de un cuadro base para añadir un tubo.","fr":"{family} ({variant}) utilise les tubes fixes de la variante. Partez d’un cadre de base pour ajouter un tube.","pt":"{family} ({variant}) usa os tubos fixos da variante. Parta de um quadro base para adicionar um tubo."},
   "diagram.add_tube.legend": {
     "en": "Example frame. The section shows diameter and wall thickness.",
     "it": "Telaio di esempio. La sezione mostra diametro e spessore.",

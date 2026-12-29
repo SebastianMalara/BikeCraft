@@ -5,7 +5,7 @@
 Build from the checkout with the pinned Rust toolchain:
 
 ```sh
-cargo build --release --locked -p bikecraft-core-cli -p bikecraft-cli --features bikecraft-core-cli/step,bikecraft-cli/step
+cargo build --release --locked -p bikecraft-core-cli -p bikecraft-cli --features bikecraft-cli/step
 target/release/bikecraft-cli solve examples/albarda-m.json
 target/release/bikecraft-cli interfaces examples/albarda-m.json
 target/release/bikecraft-cli mcp

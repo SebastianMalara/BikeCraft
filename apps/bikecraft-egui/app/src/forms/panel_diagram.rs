@@ -1257,8 +1257,13 @@ fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::Cs
         crate::app::CsvPreset::Builtin(id) => preset_name(id),
         crate::app::CsvPreset::File(name, _) => name.clone(),
     };
-    let stacked = width < 440.0;
-    let combo_w = if stacked { width } else { (width - 140.0).clamp(180.0, 320.0) };
+    let label_w = ["import.mapping", "import.csvLength", "import.csvAngle"]
+        .iter()
+        .map(|k| ui.painter().layout_no_wrap(lang.t(k).to_owned(), theme::font(size::FONT_BODY), t.text).size().x)
+        .fold(0.0_f32, f32::max);
+    let col0_w = (label_w + 4.0).min((width * 0.42).max(120.0));
+    let stacked = width < 440.0 || col0_w + 12.0 + 180.0 > width;
+    let combo_w = if stacked { width } else { (width - col0_w - 16.0).clamp(160.0, 320.0) };
     let draw_preset = |ui: &mut Ui, change: &mut Option<CsvChange>| {
         let combo = egui::ComboBox::from_id_salt("csv-preset")
             .selected_text(bikecraft_ui_kit::widgets::elide(ui, &shown, theme::font(size::FONT_BODY), (combo_w - 30.0).max(80.0)))
@@ -1294,25 +1299,35 @@ fn csv_controls(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::Cs
         }
     };
     if stacked {
-        ui.label(lang.t("import.mapping"));
+        ui.add(egui::Label::new(lang.t("import.mapping")).wrap());
         draw_preset(ui, &mut change);
         ui.add_space(4.0);
         for (angle, label, units) in [(false, "import.csvLength", &LENGTH_UNITS[..]), (true, "import.csvAngle", &ANGLE_UNITS[..])] {
-            ui.label(lang.t(label));
+            ui.add(egui::Label::new(lang.t(label)).wrap());
             draw_unit(ui, angle, units, &mut change);
             ui.add_space(4.0);
         }
     } else {
-        egui::Grid::new("csv-import-controls").num_columns(2).spacing([12.0, 8.0]).show(ui, |ui| {
-            ui.label(lang.t("import.mapping"));
+        let row_label = |ui: &mut Ui, key: &str| {
+            ui.allocate_ui_with_layout(vec2(col0_w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
+                ui.set_width(col0_w);
+                ui.add(egui::Label::new(lang.t(key)).wrap());
+            });
+        };
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 12.0;
+            row_label(ui, "import.mapping");
             draw_preset(ui, &mut change);
-            ui.end_row();
-            for (angle, label, units) in [(false, "import.csvLength", &LENGTH_UNITS[..]), (true, "import.csvAngle", &ANGLE_UNITS[..])] {
-                ui.label(lang.t(label));
-                draw_unit(ui, angle, units, &mut change);
-                ui.end_row();
-            }
         });
+        ui.add_space(6.0);
+        for (angle, label, units) in [(false, "import.csvLength", &LENGTH_UNITS[..]), (true, "import.csvAngle", &ANGLE_UNITS[..])] {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 12.0;
+                row_label(ui, label);
+                draw_unit(ui, angle, units, &mut change);
+            });
+            ui.add_space(6.0);
+        }
     }
     ui.add(egui::Label::new(egui::RichText::new(lang.t("import.mappingHelp")).size(size::FONT_SMALL).color(t.text_dim)).wrap());
     ui.add_space(6.0);
@@ -1352,6 +1367,7 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
                 let btn = egui::Button::selectable(previewing, text).min_size(vec2((ui.available_width() - 4.0).max(80.0), 28.0));
                 let show = ui.add(btn);
                 show.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, previewing, &row_label));
+                ui.ctx().accesskit_node_builder(check.id, |n| n.set_label(row_label.as_str()));
                 if check.labelled_by(show.id).changed() {
                     change = Some(CsvChange::Choose(i, on));
                 }
@@ -1364,10 +1380,143 @@ fn csv_rows(ui: &mut Ui, lang: Lang, t: &theme::Tokens, csv: &crate::app::CsvImp
     change
 }
 
+use crate::app::{RefKey, ReferenceSolve, SourceRow};
+
+const TILT_EPS_DEG: f64 = 0.01;
+
+fn solve_reference(app: &crate::app::BikeCraftApp, doc: &serde_json::Value) -> Result<ReferenceSolve, String> {
+    let lang = app.lang();
+    let normalized = app.engine.normalize(doc).map_err(|e| app.host_error(&e))?;
+    let drawing = app.engine.side(&normalized, lang.code()).map_err(|e| app.project_error(&app.engine.failure(e)))?;
+    let frame_ha = crate::engine::Engine::field_value(&drawing, "head_angle", true);
+    let ground_ha = crate::engine::Engine::field_value(&drawing, "head_angle", false);
+    let tilt = match (frame_ha, ground_ha) {
+        (Some(f), Some(g)) if f.is_finite() && g.is_finite() => f - g,
+        _ => 0.0,
+    };
+    let ground = crate::engine::REFERENCE_FIELDS
+        .iter()
+        .filter_map(|&k| crate::engine::Engine::field_value(&drawing, k, false).map(|v| (k, v)))
+        .collect();
+    Ok(ReferenceSolve { tilt, ground })
+}
+
+fn quantity(app: &crate::app::BikeCraftApp, value: &serde_json::Value, unit: &str) -> String {
+    let lang = app.lang();
+    let units = app.settings.units;
+    match (value.as_f64(), unit) {
+        (Some(v), "deg") => format!("{}°", lang.number(v, 2)),
+        (Some(v), "mm") => format!("{} {}", units.format(v, lang), units.suffix()),
+        (Some(v), u) => format!("{} {u}", lang.number(v, 3)),
+        (None, _) => value.as_str().unwrap_or("—").to_string(),
+    }
+}
+
+fn source_row_label(app: &crate::app::BikeCraftApp, row: &SourceRow) -> String {
+    let lang = app.lang();
+    let name = row.field.as_deref().map_or_else(String::new, |f| crate::app::import_label(lang, f));
+    match row.source_key.as_deref() {
+        Some(key) if !key.is_empty() => lang.f("import.pair", &[("label", &name), ("value", key)]),
+        _ => name,
+    }
+}
+
+fn source_row_value_text(app: &crate::app::BikeCraftApp, row: &SourceRow) -> String {
+    if let (Some(field), Some(v)) = (row.field.as_deref(), row.value.as_f64()) {
+        if field == "seat_angle" {
+            return format!("{}°", app.value_text(field, v));
+        }
+    }
+    quantity(app, &row.value, &row.unit)
+}
+
+/// Returns `(display_line, formatted_value)` for a converted/BikeCraft row.
+fn source_row_converted_text(app: &crate::app::BikeCraftApp, row: &SourceRow) -> Option<(String, String)> {
+    let (field, val, unit) = row.converted?;
+    let val_text = if field == "seat_angle" {
+        format!("{}°", app.value_text(field, val))
+    } else {
+        quantity(app, &serde_json::json!(val), unit)
+    };
+    if row.field.as_deref() == Some(field) {
+        if val_text == source_row_value_text(app, row) {
+            return None;
+        }
+        // F4: note opposite sign convention only for signed angle rows with exact opposite non-zero values.
+        let opposite = matches!(field, "stem_angle_deg" | "saddle_tilt_deg")
+            && val != 0.0
+            && row.value.as_f64().is_some_and(|raw| raw != 0.0 && (raw + val).abs() <= 1e-9);
+        let line = if opposite {
+            app.lang().f("diagram.import.oppositeSign", &[("value", &val_text)])
+        } else {
+            format!("BikeCraft {val_text}")
+        };
+        return Some((line, val_text));
+    }
+    let text = format!("{} {val_text}", crate::app::import_label(app.lang(), field));
+    Some((text, val_text))
+}
+
+fn reference_key(app: &crate::app::BikeCraftApp, row: Option<usize>) -> RefKey {
+    RefKey { row, units: app.settings.units, lang: app.lang() }
+}
+
+fn ensure_cached<'a>(
+    cache: &'a mut crate::app::ImportRefCache,
+    app: &crate::app::BikeCraftApp,
+    key: RefKey,
+    doc: &serde_json::Value,
+) -> &'a Result<ReferenceSolve, String> {
+    if cache.get(&key, doc).is_none() {
+        cache.solves += 1;
+        let solved = solve_reference(app, doc);
+        cache.insert(key, doc.clone(), solved);
+    }
+    cache.get(&key, doc).expect("just inserted")
+}
+
+fn row_ground_value(
+    app: &crate::app::BikeCraftApp,
+    ref_solve: &ReferenceSolve,
+    key: Option<&str>,
+    compare_text: &str,
+) -> Option<String> {
+    if ref_solve.tilt.abs() < TILT_EPS_DEG {
+        return None;
+    }
+    let key = key?;
+    if !crate::engine::REFERENCE_FIELDS.contains(&key) {
+        return None;
+    }
+    let &(_, gval) = ref_solve.ground.iter().find(|&&(k, _)| k == key)?;
+    let suffix = if key.ends_with("_angle") { "°".to_string() } else { format!(" {}", app.settings.units.suffix()) };
+    let ground_fmt = format!("{}{suffix}", app.value_text(key, gval));
+    (ground_fmt != compare_text).then_some(ground_fmt)
+}
+
+fn row_below_text(
+    app: &crate::app::BikeCraftApp,
+    ref_solve: Option<&ReferenceSolve>,
+    row: &SourceRow,
+    file_value: &str,
+) -> Option<String> {
+    let lang = app.lang();
+    let converted = source_row_converted_text(app, row);
+    let compare_text = converted.as_ref().map_or(file_value, |(_, val_text)| val_text.as_str());
+    let ground = ref_solve.and_then(|rs| row_ground_value(app, rs, row.canonical_field(), compare_text));
+    match (converted, ground) {
+        (Some((conv_text, _)), Some(g)) => Some(format!("{conv_text} · {} {g}", lang.t("geometry.reference.ground"))),
+        (Some((conv_text, _)), None) => Some(conv_text),
+        (None, Some(g)) => Some(format!("{} {g}", lang.t("geometry.reference.ground"))),
+        (None, None) => None,
+    }
+}
+
 /// Full import-review modal (`.bcad`, BikeGeoCalc, CSV controls, row list, and Rule Zero
 /// multi-view diagrams) inside `panel_diagram` so `wasm-split` excludes it from startup WASM.
 pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
     app.word_import();
+    let mut cache = app.import_review.as_mut().map(|r| std::mem::take(&mut r.ref_cache)).unwrap_or_default();
     let Some(review) = app.import_review.as_ref() else { return };
     let lang = app.lang();
     let ctx = ui.ctx().clone();
@@ -1395,14 +1544,120 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
     let queued_error = app.toasts.iter().rev().find(|t| t.kind == crate::app::ToastKind::Error).map(|t| t.text.clone());
     let diagram_open = app.settings.flags.get("import_diagram_open").copied().unwrap_or(screen.width() >= crate::chrome::PHONE_BAR);
 
+    let preview_key = review.result.as_ref().ok().map(|_| reference_key(app, csv.map(|c| c.shown)));
+    if let (Ok(imported), Some(key)) = (&review.result, preview_key) {
+        let _ = ensure_cached(&mut cache, app, key, &imported.document);
+    }
+
+    let named_csv_err = |csv: &crate::app::CsvImport, idx: usize, err: &str| {
+        if csv.models.len() > 1 {
+            if let Some(model) = csv.models.get(idx) {
+                return format!("{}: {err}", model.label(lang));
+            }
+        }
+        err.to_owned()
+    };
+    let preview_err_for = |cache: &crate::app::ImportRefCache, csv: Option<&crate::app::CsvImport>| -> Option<String> {
+        let (Ok(imported), Some(key)) = (&review.result, preview_key) else { return None };
+        let Err(e) = cache.get(&key, &imported.document)? else { return None };
+        Some(match csv {
+            Some(c) => named_csv_err(c, c.shown, e),
+            None => e.clone(),
+        })
+    };
+
+    let (enabled, reason, solve_error, button_error, reason_is_error, reason_status, reason_matches_preview) = if let Some(csv) = csv {
+        if let Err(e) = &review.result {
+            (false, Some(e.clone()), None, None, true, None, false)
+        } else if csv.chosen.is_empty() {
+            let msg = lang.t("diagram.import.chooseRow").to_owned();
+            let preview_err = preview_err_for(&cache, Some(csv));
+            (false, Some(msg.clone()), preview_err, None, false, Some(msg), false)
+        } else {
+            let mut first_err: Option<usize> = None;
+            let mut any_ok = false;
+            for &idx in &csv.chosen {
+                let is_ok = if idx == csv.shown {
+                    match (&review.result, preview_key) {
+                        (Ok(imported), Some(key)) => cache.get(&key, &imported.document).is_some_and(Result::is_ok),
+                        _ => false,
+                    }
+                } else if let Some(model) = csv.models.get(idx) {
+                    let key = reference_key(app, Some(idx));
+                    ensure_cached(&mut cache, app, key, &model.document).is_ok()
+                } else {
+                    continue;
+                };
+                if is_ok {
+                    any_ok = true;
+                    break;
+                }
+                first_err.get_or_insert(idx);
+            }
+            if any_ok {
+                let preview_err = preview_err_for(&cache, Some(csv));
+                (true, None, preview_err, None, false, None, false)
+            } else {
+                let first_named = first_err.and_then(|idx| {
+                    let doc = if idx == csv.shown {
+                        review.result.as_ref().ok().map(|i| &i.document)
+                    } else {
+                        csv.models.get(idx).map(|m| &m.document)
+                    }?;
+                    let key = reference_key(app, Some(idx));
+                    let Err(e) = cache.get(&key, doc)? else { return None };
+                    Some((idx, named_csv_err(csv, idx, e)))
+                });
+                let matches_preview = first_named.as_ref().is_some_and(|(idx, _)| *idx == csv.shown);
+                let reason = first_named.map(|(_, text)| text);
+                let has_err = reason.is_some();
+                let preview_err = preview_err_for(&cache, Some(csv));
+                let button_err = (!matches_preview).then(|| reason.clone()).flatten();
+                (false, reason, preview_err, button_err, has_err, None, matches_preview)
+            }
+        }
+    } else {
+        let preview_ref = match (&review.result, preview_key) {
+            (Ok(imported), Some(key)) => cache.get(&key, &imported.document),
+            _ => None,
+        };
+        match (&review.result, preview_ref) {
+            (Err(e), _) => (false, Some(e.clone()), None, None, true, None, false),
+            (Ok(_), Some(Err(e))) => (false, Some(e.clone()), Some(e.clone()), None, true, None, true),
+            (Ok(_), _) => (true, None, None, None, false, None, false),
+        }
+    };
+    let preview_ref: Option<&Result<ReferenceSolve, String>> = match (&review.result, preview_key) {
+        (Ok(imported), Some(key)) => cache.get(&key, &imported.document),
+        _ => None,
+    };
+
+    let csv_unit_note: Option<String> = csv.and_then(|c| {
+        let preset = c.preset().ok()?;
+        let len_u = bikecraft_host::csv_import::uniform_unit(&preset, false);
+        let ang_u = bikecraft_host::csv_import::uniform_unit(&preset, true);
+        let app_len = app.settings.units.suffix();
+        let differs = len_u.as_deref() != Some(app_len) || ang_u.as_deref() != Some("deg");
+        differs.then(|| {
+            lang.f(
+                "import.csvUnits",
+                &[
+                    ("length", &len_u.unwrap_or_else(|| lang.t("import.csvMixedUnits").to_string())),
+                    ("angle", &ang_u.unwrap_or_else(|| lang.t("import.csvMixedUnits").to_string())),
+                ],
+            )
+        })
+    });
     let chosen = csv.map_or(1, |c| c.chosen.len());
     let label =
         if chosen > 1 { lang.f("import.csvOpenMany", &[("count", &chosen.to_string())]) } else { lang.t("import.apply").to_string() };
     let actions = [
-        (label.as_str(), bikecraft_ui_kit::widgets::Kind::Primary, review.result.is_ok() && chosen > 0),
+        (label.as_str(), bikecraft_ui_kit::widgets::Kind::Primary, enabled),
         (lang.t("cancel"), bikecraft_ui_kit::widgets::Kind::Quiet, true),
     ];
-    let (clicked, place) = crate::chrome::show_dialog(&ctx, "import-review", preferred_w, &actions, &mut |ui| {
+    let reason_arg = reason.as_deref().map(|text| (text, reason_is_error));
+    let footer_hint = (review.result.is_err() && csv.is_some()).then(|| lang.t("import.csvUnitHint"));
+    let (clicked, place) = crate::chrome::show_dialog_hint(&ctx, "import-review", preferred_w, &actions, reason_arg, footer_hint, &mut |ui| {
         let modal_w = ui.available_width();
         crate::chrome::modal_title(ui, title.trim_end_matches('…'));
         ui.add(egui::Label::new(egui::RichText::new(&review.file).size(size::FONT_SMALL).color(t.text_dim)).wrap());
@@ -1451,11 +1706,8 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
         }
         match &review.result {
             Err(e) => {
-                ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
-                if csv.is_some() {
-                    ui.add(
-                        egui::Label::new(egui::RichText::new(lang.t("import.csvUnitHint")).size(size::FONT_SMALL).color(t.text_dim)).wrap(),
-                    );
+                if reason.as_deref() != Some(e.as_str()) {
+                    ui.add(egui::Label::new(egui::RichText::new(e).color(t.error)).wrap());
                 }
             }
             Ok(imported) => {
@@ -1467,14 +1719,43 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
                 }
                 ui.add(egui::Label::new(egui::RichText::new(&imported.name).font(theme::font_semibold(size::FONT_BODY))).wrap());
                 ui.add_space(4.0);
-                diagram_toggled = show_import_review(ui, app.engine.svg_options(), lang, &t, imported, inner_w, modal_w, diagram_open);
+                match preview_ref {
+                    Some(Err(err)) => {
+                        if !reason_matches_preview {
+                            ui.add(egui::Label::new(egui::RichText::new(err).color(t.error)).wrap());
+                        }
+                    }
+                    _ => {
+                        diagram_toggled = show_import_review(
+                            ui,
+                            app,
+                            preview_ref.and_then(|r| r.as_ref().ok()),
+                            csv_unit_note.as_deref(),
+                            lang,
+                            &t,
+                            imported,
+                            inner_w,
+                            modal_w,
+                            diagram_open,
+                        );
+                    }
+                }
                 ui.add_space(6.0);
                 for note in &imported.notes {
+                    if csv_unit_note.as_deref() == Some(note.as_str()) {
+                        continue;
+                    }
                     ui.add(egui::Label::new(egui::RichText::new(format!("• {note}")).size(size::FONT_SMALL).color(t.text_dim)).wrap());
                 }
             }
         }
     });
+    if let Some(r) = app.import_review.as_mut() {
+        r.solve_error = solve_error;
+        r.button_error = button_error;
+        r.reason_status = reason_status;
+        r.ref_cache = cache;
+    }
     app.probe.overlays.push(place);
     if let Some(open) = diagram_toggled {
         app.settings.flags.insert("import_diagram_open".to_owned(), open);
@@ -1518,12 +1799,25 @@ pub(super) fn import_review(app: &mut crate::app::BikeCraftApp, ui: &mut Ui) {
     }
 }
 
+fn value_column_heading(ui: &mut Ui, lang: Lang, t: &theme::Tokens) {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+        ui.add(
+            egui::Label::new(
+                egui::RichText::new(lang.t("diagram.import.inFile")).font(theme::font_semibold(size::FONT_SMALL)).color(t.text_dim),
+            )
+            .wrap(),
+        );
+    });
+}
+
 /// Rule Zero lazy multi-view diagram and linked dimension list for CSV/import review.
 /// Lives inside `panel_diagram` so `wasm-split` keeps it out of the startup WASM module.
 #[allow(clippy::too_many_arguments)]
 fn show_import_review(
     ui: &mut Ui,
-    options: &usvg::Options<'_>,
+    app: &crate::app::BikeCraftApp,
+    ref_solve: Option<&ReferenceSolve>,
+    unit_note: Option<&str>,
     lang: Lang,
     t: &theme::Tokens,
     imported: &crate::app::Imported,
@@ -1531,11 +1825,12 @@ fn show_import_review(
     modal_w: f32,
     diagram_open: bool,
 ) -> Option<bool> {
+    let options = app.engine.svg_options();
     let view_state_id = Id::NULL.with("import-review-diagram-view");
     let focus_row_id = Id::NULL.with("import-review-focus-row");
     let active_views: Vec<ImportView> = ImportView::ALL
         .into_iter()
-        .filter(|v| imported.row_keys.iter().any(|k| k.as_deref().and_then(ImportView::for_field).is_some_and(|(view, _)| view == *v)))
+        .filter(|v| imported.rows.iter().any(|r| r.canonical_field().and_then(ImportView::for_field).is_some_and(|(view, _)| view == *v)))
         .collect();
     let mut active_view =
         ui.data(|d| d.get_temp::<ImportView>(view_state_id)).filter(|v| active_views.contains(v)).or_else(|| active_views.first().copied());
@@ -1543,9 +1838,76 @@ fn show_import_review(
     let mut diagram_toggled = None;
     let label_w = (inner_w * 0.58).min(300.0);
 
+    let (file_indices, calc_indices): (Vec<usize>, Vec<usize>) =
+        (0..imported.rows.len()).partition(|&idx| !imported.rows[idx].calculated);
+
+    let draw_tilt = |ui: &mut Ui| {
+        if let Some(rs) = ref_solve.filter(|rs| rs.tilt.abs() >= TILT_EPS_DEG) {
+            let deg = lang.number(rs.tilt.abs(), 2);
+            let key = if rs.tilt >= 0.0 { "diagram.import.turnedUp" } else { "diagram.import.turnedDown" };
+            ui.add(egui::Label::new(egui::RichText::new(lang.f(key, &[("degrees", &deg)])).size(size::FONT_SMALL).color(t.text)).wrap());
+            ui.add_space(4.0);
+        }
+    };
+
+    let row_id = |idx: usize| Id::NULL.with(("import-review-row", idx));
+    let draw_row = |ui: &mut Ui, idx: usize, view_rows: &[(usize, char, &'static str)], requested_row: Option<usize>| {
+        let row = &imported.rows[idx];
+        let label = source_row_label(app, row);
+        let value = source_row_value_text(app, row);
+        let key = row.canonical_field();
+        let below = row_below_text(app, ref_solve, row, &value);
+        let fid = row_id(idx);
+        let letter_for_active = view_rows.iter().find(|&&(ri, _, _)| ri == idx).map(|&(_, ch, _)| ch);
+        if let Some(ch) = letter_for_active {
+            let mut buf = [0u8; 4];
+            let letter = ch.encode_utf8(&mut buf);
+            let top = ui.cursor().top();
+            bikecraft_ui_kit::widgets::dimension_value_row_below(ui, Some((fid, letter)), &label, &value, below.as_deref(), label_w);
+            if requested_row == Some(idx) {
+                let r = Rect::from_min_max(pos2(ui.min_rect().left(), top), pos2(ui.min_rect().right(), ui.cursor().top()));
+                ui.scroll_to_rect(r, None);
+                ui.memory_mut(|m| m.request_focus(fid));
+            }
+        } else if let Some((other_view, _)) = key.and_then(ImportView::for_field) {
+            let top = ui.cursor().top();
+            bikecraft_ui_kit::widgets::dimension_value_row_below(ui, Some((fid, "·")), &label, &value, below.as_deref(), label_w);
+            if ui.ctx().read_response(fid).is_some_and(|r| r.clicked()) {
+                ui.data_mut(|d| {
+                    d.insert_temp(view_state_id, other_view);
+                    d.insert_temp(focus_row_id, idx);
+                });
+                ui.memory_mut(|m| m.request_focus(fid));
+            }
+            if requested_row == Some(idx) {
+                let r = Rect::from_min_max(pos2(ui.min_rect().left(), top), pos2(ui.min_rect().right(), ui.cursor().top()));
+                ui.scroll_to_rect(r, None);
+                ui.memory_mut(|m| m.request_focus(fid));
+            }
+        } else {
+            bikecraft_ui_kit::widgets::value_row_below(ui, &label, &value, below.as_deref(), label_w);
+        }
+    };
+
+    draw_tilt(ui);
+
     let Some(view) = active_view else {
-        for (label, value) in &imported.rows {
-            bikecraft_ui_kit::widgets::value_row(ui, label, value, label_w);
+        if !file_indices.is_empty() {
+            value_column_heading(ui, lang, t);
+            if let Some(note) = unit_note {
+                ui.add(egui::Label::new(egui::RichText::new(note).size(size::FONT_SMALL).color(t.text_dim)).wrap());
+                ui.add_space(4.0);
+            }
+        }
+        for &idx in &file_indices {
+            draw_row(ui, idx, &[], requested_row);
+        }
+        if !calc_indices.is_empty() {
+            ui.add_space(8.0);
+            bikecraft_ui_kit::widgets::section(ui, lang.t("diagram.import.calculated"));
+            for &idx in &calc_indices {
+                draw_row(ui, idx, &[], requested_row);
+            }
         }
         return None;
     };
@@ -1573,23 +1935,26 @@ fn show_import_review(
         ui.add_space(4.0);
     }
     let view = active_view.unwrap_or(view);
-    let row_id = |idx: usize| Id::NULL.with(("import-review-row", idx));
     let mut view_rows: Vec<(usize, char, &'static str)> = Vec::new();
-    for (idx, key) in imported.row_keys.iter().enumerate() {
-        if let Some((v, diag_key)) = key.as_deref().and_then(ImportView::for_field) {
-            if v == view && !view_rows.iter().any(|(_, _, dk)| *dk == diag_key) {
-                let letter = (b'A' + view_rows.len() as u8) as char;
-                view_rows.push((idx, letter, diag_key));
+    for (idx, row) in imported.rows.iter().enumerate() {
+        if let Some(key) = row.canonical_field() {
+            if let Some((v, diag_key)) = ImportView::for_field(key) {
+                if v == view && !view_rows.iter().any(|(_, _, dk)| *dk == diag_key) {
+                    let letter = (b'A' + view_rows.len() as u8) as char;
+                    view_rows.push((idx, letter, diag_key));
+                }
             }
         }
     }
+    let slot_names: Vec<String> = view_rows.iter().map(|&(idx, _, _)| source_row_label(app, &imported.rows[idx])).collect();
     let slots: Vec<Slot> = view_rows
         .iter()
-        .map(|&(idx, letter, diag_key)| {
+        .enumerate()
+        .map(|(si, &(idx, letter, diag_key))| {
             let fid = row_id(idx);
             Slot {
                 letter,
-                name: imported.rows.get(idx).map_or("", |(l, _)| l.as_str()),
+                name: slot_names.get(si).map_or("", String::as_str),
                 key: diag_key,
                 field: fid,
                 framed: false,
@@ -1602,7 +1967,7 @@ fn show_import_review(
     if !slots.is_empty() {
         let (aspect, height, min_height, state, _) = view.spec_metrics();
         let context = matches!(view, ImportView::FrontWheel | ImportView::RearWheel).then(|| view.label(lang));
-        let room = if modal_w < 440.0 { 0.0 } else { 260.0 };
+        let room = if modal_w < 440.0 { 0.0 } else { ui.clip_rect().height().min(260.0) };
         let chips = import_badges_overlap(lang, view, ui.available_width(), room, &slots);
         let spec = Spec {
             id: view.diagram_id(),
@@ -1615,7 +1980,7 @@ fn show_import_review(
             frame: false,
             context,
             tube_ends: None,
-                tube_hosts: [""; 2],
+            tube_hosts: [""; 2],
             open: diagram_open,
             state,
         };
@@ -1634,45 +1999,33 @@ fn show_import_review(
         ui.add_space(4.0);
     }
 
-    // Show rows belonging to the active diagram view first so their letters
-    // sit right beneath the drawing on phone, followed by all other imported fields.
-    let mut ordered: Vec<usize> = view_rows.iter().map(|&(ri, _, _)| ri).collect();
-    for idx in 0..imported.rows.len() {
-        if !ordered.contains(&idx) {
-            ordered.push(idx);
+    if !file_indices.is_empty() {
+        value_column_heading(ui, lang, t);
+        if let Some(note) = unit_note {
+            ui.add(egui::Label::new(egui::RichText::new(note).size(size::FONT_SMALL).color(t.text_dim)).wrap());
+            ui.add_space(4.0);
+        }
+        let mut ordered_file: Vec<usize> = view_rows.iter().map(|&(ri, _, _)| ri).filter(|ri| file_indices.contains(ri)).collect();
+        for &idx in &file_indices {
+            if !ordered_file.contains(&idx) {
+                ordered_file.push(idx);
+            }
+        }
+        for idx in ordered_file {
+            draw_row(ui, idx, &view_rows, requested_row);
         }
     }
-    for idx in ordered {
-        let (label, value) = &imported.rows[idx];
-        let fid = row_id(idx);
-        let letter_for_active = view_rows.iter().find(|&&(ri, _, _)| ri == idx).map(|&(_, ch, _)| ch);
-        if let Some(ch) = letter_for_active {
-            let mut buf = [0u8; 4];
-            let letter = ch.encode_utf8(&mut buf);
-            let top = ui.cursor().top();
-            bikecraft_ui_kit::widgets::dimension_value_row(ui, Some((fid, letter)), label, value, label_w);
-            if requested_row == Some(idx) {
-                let r = Rect::from_min_max(pos2(ui.min_rect().left(), top), pos2(ui.min_rect().right(), ui.cursor().top()));
-                ui.scroll_to_rect(r, None);
-                ui.memory_mut(|m| m.request_focus(fid));
+    if !calc_indices.is_empty() {
+        ui.add_space(8.0);
+        bikecraft_ui_kit::widgets::section(ui, lang.t("diagram.import.calculated"));
+        let mut ordered_calc: Vec<usize> = view_rows.iter().map(|&(ri, _, _)| ri).filter(|ri| calc_indices.contains(ri)).collect();
+        for &idx in &calc_indices {
+            if !ordered_calc.contains(&idx) {
+                ordered_calc.push(idx);
             }
-        } else if let Some((other_view, _)) = imported.row_keys.get(idx).and_then(|k| k.as_deref()).and_then(ImportView::for_field) {
-            let top = ui.cursor().top();
-            bikecraft_ui_kit::widgets::dimension_value_row(ui, Some((fid, "·")), label, value, label_w);
-            if ui.ctx().read_response(fid).is_some_and(|r| r.clicked()) {
-                ui.data_mut(|d| {
-                    d.insert_temp(view_state_id, other_view);
-                    d.insert_temp(focus_row_id, idx);
-                });
-                ui.memory_mut(|m| m.request_focus(fid));
-            }
-            if requested_row == Some(idx) {
-                let r = Rect::from_min_max(pos2(ui.min_rect().left(), top), pos2(ui.min_rect().right(), ui.cursor().top()));
-                ui.scroll_to_rect(r, None);
-                ui.memory_mut(|m| m.request_focus(fid));
-            }
-        } else {
-            bikecraft_ui_kit::widgets::value_row(ui, label, value, label_w);
+        }
+        for idx in ordered_calc {
+            draw_row(ui, idx, &view_rows, requested_row);
         }
     }
     diagram_toggled
@@ -3058,5 +3411,92 @@ mod tests {
         ] {
             assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
         }
+    }
+
+    #[test]
+    fn import_review_tilt_threshold_and_field_filter() {
+        let ctx = egui::Context::default();
+        let mut app = crate::app::BikeCraftApp::new(&ctx, crate::settings::Settings { lang: Lang::En, ..Default::default() }, false);
+        let mk = |field: &str, value: f64, unit: &str, converted: Option<(&'static str, f64, &'static str)>| SourceRow {
+            field: Some(field.to_owned()),
+            source_key: None,
+            value: serde_json::json!(value),
+            unit: unit.to_owned(),
+            converted,
+            calculated: false,
+        };
+        let reach_row = mk("reach", 382.0, "mm", None);
+        let sa_row = mk("seat_angle", 74.0, "deg", None);
+        let cs_row = mk("chainstay", 420.0, "mm", None);
+        let below = ReferenceSolve { tilt: 0.009, ground: vec![("reach", 382.4), ("seat_angle", 73.37)] };
+        assert_eq!(row_below_text(&app, Some(&below), &reach_row, "382 mm"), None);
+        assert_eq!(row_below_text(&app, Some(&below), &sa_row, "74°"), None);
+
+        let above = ReferenceSolve { tilt: 0.01, ground: vec![("reach", 382.4), ("chainstay", 421.0), ("seat_angle", 73.37)] };
+        assert_eq!(row_below_text(&app, Some(&above), &reach_row, "382 mm").as_deref(), Some("Ground 382.4 mm"));
+        assert_eq!(row_below_text(&app, Some(&above), &reach_row, "382.4 mm"), None);
+        // Lengths never get a second line.
+        assert_eq!(row_below_text(&app, Some(&above), &cs_row, "420 mm"), None);
+        // Seat angle uses the same 1-decimal rule as the Project list (app.value_text).
+        assert_eq!(row_below_text(&app, Some(&above), &sa_row, "74°").as_deref(), Some("Ground 73.4°"));
+        // M1 + MINOR: converted row names its BikeCraft quantity, and Ground is compared
+        // as formatted on screen (590.6 vs 595 keeps Ground; 590.60 vs 590.61 omits Ground).
+        let fc_row = mk("front_center_straight", 595.0, "mm", Some(("front_center", 590.6, "mm")));
+        assert_eq!(row_below_text(&app, Some(&above), &fc_row, "595 mm").as_deref(), Some("Horizontal front-centre 590.6 mm"));
+        let fc_tilted = ReferenceSolve { tilt: -0.2, ground: vec![("front_center", 595.0)] };
+        assert_eq!(
+            row_below_text(&app, Some(&fc_tilted), &fc_row, "595 mm").as_deref(),
+            Some("Horizontal front-centre 590.6 mm · Ground 595 mm")
+        );
+        let fc_same_disp = ReferenceSolve { tilt: -0.2, ground: vec![("front_center", 590.61)] };
+        assert_eq!(
+            row_below_text(&app, Some(&fc_same_disp), &fc_row, "595 mm").as_deref(),
+            Some("Horizontal front-centre 590.6 mm")
+        );
+        // N1: same-field BikeGeoCalc row prefixes the second line with "BikeCraft".
+        let bgc_reach = mk("reach", 390.0, "mm", Some(("reach", 382.0, "mm")));
+        assert_eq!(row_below_text(&app, Some(&below), &bgc_reach, "390 mm").as_deref(), Some("BikeCraft 382 mm"));
+        app.settings.lang = Lang::It;
+        assert_eq!(row_below_text(&app, Some(&above), &reach_row, "382 mm").as_deref(), Some("Suolo 382,4 mm"));
+    }
+
+    #[test]
+    fn import_review_second_line_contrast_meets_aa_in_both_themes() {
+        fn lin(c: u8) -> f64 {
+            let s = f64::from(c) / 255.0;
+            if s <= 0.04045 { s / 12.92 } else { ((s + 0.055) / 1.055).powf(2.4) }
+        }
+        fn lum(c: egui::Color32) -> f64 {
+            0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+        }
+        fn ratio(a: egui::Color32, b: egui::Color32) -> f64 {
+            let (la, lb) = (lum(a), lum(b));
+            (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+        }
+        for dark in [false, true] {
+            for accent in Accent::ALL {
+                let t = Tokens::new(dark, accent);
+                assert!(ratio(t.text_dim, t.panel) >= 4.5, "dark={dark} accent={accent:?} text_dim on panel");
+                assert!(ratio(t.text, t.accent_soft) >= 4.5, "dark={dark} accent={accent:?} text on accent_soft");
+                assert!(ratio(t.text, t.hover) >= 4.5, "dark={dark} accent={accent:?} text on hover");
+            }
+        }
+    }
+
+    #[test]
+    fn import_review_calculated_rows_and_deferred_keys() {
+        for key in [
+            "diagram.import.inFile",
+            "diagram.import.calculated",
+            "diagram.import.chooseRow",
+            "diagram.import.turnedUp",
+            "diagram.import.turnedDown",
+            "diagram.import.oppositeSign",
+        ] {
+            assert!(Lang::ALL.iter().all(|lang| lang.has(key)), "{key} missing in a language");
+        }
+        // French follows the neighbouring formal "vous" used by import.warning.fork and words.rs.
+        assert!(Lang::Fr.t("diagram.import.chooseRow").starts_with("Choisissez"));
+        assert!(Lang::Fr.t("import.warning.fork").contains("vérifiez-les"));
     }
 }

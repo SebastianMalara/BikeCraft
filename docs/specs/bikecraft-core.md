@@ -2,11 +2,13 @@
 
 Decisione del 6 novembre 2026. **CORE-01 definisce il riferimento Python; CORE-02 e CORE-03 sono integrati; CORE-04 è implementato e si trova nella [PR #43](https://github.com/SebastianMalara/BikeCraft/pull/43), in revisione.** [Epic #33](https://github.com/SebastianMalara/BikeCraft/issues/33) · [Contratto del core v1](core-contract-v1.md).
 
+Questo è il registro della decisione. Lo Studio web, il suo Worker e il server Python descritti come piano sono ritirati (revisione `v1.6.1`): oggi l'[app egui](../../apps/bikecraft-egui/README.md) usa il core Rust, nativo e Online, e restano CLI e MCP Python.
+
 ## Decisione e stato
 
 BikeCraft adotterà un nucleo di dominio `bikecraft-core` in Rust, compilabile per uso nativo e WebAssembly. Studio resterà una webapp sopra quel nucleo. SolidCraft resterà il backend CAD, invocato da un adapter nativo per generare file nativi e STEP. Proa è escluso dal piano attuale; non è prevista una sostituzione del framework UI per questa migrazione.
 
-Il [crate Rust e il suo host nativo](core-rust-native.md) implementano le operazioni di dominio e si confrontano con il riferimento Python. Il [Worker WASM di Studio](core-wasm-studio.md) esegue calcoli e anteprime dopo il bootstrap; import CSV e orchestrazione CAD rimangono sul server Python; la geometria CAD è risolta dal core nativo. SolidCraft opera in un processo separato.
+Il [crate Rust e il suo host nativo](core-rust-native.md) implementano le operazioni di dominio e si confrontano con il riferimento Python. L'app egui esegue calcoli e anteprime con il core; l'orchestrazione CAD SolidCraft e FreeCAD resta nella CLI e nell'MCP Python; la geometria CAD è risolta dal core nativo. SolidCraft opera in un processo separato.
 
 La migrazione procede per operazione o famiglia, mantenendo un percorso funzionante durante la transizione.
 
@@ -57,7 +59,8 @@ Switch the default engine only after the release checks pass. Each new operation
 
 - Misurare solve/preview separatamente dall’avvio del processo e dal lavoro CAD: latenza p50/p95, memoria, fixture e hardware. Per WASM includere caricamento iniziale e dimensione del modulo. Non promettere accelerazioni dal solo cambio di linguaggio.
 - Il browser può elaborare l’anteprima senza richieste al solver remoto dopo il caricamento. Questo non equivale automaticamente a un’app distribuibile e completamente offline: pacchetto, risorse, cataloghi e gestione dei file devono superare le prove di CORE-05.
-- SolidCraft resta una dipendenza nativa per gli export CAD.- Se WASM non parte, mostrare uno stato recuperabile. Un eventuale fallback deve rispettare gli stessi contratti/versioni ed essere verificato, non introdurre calcoli differenti senza segnalarlo.
+- SolidCraft resta una dipendenza nativa per gli export CAD.
+- Se WASM non parte, mostrare uno stato recuperabile. Un eventuale fallback deve rispettare gli stessi contratti/versioni ed essere verificato, non introdurre calcoli differenti senza segnalarlo.
 - Applicare la [UX-SOP](studio-ux.md#sop-obbligatoria-per-ogni-modifica-di-studio) a ogni nuova funzione e a ogni passaggio che cambia l’interazione: ingresso nel gruppo corretto, dettagli su richiesta, selezione, errori raggiungibili, tastiera, mobile, zoom e salvataggio/riapertura. Il porting del motore preserva queste proprietà.
 
 ## Collegamenti al backlog funzionale

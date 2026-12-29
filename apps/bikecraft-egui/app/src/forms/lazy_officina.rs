@@ -411,6 +411,9 @@ fn shop_sheets_job(app: &BikeCraftApp, preview: Option<String>) -> Job {
 }
 
 fn tube_sheets_view(ctx: &Ctx, form: &mut Form, report: &Value) {
+    if ctx.lang.has("diagram.tubeSheets.noShopSheet") {
+        form.notes.extend(no_sheet_note(ctx.app, ctx.lang, &super::officina::pack_joints(ctx.app), None, "diagram.tubeSheets.noShopSheet"));
+    }
     let choices: Vec<_> = array(&report["cutlist"]["members"])
         .iter()
         .filter(|row| !array(&row["cuts"]).is_empty())
@@ -535,7 +538,7 @@ fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
         let text = text.trim();
         let Some(qty) = bikecraft_stock::typed_quantity(&field.label, text, unit_mm).filter(|qty| total + qty <= 500) else {
             let message = format!("{}\n{}", field.label, invalid());
-            return Err(app.invalid_panel_field(&field.key, message));
+            return Err(app.mark_panel_field(&field.key, message));
         };
         total += qty;
         hand.push([field.label.clone(), text.to_owned()]);
@@ -543,7 +546,7 @@ fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
     let kerf = typed(app, "kerf")
         .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
         .filter(|value| (0.0..=10.0).contains(value))
-        .ok_or_else(|| app.invalid_panel_field("kerf", invalid()))?;
+        .ok_or_else(|| app.mark_panel_field("kerf", invalid()))?;
     Ok(json!({"kerf_mm": kerf, "hand": hand}))
 }
 
@@ -684,7 +687,7 @@ fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
     for (key, field, unit, [min, max]) in SETUP_FIELDS {
         if let Some(text) = typed(app, key) {
             let v =
-                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.invalid_panel_field(key, invalid()))?;
+                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.mark_panel_field(key, invalid()))?;
             setup[*field] = json!(v);
         }
     }
@@ -1244,7 +1247,7 @@ fn push_pack(ctx: &Ctx, form: &mut Form) {
             Some(Kind::Choice(options)) => options.clone(),
             _ => Vec::new(),
         };
-        form.notes.extend(no_sheet_note(ctx.app, lang, &joints, None));
+        form.notes.extend(no_sheet_note(ctx.app, lang, &joints, None, "officina.noShopSheet"));
     }
     if let Some((done, total)) = pack_progress(ctx.app) {
         let done = done.max(1);

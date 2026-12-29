@@ -458,6 +458,11 @@ fn import_bcad(payload: &Value, resources: &Resources) -> CoreResult<Value> {
         }
     })?;
     let mut result = imported.report;
+    // Keep Studio-only preview fields out of the versioned import reports.
+    result
+        .as_object_mut()
+        .expect("BCAD report")
+        .shift_remove("file_values");
     result["document"] = imported.document;
     Ok(result)
 }
@@ -485,12 +490,16 @@ fn import_csv(payload: &Value, resources: &Resources) -> CoreResult<Value> {
             .map_err(|error| {
                 CoreError::new("import_csv_input", "/payload/csv_text", error.message)
             })?;
-    // The Studio report also includes this convenience field. The versioned
-    // host import contract uses the original Python recipe report.
+    // The versioned host import contract uses the original Python recipe report.
     result
         .as_object_mut()
         .expect("CSV report")
         .shift_remove("imported_fields");
+    for row in result["results"].as_array_mut().expect("CSV result rows") {
+        row.as_object_mut()
+            .expect("CSV result row")
+            .shift_remove("source_values");
+    }
     Ok(result)
 }
 

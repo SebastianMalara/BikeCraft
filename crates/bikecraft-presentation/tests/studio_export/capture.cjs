@@ -59,7 +59,7 @@ function freePort() {
 }
 
 async function serve() {
-  if (/^https?:\/\//.test(source)) return {url:new URL("./", source).href};
+  if (/^https?:\/\//.test(source)) return {url:source};
   const bundle = path.resolve(source);
   const port = await freePort();
   const child = spawn(process.execPath, [path.join(bundle, "serve-static.mjs"), "--root", bundle, "--port", String(port)],

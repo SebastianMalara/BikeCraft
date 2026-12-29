@@ -55,6 +55,24 @@ pub fn step_label(lang: Lang, step: &Step) -> (String, &'static str) {
     if step.detail.is_empty() { (label.to_string(), icon) } else { (format!("{label} {}", step.detail), icon) }
 }
 
+/// `(bikecraft_field, json_key, sign)` for BikeGeoCalc JSON files where the file holds a direct number.
+/// `sign` is `-1.0` where BikeCraft stores the opposite sign convention (`stemAngle`, `saddleAngle`).
+const BIKEGEOCALC_JSON_FIELDS: &[(&str, &str, f64)] = &[
+    ("reach", "reach", 1.0),
+    ("stack", "stack", 1.0),
+    ("head_angle", "headTubeAngle", 1.0),
+    ("head_length", "headTubeLength", 1.0),
+    ("seat_angle", "seatTubeAngle", 1.0),
+    ("seat_length", "seatTubeCenterToTop", 1.0),
+    ("chainstay", "chainStayLength", 1.0),
+    ("bb_drop", "bottomBracketDrop", 1.0),
+    ("wheel_radius", "wheelRadius", 1.0),
+    ("stem_length_mm", "stemLength", 1.0),
+    ("spacer_stack_mm", "headsetSpacersStack", 1.0),
+    ("stem_angle_deg", "stemAngle", -1.0),
+    ("saddle_tilt_deg", "saddleAngle", -1.0),
+];
+
 /// "Opened: name", with the space French puts before a colon.
 pub fn opened_notice(lang: Lang, name: &str) -> String {
     let space = if lang == Lang::Fr { " " } else { "" };
@@ -109,16 +127,73 @@ pub enum CsvPreset {
     File(String, Value),
 }
 
+/// Cached ground reference readings for one import review document.
+#[derive(Clone, Debug)]
+pub struct ReferenceSolve {
+    /// Signed `frame_head_angle - ground_head_angle`: positive means front sits higher on ground.
+    pub tilt: f64,
+    pub ground: Vec<(&'static str, f64)>,
+}
+
+/// Cache key inside one open review's [`ImportRefCache`].
+/// Preset and file-unit changes always construct a new `ImportReview`, so row index,
+/// display units and language uniquely identify a solve within the review.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct RefKey {
+    pub row: Option<usize>,
+    pub units: crate::settings::Units,
+    pub lang: Lang,
+}
+
+/// Review-scoped reference-solve cache: owned by [`ImportReview`], borrowed on hit
+/// without cloning documents, stores both successes and failures, dropped on close.
+#[derive(Clone, Debug, Default)]
+pub struct ImportRefCache {
+    entries: std::collections::HashMap<RefKey, (Value, Result<ReferenceSolve, String>)>,
+    /// Number of actual `solve_reference` calls performed for this review.
+    pub solves: usize,
+}
+
+impl ImportRefCache {
+    pub fn get(&self, key: &RefKey, doc: &Value) -> Option<&Result<ReferenceSolve, String>> {
+        self.entries.get(key).and_then(|(cached_doc, res)| (cached_doc == doc).then_some(res))
+    }
+
+    pub fn insert(&mut self, key: RefKey, doc: Value, res: Result<ReferenceSolve, String>) {
+        self.entries.insert(key, (doc, res));
+    }
+}
+
+/// One numeric or text dimension reported by an import source, formatted at draw time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SourceRow {
+    pub field: Option<String>,
+    /// File property key (e.g. `FORK0L`), when the source has one.
+    pub source_key: Option<String>,
+    /// Raw file value and unit (e.g. `380.0`, `"mm"`), never replaced with normalized omissions.
+    pub value: Value,
+    pub unit: String,
+    /// Converted BikeCraft measure `(field, value, unit)` when `value` was converted.
+    pub converted: Option<(&'static str, f64, &'static str)>,
+    /// `true` when calculated by BikeCraft rather than read verbatim from the file.
+    pub calculated: bool,
+}
+
+impl SourceRow {
+    /// Canonical geometry field used to link diagram letters and ground readings.
+    pub fn canonical_field(&self) -> Option<&str> {
+        self.converted.map(|(f, _, _)| f).or(self.field.as_deref())
+    }
+}
+
 /// One model (row) of a CSV import.
 pub struct CsvModel {
     /// Zero-based data row after the header.
     pub row: usize,
     pub name: String,
     pub document: Value,
-    /// (label, value) of the imported dimensions.
-    pub rows: Vec<(String, String)>,
-    /// Raw geometry field key corresponding to each entry in `rows`.
-    pub row_keys: Vec<Option<String>>,
+    /// Source dimensions read from the CSV row (including explicit zeros).
+    pub rows: Vec<SourceRow>,
 }
 
 impl CsvModel {
@@ -183,10 +258,8 @@ impl CsvImport {
 pub struct Imported {
     pub document: Value,
     pub name: String,
-    /// (label, value) of the dimensions read from the source.
-    pub rows: Vec<(String, String)>,
-    /// Raw geometry field key corresponding to each entry in `rows`.
-    pub row_keys: Vec<Option<String>>,
+    /// Source dimensions reported by the importer, formatted at draw time.
+    pub rows: Vec<SourceRow>,
     pub notes: Vec<String>,
 }
 
@@ -196,6 +269,14 @@ pub struct ImportReview {
     /// File name or link.
     pub file: String,
     pub result: Result<Imported, String>,
+    /// Translated engine error when reading succeeded but solving failed.
+    pub solve_error: Option<String>,
+    /// Disabled button's refusal when it names a different row than the previewed row.
+    pub button_error: Option<String>,
+    /// Non-error disabled reason announced politely (e.g. `Choose at least one row.`).
+    pub reason_status: Option<String>,
+    /// Borrowed per-review reference-solve cache; dropped when the review closes.
+    pub ref_cache: ImportRefCache,
 }
 
 impl ImportReview {
@@ -211,6 +292,13 @@ struct FileRequest {
     panel: Option<(u64, u64, String, std::collections::BTreeMap<String, String>)>,
 }
 
+/// The places of a form's checkboxes and lists, which are its places in the draft too.
+pub(crate) fn picks(fields: &[crate::forms::Field]) -> Vec<usize> {
+    use crate::forms::Kind;
+    let pick = |f: &crate::forms::Field| matches!(f.kind, Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_));
+    fields.iter().enumerate().filter_map(|(i, f)| pick(f).then_some(i)).collect()
+}
+
 /// The one parameter panel (§3.7 rule 7): which command it shows and its draft.
 #[derive(Default)]
 pub struct ParamPanel {
@@ -223,6 +311,8 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
+    /// The places in `draft` of the checkboxes and lists ([`picks`]).
+    pub(crate) picks: Vec<usize>,
     /// The box the action under way says its refusal is about.
     aim: Option<usize>,
     /// The keys of the boxes changed for the press that was last refused.
@@ -260,6 +350,9 @@ pub struct ParamPanel {
     /// Where the keyboard was once a refusal waiting for its words had settled.
     given: Option<Option<egui::Id>>,
     pub sizes: Option<Box<crate::size_run::Editor>>,
+    pub(crate) special_preview: Option<Box<crate::forms::telaio::SpecialPreview>>,
+    pub(crate) special_schedule: Option<crate::forms::telaio::SpecialSchedule>,
+    pub(crate) special_flush: bool,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
     preview_detail: String,
@@ -275,6 +368,7 @@ impl ParamPanel {
     }
 
     fn clear_error(&mut self) {
+        crate::forms::studi::answered(&mut self.sel);
         self.error = None;
         self.error_field = None;
         self.failed = None;
@@ -300,7 +394,9 @@ impl ParamPanel {
             return self.error_field.is_some_and(changed) || self.cmd == "mass" && self.draft_keys.iter().enumerate().any(left_out);
         }
         let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
-        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube")) {
+        // A lever's length is the distance between its two ends: it has no box of its own.
+        let length = |r: &bikecraft_core::Refusal| r.words.as_ref().is_some_and(|w| w[0].ends_with(":lever_length"));
+        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube") || length(r)) {
             return true;
         }
         let Some(refusal) = data else {
@@ -1015,32 +1111,12 @@ impl BikeCraftApp {
         if p.error.is_none() {
             return;
         }
-        let gone = p.draft == p.draft_base || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
-        if let Some(p) = self.panel_mut().filter(|_| gone) {
+        // A changed list or tick is not judged either: the next press says it again if
+        // it is still true.
+        let picked = p.picks.iter().any(|&i| old.get(i) != p.draft.get(i));
+        if picked || p.draft == p.draft_base || p.about(&old) {
             p.clear_error();
         }
-    }
-
-    /// For a checkbox or a list changed with a refusal up, which can leave boxes unused:
-    /// whether the next press would still give that refusal. `None` for any other edit,
-    /// and for the panels that are not judged by [`crate::forms::apply_with_focus`].
-    fn still_refused(&self, old: &[String]) -> Option<bool> {
-        let p = self.panel()?;
-        let elsewhere = p.sizes.is_some() || p.study.is_some() || p.drive.is_some() || matches!(p.cmd, "special" | "from_catalog");
-        if elsewhere || !crate::forms::has_form(p.cmd) || crate::forms::tubi::plan::family(p.cmd).is_some() {
-            return None;
-        }
-        let said = &p.failed.as_ref()?.text;
-        let form = self.form()?;
-        let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
-            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
-        });
-        // A window that works by its own button is not judged by Apply either.
-        if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
-            return None;
-        }
-        let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
-        Some(matches!(answer, Err((_, again)) if again == *said))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.
@@ -1212,6 +1288,9 @@ impl BikeCraftApp {
     /// there is one, else the host's own text.
     pub fn host_error(&self, e: &HostError) -> String {
         let lang = self.lang();
+        if e.message == "Special frame variant does not match its reference topology" {
+            return lang.t("extraTube.fixedFile").into();
+        }
         // A file with a field the app does not know: the parser's sentence is
         // English, so only the field's name is kept.
         if let Some(field) = e.message.split_once("unknown field `").and_then(|(_, rest)| rest.split('`').next()) {
@@ -1232,7 +1311,7 @@ impl BikeCraftApp {
     }
 
     /// The engine refusing a whole project, outside any panel.
-    fn project_error(&self, fail: &Fail) -> String {
+    pub(crate) fn project_error(&self, fail: &Fail) -> String {
         let text = crate::forms::localize_refusal(self, fail).1;
         let lang = self.lang();
         // No form holds the values "these values" would mean.
@@ -1663,6 +1742,7 @@ impl BikeCraftApp {
         }
         let form = self.form();
         let transient = form.as_ref().is_some_and(|form| form.transient_draft);
+        let picks = form.as_ref().map_or_else(Vec::new, |form| picks(&form.fields));
         // Chain or belt: what was typed for the other mode is no edit now; keep it for the way back.
         let mut kept = Vec::new();
         if let (Some(p), Some(form)) = (self.panel().filter(|p| p.cmd == "chain"), &form) {
@@ -1699,9 +1779,13 @@ impl BikeCraftApp {
                 d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
             }
             p.transient_draft = transient;
+            p.picks = picks;
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
+            p.special_preview = None;
+            p.special_schedule = None;
+            p.special_flush = false;
             for (i, text) in kept {
                 p.draft[i] = text;
             }
@@ -2369,6 +2453,10 @@ impl BikeCraftApp {
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.note_press();
+            // Dropping a refusal answers it (a change of language does).
+            if e.is_none() && p.error.is_some() {
+                crate::forms::studi::answered(&mut p.sel);
+            }
             p.error = e;
             p.error_field = field;
             p.failed = fail;
@@ -2377,7 +2465,7 @@ impl BikeCraftApp {
     }
 
     /// A failure in the panel's language, and the form field it names.
-    fn worded(&self, fail: Option<&Fail>) -> (Option<usize>, Option<String>) {
+    pub(crate) fn worded(&self, fail: Option<&Fail>) -> (Option<usize>, Option<String>) {
         let Some(fail) = fail else { return (None, None) };
         let (named, error) = crate::forms::localize_refusal(self, fail);
         let field = named.and_then(|key| self.form().and_then(|form| form.fields.iter().position(|f| f.key == key)));
@@ -2405,7 +2493,8 @@ impl BikeCraftApp {
         let lang = self.lang();
         // The shoe sentence loads with the drawings: look before asking for it.
         let shoes = lang.has("diagram.shoes.err_bounds") && said == lang.t("diagram.shoes.err_bounds");
-        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs")
+        // Steering names every box it refuses; what names none is about a group or the frame.
+        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs") || self.panel().is_some_and(|p| p.cmd == "steering")
     }
 
     /// The box to mark when neither the rule nor the form names one.
@@ -3707,22 +3796,6 @@ impl BikeCraftApp {
         if has("road") { "road".into() } else { self.starters.first().map_or_else(|| "blank".into(), |s| s.0.clone()) }
     }
 
-    /// A field's label as Studio's import review names it.
-    fn import_field(&self, field: &str) -> String {
-        import_label(self.lang(), field)
-    }
-
-    fn quantity(&self, value: &Value, unit: &str) -> String {
-        let lang = self.lang();
-        let units = self.settings.units;
-        match (value.as_f64(), unit) {
-            (Some(v), "deg") => format!("{}°", lang.number(v, 2)),
-            (Some(v), "mm") => format!("{} {}", units.format(v, lang), units.suffix()),
-            (Some(v), u) => format!("{} {u}", lang.number(v, 3)),
-            (None, _) => value.as_str().unwrap_or("—").to_string(),
-        }
-    }
-
     /// Import a `.bcad` text over `preset` and show the review.
     pub fn review_bcad(&mut self, file: String, text: String, preset: String) {
         let lang = self.lang();
@@ -3740,12 +3813,47 @@ impl BikeCraftApp {
             let report = &import.report;
             let mapped = report["mapped_fields"].as_array().into_iter().flatten();
             let mut rows = Vec::new();
-            let mut row_keys = Vec::new();
+            let file_values = &report["file_values"];
             for m in mapped {
                 let field = m["field"].as_str().unwrap_or("");
-                let label = lang.f("import.pair", &[("label", &self.import_field(field)), ("value", m["key"].as_str().unwrap_or(""))]);
-                rows.push((label, self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
-                row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+                let key_name = m["key"].as_str().unwrap_or("");
+                let unit = m["unit"].as_str().unwrap_or("");
+                let is_fork_axial = field == "fork_length" && matches!(key_name, "FORK0L" | "FORK1L" | "FORK2L");
+                let is_front_centre = field == "front_center" && key_name == "FCD textfield";
+                if let Some(raw_val) = file_values.get(key_name) {
+                    if let Some(conv) = m["value"].as_f64() {
+                        if is_fork_axial {
+                            rows.push(SourceRow {
+                                field: Some("fork_axial_length".to_owned()),
+                                source_key: Some(key_name.to_owned()),
+                                value: raw_val.clone(),
+                                unit: unit.to_owned(),
+                                converted: Some(("fork_length", conv, "mm")),
+                                calculated: false,
+                            });
+                            continue;
+                        }
+                        if is_front_centre {
+                            rows.push(SourceRow {
+                                field: Some("front_center_straight".to_owned()),
+                                source_key: Some(key_name.to_owned()),
+                                value: raw_val.clone(),
+                                unit: unit.to_owned(),
+                                converted: Some(("front_center", conv, "mm")),
+                                calculated: false,
+                            });
+                            continue;
+                        }
+                    }
+                }
+                rows.push(SourceRow {
+                    field: (!field.is_empty()).then(|| field.to_owned()),
+                    source_key: (!key_name.is_empty()).then(|| key_name.to_owned()),
+                    value: m["value"].clone(),
+                    unit: unit.to_owned(),
+                    converted: None,
+                    calculated: false,
+                });
             }
             let preset_name = self.starters.iter().find(|s| s.0 == preset).map_or(preset.clone(), |s| s.1.clone());
             let mut notes = vec![lang.f(
@@ -3765,13 +3873,20 @@ impl BikeCraftApp {
                 name: lang.f("import.projectBCAD", &[("version", &version), ("name", &name)]),
                 document: import.document,
                 rows,
-                row_keys,
                 notes,
             }
         });
         // A file arriving is an attempt: the same refusal twice is said twice.
         self.announcements.retry();
-        self.import_review = Some(ImportReview { source: ImportSource::Bcad { text, preset, refused }, file, result });
+        self.import_review = Some(ImportReview {
+            source: ImportSource::Bcad { text, preset, refused },
+            file,
+            result,
+            solve_error: None,
+            button_error: None,
+            reason_status: None,
+            ref_cache: ImportRefCache::default(),
+        });
     }
 
     fn worded_now(&self) -> Worded {
@@ -3801,12 +3916,52 @@ impl BikeCraftApp {
     /// Import a geometry-calculator file or link and show the review.
     pub fn review_bikegeocalc(&mut self, source: bikegeocalc::Source, file: String, text: &str) {
         let result = bikegeocalc::import(source, text, self.engine.resources()).map_err(|e| self.host_error(&e)).map(|r| {
+            // S2: parse the raw JSON only after the importer succeeds, matching core trim + BOM order.
+            let raw_json: Option<serde_json::Map<String, Value>> = (source == bikegeocalc::Source::File)
+                .then(|| {
+                    serde_json::from_str::<Value>(text.trim().trim_start_matches('\u{feff}'))
+                        .ok()
+                        .and_then(|v| v.as_object().cloned())
+                })
+                .flatten();
             let mut rows = Vec::new();
-            let mut row_keys = Vec::new();
-            for m in ["read", "derived"].iter().flat_map(|k| r[*k].as_array().cloned().unwrap_or_default()) {
-                let field = m["field"].as_str().unwrap_or("");
-                rows.push((self.import_field(field), self.quantity(&m["value"], m["unit"].as_str().unwrap_or(""))));
-                row_keys.push((!field.is_empty()).then(|| field.to_owned()));
+            for (is_calc, k) in [(false, "read"), (true, "derived")] {
+                for m in r[k].as_array().cloned().unwrap_or_default() {
+                    let field = m["field"].as_str().unwrap_or("");
+                    let unit = m["unit"].as_str().unwrap_or("");
+                    let direct = if is_calc {
+                        BIKEGEOCALC_JSON_FIELDS.iter().find(|&&(f, _, _)| f == field).and_then(|&(f, jk, sign)| {
+                            raw_json
+                                .as_ref()?
+                                .get(jk)
+                                .and_then(Value::as_f64)
+                                .filter(|v| v.is_finite())
+                                .map(|v| (f, jk, sign, v))
+                        })
+                    } else {
+                        None
+                    };
+                    if let Some((f, jk, sign, raw_val)) = direct {
+                        let derived_val = m["value"].as_f64().unwrap_or(raw_val * sign);
+                        rows.push(SourceRow {
+                            field: Some(f.to_owned()),
+                            source_key: Some(jk.to_owned()),
+                            value: serde_json::json!(raw_val),
+                            unit: unit.to_owned(),
+                            converted: Some((f, derived_val, if unit == "deg" { "deg" } else { "mm" })),
+                            calculated: false,
+                        });
+                    } else {
+                        rows.push(SourceRow {
+                            field: (!field.is_empty()).then(|| field.to_owned()),
+                            source_key: None,
+                            value: m["value"].clone(),
+                            unit: unit.to_owned(),
+                            converted: None,
+                            calculated: is_calc,
+                        });
+                    }
+                }
             }
             let lang = self.lang();
             let mut notes = Vec::new();
@@ -3814,9 +3969,18 @@ impl BikeCraftApp {
                 notes.push(lang.f("bikegeocalc.defaultRim", &[("diameter", &format!("{bsd:.0}"))]));
             }
             let name = bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string();
-            Imported { document: r["document"].clone(), name, rows, row_keys, notes }
+            Imported { document: r["document"].clone(), name, rows, notes }
         });
-        self.import_review = Some(ImportReview { source: ImportSource::Bikegeocalc, file, result });
+        self.announcements.retry();
+        self.import_review = Some(ImportReview {
+            source: ImportSource::Bikegeocalc,
+            file,
+            result,
+            solve_error: None,
+            button_error: None,
+            reason_status: None,
+            ref_cache: ImportRefCache::default(),
+        });
     }
 
     /// Read a CSV text with its preset and units and show the review: every row
@@ -3836,16 +4000,22 @@ impl BikeCraftApp {
                 .flatten()
                 .map(|r| {
                     let row = r["row"].as_u64().unwrap_or(0) as usize;
-                    let geometry = &r["document"]["geometry"];
+                    let source_values = &r["source_values"];
                     CsvModel {
                         row,
                         name: bikecraft_host::project::name(&r["document"]).unwrap_or("").to_string(),
                         document: r["document"].clone(),
                         rows: fields
                             .iter()
-                            .map(|f| (self.import_field(f), self.quantity(&geometry[f.as_str()], if angle(f) { "deg" } else { "mm" })))
+                            .map(|f| SourceRow {
+                                field: Some(f.clone()),
+                                source_key: None,
+                                value: source_values.get(f.as_str()).cloned().unwrap_or(Value::Null),
+                                unit: if angle(f) { "deg" } else { "mm" }.to_owned(),
+                                converted: None,
+                                calculated: false,
+                            })
                             .collect(),
-                        row_keys: fields.iter().map(|f| Some(f.clone())).collect(),
                     }
                 })
                 .collect();
@@ -3877,22 +4047,25 @@ impl BikeCraftApp {
             notes
         });
         let result = result.map(|notes| self.csv_imported(&csv, notes));
-        self.import_review = Some(ImportReview { source: ImportSource::Csv(Box::new(csv)), file, result });
+        self.announcements.retry();
+        self.import_review = Some(ImportReview {
+            source: ImportSource::Csv(Box::new(csv)),
+            file,
+            result,
+            solve_error: None,
+            button_error: None,
+            reason_status: None,
+            ref_cache: ImportRefCache::default(),
+        });
     }
 
     /// The review's dimensions and title for the shown model of a CSV import.
     fn csv_imported(&self, csv: &CsvImport, notes: Vec<String>) -> Imported {
         let lang = self.lang();
         let Some(model) = csv.models.get(csv.shown) else {
-            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), row_keys: Vec::new(), notes };
+            return Imported { document: Value::Null, name: String::new(), rows: Vec::new(), notes };
         };
-        Imported {
-            name: model.label(lang),
-            document: model.document.clone(),
-            rows: model.rows.clone(),
-            row_keys: model.row_keys.clone(),
-            notes,
-        }
+        Imported { name: model.label(lang), document: model.document.clone(), rows: model.rows.clone(), notes }
     }
 
     /// Show another row of the CSV import under review.
@@ -4165,6 +4338,9 @@ impl BikeCraftApp {
             self.prompt = Some(Prompt::Quit);
         }
         self.dialog_focus.begin(&ctx);
+        // The size run's reason moves between two places, on top of a held box: a third pass there only.
+        let passes = if self.panel().is_some_and(|p| p.sizes.is_some()) { 3 } else { 2 };
+        ctx.options_mut(|o| o.max_passes = std::num::NonZeroUsize::new(passes).expect("not zero"));
         self.pump(&ctx);
         #[cfg(target_os = "macos")]
         if let Some(m) = &self.menu {

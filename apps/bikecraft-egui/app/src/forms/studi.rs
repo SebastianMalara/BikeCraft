@@ -8,11 +8,22 @@ use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel
 use crate::{app::BikeCraftApp, engine, form_ui::WINDOW_APPLY};
 
 const APPLY_PROJECT: &str = "apply_project";
+const OPEN_ROAD: &str = "tandem.open_road";
 pub(crate) const SOURCE: &str = "study.source";
 const PRESET: &str = "preset";
 const PROJECT: &str = "project";
 const CONFIG: &str = "configuration";
 const POWER_PREVIEW: &str = "study.preview.project";
+/// Set once the refusal of the candidate in [`POWER_PREVIEW`] is answered: its sentence went with it.
+const ANSWERED: &str = "study.preview.answered";
+
+/// The panel's refusal goes: a support that was tried and not kept has nothing left to say.
+pub(crate) fn answered(sel: &mut std::collections::BTreeMap<String, String>) {
+    if sel.contains_key(POWER_PREVIEW) {
+        sel.insert(ANSWERED.into(), String::new());
+    }
+}
+
 const SAVED: &str = "diagram.studies.saved";
 const KEPT_BROKEN: &str = "diagram.studies.keptBroken";
 const PROJECT_STUDIES: &[&str] = &["long_john", "longtail", "tandem"];
@@ -564,12 +575,23 @@ thread_local! {
     // Forms rebuild for rendering and dirty checks. One cached report keeps
     // those reads from rerunning the solver, including on an unsupported frame.
     static PREVIEW: RefCell<Option<CachedPreview>> = const { RefCell::new(None) };
+    // The motor as kept, while a support that is not kept is being looked at.
+    static KEPT: RefCell<Option<CachedPreview>> = const { RefCell::new(None) };
 }
 
 fn preview(ctx: &Ctx, study: Study, inputs: &Value) -> Result<Rc<Preview>, String> {
+    preview_in(&PREVIEW, ctx, study, inputs)
+}
+
+fn preview_in(
+    slot: &'static std::thread::LocalKey<RefCell<Option<CachedPreview>>>,
+    ctx: &Ctx,
+    study: Study,
+    inputs: &Value,
+) -> Result<Rc<Preview>, String> {
     let revision = ctx.app.doc().history.revision();
     let source = study.source(ctx);
-    PREVIEW.with_borrow_mut(|cache| {
+    slot.with_borrow_mut(|cache| {
         if let Some(hit) = cache.as_ref().filter(|hit| {
             hit.revision == revision && hit.study == study && hit.source == source && hit.lang == ctx.lang && hit.inputs == *inputs
         }) {
@@ -764,6 +786,15 @@ const POWER_LETTERS: [(&str, char); 14] = [
 
 fn build(ctx: &Ctx, study: Study) -> Form {
     let mut form = Form { window: true, ..Form::default() };
+    if study == Study::Tandem && engine::geometry(&ctx.app.doc().document)["tandem_variant"].is_string() {
+        form.diagram = Some("special_tandem");
+        form.read_only = true;
+        form.notes.push(study_text(ctx.lang, "diagram.tandem.completed", "tandem.study.help").into());
+        if ctx.lang.has("diagram.tandem.openRoad") {
+            form.push(Field::new(OPEN_ROAD, ctx.t("diagram.tandem.openRoad"), Kind::Button, ""));
+        }
+        return form;
+    }
     let inputs = study.inputs(ctx);
     if study == Study::Longtail {
         form.push(
@@ -778,19 +809,30 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             .behaviour(Behaviour::Selector),
         );
     }
+    // Once the refusal of a support that was not kept is answered, what the window says of
+    // the support is of the motor the project keeps. Asked before the candidate's own
+    // solve, so that the engine's last failure stays the candidate's.
+    let kept = (study == Study::Power && ctx.sel.contains_key(ANSWERED)).then(|| {
+        let mut sel = ctx.sel.clone();
+        sel.remove(POWER_PREVIEW);
+        let ctx = Ctx { sel: &sel, ..*ctx };
+        let inputs = study.inputs(&ctx);
+        // A solved motor names its support, the solver's own before any Save; a refused one
+        // has only what was saved, which may be nothing.
+        let mount = |config: &Value| config["battery_mount"].as_str().unwrap_or_default().to_owned();
+        match preview_in(&KEPT, &ctx, study, &inputs) {
+            Ok(solved) => (mount(&solved.result[CONFIG]), None),
+            Err(e) => (mount(&inputs[CONFIG]), Some(ctx.app.engine.failure(e))),
+        }
+    });
     let solved = preview(ctx, study, &inputs);
+    let kept = kept.filter(|_| solved.is_err());
     let shown_error = ctx.app.panel().and_then(|p| p.error.as_ref());
     let mut initial_study_error = None;
-    if let Err(error) = &solved {
-        if study == Study::Power {
-            let message = engine_error(ctx, error);
-            if shown_error != Some(&message) {
-                form.notes.push(message);
-            }
-        } else {
-            initial_study_error = Some(form.fields.len());
-            form.info("study.error", "", String::new());
-        }
+    // The motor says its own at the end, when the boxes it names are built.
+    if solved.is_err() && study != Study::Power {
+        initial_study_error = Some(form.fields.len());
+        form.info("study.error", "", String::new());
     }
     // The motor's readings are not shown beside an error: they would be the last good ones.
     let stale = study == Study::Power && shown_error.is_some();
@@ -869,7 +911,9 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 Study::Tandem => result["frame_connectivity"].is_object(),
                 _ => true,
             };
-            form.push(Field::new(APPLY_PROJECT, ctx.t("special.catalog.applyConfiguration"), Kind::Button, "").enabled(eligible));
+            form.push(Field::new(APPLY_PROJECT, study_text(ctx.lang, "diagram.study.applyFrame", "special.catalog.applyConfiguration"), Kind::Button, "")
+                .hint(study_text(ctx.lang, "diagram.study.applyFrameHelp", "special.catalog.applyConfiguration"))
+                .enabled(eligible));
         } else if study == Study::Longtail {
             form.notes.push(ctx.t("study.longtailFrameOnly"));
         }
@@ -923,20 +967,23 @@ fn build(ctx: &Ctx, study: Study) -> Form {
             // Picking a support checks it at once, with the other typed values (`instant`).
             let mount = config["battery_mount"].as_str().unwrap_or_default();
             let mut options = mounts.iter().map(|(value, text)| ((*value).to_owned(), ctx.t(text))).collect::<Vec<_>>();
-            let offered = mounts.iter().any(|(value, _)| *value == mount);
-            let invalid_host = solved.as_ref().err().is_some_and(|error| error.contains("rear rack") || error.contains("down tube"));
-            if invalid_host || !offered {
-                // Keep an invalid saved mount visible and repairable after a frame change.
-                let fallback = if mount == "rear_rack" { ctx.t("special.power.rackError") } else { ctx.t("power.noDownTube") };
-                if !offered {
-                    let label =
-                        if ctx.lang.has("diagram.pu.unavailableMount") { ctx.t("diagram.pu.unavailableMount") } else { fallback.clone() };
-                    options.push((mount.to_owned(), label.to_owned()));
-                }
-                let repair = if ctx.lang.has("diagram.pu.repairMount") { ctx.t("diagram.pu.repairMount") } else { fallback };
-                if shown_error.is_none() {
-                    form.notes.push(repair.to_owned());
-                }
+            let offered = |mount: &str| mounts.iter().any(|(value, _)| *value == mount);
+            let fallback = |mount: &str| if mount == "rear_rack" { ctx.t("special.power.rackError") } else { ctx.t("power.noDownTube") };
+            // Keep an invalid saved mount visible and repairable after a frame change.
+            if !offered(mount) {
+                let label =
+                    if ctx.lang.has("diagram.pu.unavailableMount") { ctx.t("diagram.pu.unavailableMount") } else { fallback(mount) };
+                options.push((mount.to_owned(), label.to_owned()));
+            }
+            let (spoken, refused) = match &kept {
+                Some((mount, fail)) => (mount.as_str(), fail.as_ref().map(|fail| &fail.text)),
+                None => (mount, solved.as_ref().err()),
+            };
+            let invalid_host = refused.is_some_and(|error| error.contains("rear rack") || error.contains("down tube"));
+            // With no support named there is none saved to repair; the reason is said below.
+            if !spoken.is_empty() && (invalid_host || !offered(spoken)) && shown_error.is_none() {
+                let repair = if ctx.lang.has("diagram.pu.repairMount") { ctx.t("diagram.pu.repairMount") } else { fallback(spoken) };
+                form.notes.push(repair.to_owned());
             }
             let mut choice = ctx.choice("battery_mount", "power.mount", options, mount).behaviour(Behaviour::Instant);
             if mount == "none" {
@@ -968,7 +1015,23 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         // After "study.saved", which took `line_row`.
         form.fields[line_row + 1] = line;
     }
-    form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
+    let save = if study == Study::Power {
+        Field::new(WINDOW_APPLY, ctx.t("power.study.save"), Kind::Button, "")
+    } else {
+        Field::new(WINDOW_APPLY, study_text(ctx.lang, "diagram.study.save", "apply"), Kind::Button, "")
+            .hint(study_text(ctx.lang, "diagram.study.saveHelp", "apply"))
+    };
+    form.push(save);
+    if let (Study::Power, Err(error), None) = (study, &solved, shown_error) {
+        // What a support that was not kept is refused for goes with that refusal.
+        let note = match &kept {
+            Some((_, fail)) => fail.as_ref().map(|fail| engine_words(ctx, &form, fail)),
+            None => Some(engine_error(ctx, &form, error)),
+        };
+        if let Some(note) = note {
+            form.notes.insert(0, note);
+        }
+    }
     if let Some(why) = kept_line.then(|| ctx.app.doc().study_kept.as_deref()).flatten().and_then(|fail| kept_why(ctx.app, &form, fail)) {
         form.fields[line_row].label = outcome(ctx.lang, KEPT_BROKEN, Some(&why));
     }
@@ -1013,14 +1076,20 @@ fn has_down_tube(doc: &Value) -> bool {
     engine::geometry(doc)["topology"]["omit_down_tube"] != true
 }
 
-/// The engine words the study window shows; the rest pass through unchanged.
-fn engine_error(ctx: &Ctx, error: &str) -> String {
-    if error.contains("down tube is absent") {
+/// The engine's refusal as the motor window words it. A box is named from `form`, the
+/// one being built or pressed: building another here would build this window inside itself.
+fn engine_error(ctx: &Ctx, form: &Form, error: &str) -> String {
+    engine_words(ctx, form, &ctx.app.engine.failure(error.to_owned()))
+}
+
+/// [`engine_error`] for a failure already taken from the engine.
+fn engine_words(ctx: &Ctx, form: &Form, fail: &crate::engine::Fail) -> String {
+    if fail.text.contains("down tube is absent") {
         ctx.t("power.noDownTube")
-    } else if error.contains("requires a configured rear rack") {
+    } else if fail.text.contains("requires a configured rear rack") {
         ctx.t("special.power.rackError")
     } else {
-        error.to_owned()
+        super::localize_refusal_in(ctx.app, fail, Some(form)).1
     }
 }
 
@@ -1123,7 +1192,7 @@ fn edited_only(mut saved: Value, shown: &Value, edited: &[String]) -> Value {
     saved
 }
 
-fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result<Value, String> {
+fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Value {
     let mut inputs = study.inputs(ctx);
     if study != Study::Longtail {
         // A stored study that fails keeps its configuration, so an edit can repair it.
@@ -1162,18 +1231,52 @@ fn edited_inputs(ctx: &Ctx, study: Study, edits: Vec<(&Field, Value)>) -> Result
             }
         }
     }
-    Ok(inputs)
+    // Not read without a battery: the project keeps its last good sizes, or the core's defaults.
+    if study == Study::Power && inputs[CONFIG]["battery_mount"] == "none" {
+        let saved = &study.stored(ctx.app)[CONFIG];
+        if let Some(config) = inputs[CONFIG].as_object_mut() {
+            for &(key, _) in POWER_BATTERY {
+                match saved.get(key) {
+                    Some(value) => config.insert(key.to_owned(), value.clone()),
+                    None => config.remove(key),
+                };
+            }
+        }
+    }
+    inputs
 }
 
 fn validate(draft: &Draft) -> Outcome {
     let Some(study) = Study::from_command(draft.cmd) else { return Ok(None) };
     let ctx = Ctx { lang: draft.app.lang(), units: draft.app.settings.units, app: draft.app, sel: draft.sel };
-    let inputs = edited_inputs(&ctx, study, draft.edits.clone())?;
-    preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, &error))?;
+    let inputs = edited_inputs(&ctx, study, draft.edits.clone());
+    preview(&ctx, study, &inputs).map_err(|error| engine_error(&ctx, draft.form, &error))?;
     Ok(None)
 }
 
+/// The sentence of a solve that was refused. A rule with its data is worded where the
+/// panel shows it: keep the core's text.
+fn refusal(ctx: &Ctx, study: Study, form: &Form, error: String) -> String {
+    if study != Study::Power {
+        study_refusal(ctx.app, form, &error)
+    } else if matches!(ctx.app.engine.failure(error.clone()).core, Some(Some(_))) {
+        error
+    } else {
+        engine_error(ctx, form, &error)
+    }
+}
+
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == OPEN_ROAD && app.panel().is_some_and(|p| p.cmd == "tandem")
+        && engine::geometry(&app.doc().document)["tandem_variant"].is_string()
+    {
+        let tandem = app.doc().id;
+        app.new_from_starter("road");
+        if app.doc().id != tandem {
+            app.open_command("tandem");
+        }
+        return Ok(None);
+    }
     if !matches!(key, WINDOW_APPLY | APPLY_PROJECT | NUMBERS) {
         return Ok(None);
     }
@@ -1215,10 +1318,8 @@ pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     let solved = if let Some(error) = invalid {
         Err(error)
     } else {
-        let inputs = edited_inputs(&ctx, study, edits)?;
-        preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| {
-            if study == Study::Power { engine_error(&ctx, &error) } else { study_refusal(app, &form, &error) }
-        })
+        let inputs = edited_inputs(&ctx, study, edits);
+        preview(&ctx, study, &inputs).map(|solved| (solved, inputs)).map_err(|error| refusal(&ctx, study, &form, error))
     };
     let (solved, mut inputs) = match solved {
         Ok(value) => value,
@@ -1338,16 +1439,27 @@ fn instant(app: &mut BikeCraftApp, key: &str, value: &str) -> Outcome {
     }
     let study = Study::Power;
     let ctx = Ctx { lang: app.lang(), units: app.settings.units, app, sel: &panel.sel };
-    let form = build(&ctx, study);
+    let mut form = build(&ctx, study);
+    // Without a battery its boxes are not read, whatever is typed in them.
+    if key == "battery_mount" && value == "none" {
+        for field in form.fields.iter_mut().filter(|f| POWER_BATTERY.iter().any(|(key, _)| *key == f.key)) {
+            field.enabled = false;
+        }
+    }
     let Some(field) = form.field(key) else { return Ok(None) };
     let mut edits = super::changed(app, &form, &panel.draft)?;
     edits.push((field, json!(value)));
-    let inputs = edited_inputs(&ctx, study, edits)?;
-    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| engine_error(&ctx, &error));
+    let inputs = edited_inputs(&ctx, study, edits);
+    // Said as Apply says it, and the whole failure goes on to the panel: it marks the box
+    // and words the sentence again when the late texts arrive.
+    let checked = preview(&ctx, study, &inputs).map(|_| ()).map_err(|error| refusal(&ctx, study, &form, error));
+    let fail = app.engine.taken(&checked);
     if let Some(panel) = app.panel_mut() {
         panel.sel.insert(POWER_PREVIEW.into(), inputs.to_string());
+        panel.sel.remove(ANSWERED);
     }
     app.reset_draft();
+    app.engine.put_back(&fail);
     checked.map(|()| None)
 }
 

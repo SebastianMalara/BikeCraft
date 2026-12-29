@@ -94,18 +94,14 @@ changes through the same operation. Separate study saves and CAD exports remain
 available. Longtail retains its ordinary frame tools and clearance guards.
 
 Native and WASM execute the same Rust catalog, validation, application, resolution
-and SVG code. Python performs no competing geometry implementation. Host routes
-`/api/special-frame-catalog` and `/api/special-frame` provide the same contract in
-the Python host and the online adapter.
+and SVG code. Python performs no competing geometry implementation.
+The egui app calls the same core contract. The web Studio's HTTP routes for it are
+at revision `v1.6.1`.
 
 ## Verification
 
 - `tests/test_special_frames.py`: full matrix, graph/projection witnesses,
   normalization, save/reopen, configuration editing, atomic refusals and CAD-plan
   equivalence.
-- `scripts/studio_special_frames_smoke.cjs`: actual wizard versus Topology and
-  downloaded-file reopen for the matrix at desktop, 390 px and 720 px; Undo/Redo,
-  family configuration apply and six-language labels.
-- `scripts/online_host_parity.cjs`: full variant matrix and refusals in both hosts.
-- `scripts/wasm_cases.py` / `scripts/wasm_parity.cjs`: native/WASM application,
-  resolution, normalization, refusals and full active side drawings.
+- Historical: the web Studio's browser, host and WASM parity scripts are at
+  revision `v1.6.1`.

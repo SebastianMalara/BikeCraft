@@ -225,7 +225,7 @@ fn holds(text: &[String], phrase: &str) -> bool {
 
 /// Where a command starts: the text, a sentence, after ": " or after "ou".
 fn clauses(text: &str) -> Vec<Vec<String>> {
-    let mut out: Vec<Vec<String>> = text.split(['.', '!', '?', ':', ';', '\n']).map(words).collect();
+    let mut out: Vec<Vec<String>> = text.split(['.', '!', '?', ',', ':', ';', '\n']).map(words).collect();
     let after_or: Vec<Vec<String>> =
         out.iter().flat_map(|c| c.iter().enumerate().filter(|(_, w)| *w == "ou").map(|(i, _)| c[i + 1..].to_vec())).collect();
     out.extend(after_or);
@@ -350,6 +350,7 @@ fn the_phrase_rules_catch_what_they_must_and_no_more() {
         ("fr", "jusqu’à la boîte de pédalier", "jusqu’au boîtier de pédalier"),
         ("fr", "Choisis la source.", "Choisissez la source."),
         ("fr", "Attention : vérifie la cote.", "Le rapport vérifie les liaisons"),
+        ("fr", "Celui du préréglage est utilisé, vérifie-le.", "Celui du préréglage est utilisé, vérifiez-le."),
         ("fr", "Glissez ou saisis une valeur.", "Glissez ou saisissez une valeur."),
         ("it", "Canotto sterzo modellato", "Cannotto forcella"),
         ("it", "Foderi verticali", "Foderi alti"),
