@@ -209,6 +209,14 @@ fn truncate(ui: &Ui, text: &str, width: f32) -> String {
     format!("{s}…")
 }
 
+fn dropdown_label(ui: &Ui, text: &str, width: f32) -> String {
+    let room = width - label_width(ui, " ▾");
+    if text.is_empty() || label_width(ui, text) > room && label_width(ui, "…") > room {
+        return "▾".into();
+    }
+    format!("{} ▾", truncate(ui, text, room).trim_end())
+}
+
 /// Total height of the ribbon (tab row + group row).
 pub fn height() -> f32 {
     size::TAB_ROW_HEIGHT + size::GROUP_ROW_HEIGHT
@@ -308,11 +316,10 @@ pub fn show(ui: &mut Ui, r: &Ribbon, rect: Rect) -> Vec<Action> {
         let gw = plan.width();
         // Collapsed groups already show "<group> ▾" on their button; avoid a duplicate caption.
         if plan.fit == Fit::Buttons {
-            let cap = Rect::from_min_max(pos2(x, groups_row.bottom() - 16.0), pos2(x + gw, groups_row.bottom()));
+            let cap = Rect::from_min_max(pos2(x, groups_row.bottom() - 18.0), pos2(x + gw, groups_row.bottom() - 2.0));
             let hidden = plan.shown < group.buttons.len();
-            let caption = if hidden { format!("{} ▾", group.label) } else { group.label.clone() };
-            let cap_text = truncate(ui, &caption, gw - 6.0);
-            ui.painter().text(cap.center(), Align2::CENTER_CENTER, cap_text, theme::font(size::FONT_SMALL - 0.5), t.text);
+            let caption = if hidden { dropdown_label(ui, &group.label, gw - 6.0) } else { truncate(ui, &group.label, gw - 6.0) };
+            ui.painter().text(cap.center(), Align2::CENTER_CENTER, caption, theme::font(size::FONT_SMALL), t.text);
             if hidden {
                 let resp = ui.interact(cap, ui.scope_id().with(("group-caption", gi)), Sense::click());
                 group_menu(ui.scope_id(), &resp, std::slice::from_ref(group), &mut actions, &mut focus);
@@ -481,22 +488,20 @@ fn command_button(ui: &Ui, t: &Tokens, b: &Button, rect: Rect, dropdown: bool) -
         ui.painter().rect_filled(rect, CornerRadius::same(size::RADIUS_MD), fill);
     }
     let ink = if b.enabled { t.icon } else { t.text_dim.gamma_multiply(0.6) };
-    let icon = Rect::from_center_size(pos2(rect.center().x, rect.top() + 15.0), vec2(22.0, 22.0));
+    let icon = Rect::from_center_size(pos2(rect.center().x, rect.top() + 13.0), vec2(22.0, 22.0));
     icons::paint(ui, icon, b.icon, ink);
     let lines = two_lines(ui, &b.label, rect.width() - 8.0);
     let text_ink = if b.enabled { t.text } else { t.text_dim.gamma_multiply(0.7) };
+    let font = theme::font(size::FONT_SMALL);
+    let h = ui.fonts_mut(|f| f.row_height(&font));
+    let mut row_top = rect.top() + 24.0;
     for (i, line) in lines.iter().enumerate() {
-        let mut l = truncate(ui, line, rect.width() - 6.0);
-        if dropdown && i + 1 == lines.len() {
-            l.push_str(" ▾");
-        }
-        ui.painter().text(
-            pos2(rect.center().x, rect.top() + 36.0 + i as f32 * 12.5),
-            Align2::CENTER_CENTER,
-            l,
-            theme::font(size::FONT_SMALL),
-            text_ink,
-        );
+        let w = rect.width() - 6.0;
+        let label = if dropdown && i + 1 == lines.len() { dropdown_label(ui, line, w) } else { truncate(ui, line, w) };
+        let galley = ui.painter().layout_no_wrap(label, font.clone(), text_ink);
+        let size = galley.size();
+        ui.painter().galley(pos2(rect.center().x - size.x / 2.0, row_top), galley, text_ink);
+        row_top += h.max(size.y);
     }
     if resp.hovered() && b.enabled {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
