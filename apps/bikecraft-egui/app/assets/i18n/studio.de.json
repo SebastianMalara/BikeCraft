@@ -588,6 +588,7 @@
   "cables.tube.top_tube": "Oberrohr",
   "cables.updated": "Zugverläufe aktualisiert.",
   "cad.dropout_plates": "Ausfallendenplatten (links und rechts)",
+  "cad.bridge_brake_holes": "Bremsbohrungen und Muttersenkungen an den Stegen",
   "cad.omitted": "Nicht im Modell enthalten: {sections}.",
   "cad.sliding_dropouts": "Verschiebbare Ausfallendenplatten (links und rechts)",
   "cadPreview.measure.a": "Erster Eckpunkt",

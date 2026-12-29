@@ -588,6 +588,7 @@
   "cables.tube.top_tube": "Top tube",
   "cables.updated": "Cable routing updated.",
   "cad.dropout_plates": "Dropout plates (left and right)",
+  "cad.bridge_brake_holes": "Bridge brake holes and nut recesses",
   "cad.omitted": "Not in this model: {sections}.",
   "cad.sliding_dropouts": "Sliding dropout plates (left and right)",
   "cadPreview.measure.a": "First vertex",

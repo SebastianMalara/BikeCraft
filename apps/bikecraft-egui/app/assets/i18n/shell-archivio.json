@@ -82,7 +82,7 @@
   "archive_err_busy": {
     "it": "L’archivio è occupato. Riprova.",
     "en": "The archive is busy. Try again.",
-    "de": "Das Archiv ist gerade in Benutzung. Versuchen Sie es erneut.",
+  "de": "Das Archiv ist gerade in Benutzung. Versuch es erneut.",
     "es": "El archivo está ocupado. Vuelve a intentarlo.",
     "fr": "Les archives sont occupées. Réessayez.",
     "pt": "O arquivo está ocupado. Tente novamente."

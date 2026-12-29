@@ -588,6 +588,7 @@
   "cables.tube.top_tube": "Orizzontale",
   "cables.updated": "Passaggi cavi aggiornati.",
   "cad.dropout_plates": "Piastre dei forcellini (sinistra e destra)",
+  "cad.bridge_brake_holes": "Fori del freno e sedi dei dadi sui ponticelli",
   "cad.omitted": "Esclusi dal modello: {sections}.",
   "cad.sliding_dropouts": "Piastre dei forcellini scorrevoli (sinistra e destra)",
   "cadPreview.measure.a": "Primo vertice",

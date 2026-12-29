@@ -959,7 +959,13 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
         };
         let label = format!("{} {} · {bodies}", c.t("genera.revision"), b.digest);
         let mut revision = Field::new("genera.revisionRow", label, Kind::Info, "");
-        revision.hint = super::modello::omitted_note(c.lang, &b.output.mesh.omitted);
+        // A STEP build can include cuts the preview mesh cannot draw.
+        let step_omitted = b.output.report.as_ref().map(|report| {
+            report["omitted"].as_array().into_iter().flatten()
+                .filter_map(|id| id.as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        });
+        revision.hint = super::modello::omitted_note(c.lang, step_omitted.as_deref().unwrap_or(&b.output.mesh.omitted));
         form.push(revision);
         form.notes.push(c.t(if b.current { "build.currentResults" } else { "build.staleResults" }));
     }

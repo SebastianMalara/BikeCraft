@@ -588,6 +588,7 @@
   "cables.tube.top_tube": "Tube supérieur",
   "cables.updated": "Parcours de câbles mis à jour.",
   "cad.dropout_plates": "Plaques de pattes (gauche et droite)",
+  "cad.bridge_brake_holes": "Perçages de frein et logements d’écrou des pontets",
   "cad.omitted": "Éléments absents du modèle : {sections}.",
   "cad.sliding_dropouts": "Plaques de pattes coulissantes (gauche et droite)",
   "cadPreview.measure.a": "Premier sommet",

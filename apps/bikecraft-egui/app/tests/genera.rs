@@ -385,6 +385,15 @@ fn step_without_header(step: &str) -> String {
     step.lines().filter(|line| !line.starts_with("FILE_NAME(")).collect::<Vec<_>>().join("\n")
 }
 
+fn assert_verified_cad_body(output: &genera::Output, name: &str) {
+    assert!(output.mesh.bodies.iter().any(|body| body.id == name && !body.indices.is_empty()), "{name} mesh");
+    let report = output.report.as_ref().unwrap();
+    let body = report["bodies"].as_array().unwrap().iter().find(|row| row["name"] == name)
+        .unwrap_or_else(|| panic!("{name} missing from STEP validation"));
+    assert!(body["reopened_volume_mm3"].as_f64().unwrap() > 0.0, "{name} STEP solid");
+    assert!(output.body_steps.iter().any(|(id, step)| id == name && step.contains("MANIFOLD_SOLID_BREP")), "{name} body STEP");
+}
+
 /// A program that only records the file it was asked to open.
 fn fake_program(dir: &Path) -> PathBuf {
     let script = dir.join("fake-cad.sh");
@@ -620,10 +629,10 @@ fn edits_make_the_build_stale_and_step_errors_stay_in_the_panel() {
     let tree = genera::tree(&app);
     assert_eq!(tree[0].rows[0].value, app.lang().t("genera.earlier"));
 
-    // Attached drivetrain geometry has no CAD body: the core's refusal shows in
-    // the panel, nothing is built and nothing changes. (The sample's yoke
-    // chainstays build since the sleeved-chainstay envelope.)
-    let mut app = loaded("gravel-drivetrain");
+    // A front-cargo project whose steering pivots the CAD planner cannot build.
+    let mut unsupported = example("albarda-custom-m");
+    unsupported["geometry"]["front_cargo"] = json!({"family": "long_john", "variant": "diamond"});
+    assert!(app.load(unsupported, None, "opened", true));
     let before = bytes(&app);
     app.open_command("generate_step");
     app.form_action("genera.generate");
@@ -633,6 +642,21 @@ fn edits_make_the_build_stale_and_step_errors_stay_in_the_panel() {
     assert_eq!(message, refusal);
     assert!(app.form().unwrap().notes.contains(&message));
     assert!(genera::built(&app).is_none());
+    assert_eq!(bytes(&app), before);
+    assert_eq!(app.doc().history.steps().len(), 1);
+
+    let mut app = loaded("gravel-drivetrain");
+    let before = bytes(&app);
+    app.open_command("generate_step");
+    app.form_action("genera.generate");
+    genera::wait(&app);
+    assert_eq!(genera::state(&app), State::Complete { current: true, bodies: 87 });
+    let built = genera::built(&app).unwrap();
+    assert!(built.output.mesh.omitted.is_empty());
+    assert!(built.output.report.as_ref().unwrap()["omitted"].is_null());
+    for id in ["seating_saddle", "drivetrain_chainring_0", "drivetrain_cog_0", "drivetrain_crank_left", "drivetrain_pedal_left"] {
+        assert_verified_cad_body(&built.output, id);
+    }
     assert_eq!(bytes(&app), before);
     assert_eq!(app.doc().history.steps().len(), 1);
 }
@@ -755,6 +779,11 @@ fn a_finished_build_survives_more_edits_than_the_history_keeps() {
 fn partial_step_warns_about_the_built_revision_even_after_an_edit() {
     let mut app = app();
     let mut frame = example("albarda-custom-m");
+    frame["geometry"]["rear_triangle"] = example("mixte-rear-stay-study")["rear_triangle"].take();
+    frame["geometry"]["rear_triangle"]["dropouts"]["mode"] = json!("slider");
+    frame["geometry"]["rear_triangle"]["bridges"] = json!({
+        "chain_bridge":{"axle_to_hole_face_xz_mm":310,"diameter_mm":14,"wall_mm":1,"brake_hole_diameter_mm":6}
+    });
     frame["geometry"]["seat_sleeve_lower"] = json!({"length_mm":40,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
     assert!(app.load(frame, None, "opened", true));
     app.settings.lang = Lang::En;
@@ -762,14 +791,23 @@ fn partial_step_warns_about_the_built_revision_even_after_an_edit() {
     app.form_action("genera.generate");
     genera::wait(&app);
     let built = genera::built(&app).unwrap();
-    assert_eq!(built.output.report.as_ref().unwrap()["omitted"], json!(["seat_sleeve_lower"]));
-    assert!(built.output.body_steps.iter().all(|(_, step)| step.contains("Omitted: seat_sleeve_lower")));
+    assert_verified_cad_body(&built.output, "seat_sleeve_lower");
+    assert_verified_cad_body(&built.output, "rear_chain_bridge");
+    assert_eq!(built.output.mesh.omitted, ["sliding_dropouts", "bridge_brake_holes"]);
+    assert_eq!(built.output.report.as_ref().unwrap()["omitted"], json!(["sliding_dropouts"]));
+    assert!(built.output.body_steps.iter().all(|(_, step)| step.contains("Omitted: sliding_dropouts")));
     let file = genera::encode(&app, genera::DOWNLOAD_STEP).unwrap();
-    assert!(String::from_utf8(file.bytes).unwrap().contains("Partial model. Omitted: seat_sleeve_lower"));
+    assert!(String::from_utf8(file.bytes).unwrap().contains("Partial model. Omitted: sliding_dropouts"));
+    app.open_command("export_mesh");
+    assert!(app.form().unwrap().notes.contains(&"Not in this model: Sliding dropout plates (left and right), Bridge brake holes and nut recesses.".into()));
     app.commit(example("albarda-custom-m"), "edit", "");
     assert!(genera::current_mesh(&app).unwrap().omitted.is_empty());
+    app.open_command("export_step");
     let form = app.form().unwrap();
-    assert_eq!(form.field("genera.revisionRow").unwrap().hint.as_deref(), Some("Not in this model: Lower sleeve."));
+    assert_eq!(
+        form.field("genera.revisionRow").unwrap().hint.as_deref(),
+        Some("Not in this model: Sliding dropout plates (left and right)."),
+    );
     assert!(!form.field(genera::DOWNLOAD_STEP).unwrap().enabled);
     assert!(genera::encode(&app, genera::DOWNLOAD_STEP).is_err());
 }
