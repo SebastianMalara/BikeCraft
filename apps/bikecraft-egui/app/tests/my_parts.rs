@@ -2214,6 +2214,8 @@ fn tube_chooser_shows_full_label_at_390_and_uses_inches_for_my_tubes() {
 
 #[test]
 fn closed_tube_box_fits_in_two_lines_at_390_mm_and_inches() {
+    use bikecraft_egui::settings::Units;
+    use egui_kittest::kittest::Queryable;
     for (units, code, want_unit) in [
         (Units::Millimetres, "ZONL12670", "670 mm"),
         (Units::Inches, "ZONL12670", "26.38 in"),
