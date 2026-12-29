@@ -2372,3 +2372,83 @@ fn a_tap_on_apply_inside_one_frame_takes_the_list_still_being_typed() {
     h.run_steps(4);
     assert_eq!(saved_teeth(&mut h, "cassette"), THIRTEEN_LIST);
 }
+
+#[test]
+fn effigear_compatibility_labels_all_six_languages_without_marks() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    doc["drivetrain"]["selected_chainring"] = json!(0);
+    doc["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    doc["drivetrain"]["selected_cog"] = json!(0);
+    doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "effigear-mimic-evo-6"}});
+
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+    assert!(app.load(doc, None, "opened", true));
+    let scene = app.doc().drawing.scene.clone();
+    let checks = scene["drivetrain"]["catalog"]["internal_drive"]["checks"].as_object().expect("effigear checks");
+    for key in ["gearbox_mount", "gearbox_clearance", "drive_line"] {
+        assert_eq!(checks.get(key).and_then(|c| c["status"].as_str()), Some("unknown"), "{key}: {checks:?}");
+    }
+    assert_eq!(checks.len(), 4, "external_sprockets plus three unknown checks expected: {checks:?}");
+
+    let expected: [(Lang, [&str; 3]); 6] = [
+        (Lang::It, ["Attacco del cambio centrale al telaio", "Spazio attorno al cambio centrale", "Linea catena o cinghia"]),
+        (Lang::En, ["Gearbox mount", "Gearbox clearance", "Chainline or beltline"]),
+        (Lang::De, ["Getriebeaufnahme", "Freiraum für das Getriebe", "Ketten- oder Riemenlinie"]),
+        (Lang::Es, ["Anclaje de la caja de cambios", "Holgura de la caja de cambios", "Línea de cadena o correa"]),
+        (Lang::Fr, ["Fixation de la boîte de vitesses", "Dégagement de la boîte de vitesses", "Ligne de chaîne ou de courroie"]),
+        (Lang::Pt, ["Fixação da caixa de velocidades", "Folga da caixa de velocidades", "Linha de corrente ou correia"]),
+    ];
+    for (lang, labels) in expected {
+        app.settings.lang = lang;
+        let form = forms::build(&app, "drive_compat", &Default::default());
+        let rows = form
+            .fields
+            .iter()
+            .find_map(|f| match &f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table");
+        let got: std::collections::BTreeSet<&str> = rows.iter().map(|r| r[0].as_str()).collect();
+        let want: std::collections::BTreeSet<&str> = labels.into_iter().collect();
+        assert_eq!(got, want, "{lang:?}");
+        assert!(form.fields.iter().all(|f| !f.key.starts_with("compat_row:")), "{lang:?}: unexpected mark on Effigear rows");
+    }
+}
+
+#[test]
+fn explicit_mark_set_preserves_old_marks_and_skips_new_checks() {
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+    assert!(app.load(serde_json::from_str(GRAVEL).unwrap(), None, "opened", true));
+    let scene = &mut app.doc_mut().drawing.scene["drivetrain"];
+    scene["catalog"] = json!({
+        "chain": {"id": null, "checks": {
+            "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
+        }},
+        "rear": {"id": null, "checks": {
+            "capacity": {"status": "incompatible", "required": 40, "component": 35}
+        }},
+        "gearbox": {"id": null, "checks": {
+            "gearbox_mount": {"status": "unknown", "required": ["pinion_classic"], "component": null}
+        }}
+    });
+    scene["metrics"]["sizing"]["gates"]["checks"] = Value::Null;
+    scene["metrics"]["sizing"]["status"] = Value::Null;
+
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    assert_eq!(marks.len(), 2, "only cassette_chain and capacity are marked: {marks:?}");
+    assert_eq!(marks[0].letter, Some('A'));
+    assert!(marks[0].key.ends_with(":comparison"));
+    assert_eq!(marks[0].label, app.lang().t("driveWizard.cassetteChain"));
+    assert_eq!(marks[0].value, "HG+");
+    assert_eq!(marks[0].hint.as_deref(), Some("LG"));
+    assert_eq!(marks[1].letter, Some('B'));
+    assert!(marks[1].key.ends_with(":capacity_rear"));
+    assert_eq!(marks[1].label, app.lang().t("driveWizard.capacity"));
+    assert_eq!(marks[1].value, "40");
+    assert_eq!(marks[1].hint.as_deref(), Some("35"));
+}

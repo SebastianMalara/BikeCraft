@@ -35,6 +35,7 @@ pub(super) fn list(value: &Value) -> impl Iterator<Item = &Value> {
 }
 
 pub(super) fn report(record: &Value, checks: Map<String, Value>) -> Value {
+    super::assert_drive_check_keys(&checks);
     let status = if checks.values().any(|c| c["status"] == "incompatible") {
         "incompatible"
     } else if checks.values().any(|c| c["status"] == "warning") {

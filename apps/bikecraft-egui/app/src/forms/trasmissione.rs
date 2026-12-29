@@ -1179,9 +1179,59 @@ fn check_label(key: &str) -> &str {
         "crankset_chain" => "driveWizard.cranksetChain",
         "front_derailleur_chain" => "driveWizard.frontChain",
         "rear_derailleur_chain" => "driveWizard.rearChain",
+        "external_sprockets" => "driveCheck.external_sprockets",
+        "primary_ratio" => "driveCheck.primary_ratio",
+        "gearbox_mount" => "driveCheck.gearbox_mount",
+        "gearbox_clearance" => "driveCheck.gearbox_clearance",
+        "rear_old" => "driveCheck.rear_old",
+        "rear_dropout" => "driveCheck.rear_dropout",
+        "rear_axle" => "driveCheck.rear_axle",
+        "rear_axle_diameter" => "driveCheck.rear_axle_diameter",
+        "rear_torque_reaction" => "driveCheck.rear_torque_reaction",
+        "drive_line" => "driveCheck.drive_line",
+        "axle_interface" => "driveCheck.axle_interface",
+        "cassette_pairing" => "driveCheck.cassette_pairing",
+        "front_chainring_min" => "driveCheck.front_chainring_min",
+        "cassette_range_and_ebike" => "driveCheck.cassette_range_and_ebike",
+        "motor_torque" => "driveCheck.motor_torque",
+        "ebike_application" => "driveCheck.ebike_application",
+        "brake_and_torque_support" => "driveCheck.brake_and_torque_support",
+        "shell_standard" => "driveCheck.shell_standard",
+        "shell_width" => "driveCheck.shell_width",
+        "shell_bore" => "driveCheck.shell_bore",
+        "chamfer_diameter" => "driveCheck.chamfer_diameter",
+        "mount_mode" => "driveCheck.mount_mode",
+        "torque_reaction" => "driveCheck.torque_reaction",
+        "chainring_interface" => "driveCheck.chainring_interface",
+        "belt" => "driveCheck.belt",
+        "front_sprocket" => "driveCheck.front_sprocket",
+        "rear_sprocket" => "driveCheck.rear_sprocket",
+        "frame_opening" => "driveCheck.frame_opening",
+        "beltline" => "driveCheck.beltline",
+        "application" => "driveCheck.application",
+        "tensioner" => "driveCheck.tensioner",
+        "center_distance_and_travel" => "driveCheck.center_distance_and_travel",
         _ => "",
     }
 }
+
+const MARKED_CHECK_KEYS: [&str; 15] = [
+    "rear_speeds",
+    "crankset_rear_speeds",
+    "front_speeds",
+    "largest_ring",
+    "largest_cog",
+    "smallest_cog",
+    "capacity",
+    "front_difference",
+    "chainline",
+    "clamp_diameter",
+    "chain_speeds",
+    "cassette_chain",
+    "crankset_chain",
+    "front_derailleur_chain",
+    "rear_derailleur_chain",
+];
 
 fn fit_value(v: &Value) -> String {
     match v {
@@ -1377,7 +1427,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             let actual = shown(&check["component"]);
             let values = compat_values(c, &required, &actual);
             let numeric = !matches!(key.as_str(), "mount" | "shift_ecosystem")
-                && (!copy.is_empty() || numeric_value(&check["required"]) || numeric_value(&check["component"]));
+                && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));
             let mark = numeric.then(|| {
                 let kind = match key.as_str() {
                     "chainline" => CompatKind::ChainlineSpec,
@@ -2110,4 +2160,65 @@ fn lab_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
         _ => {}
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod check_label_tests {
+    use super::*;
+
+    const NEW_CHECK_ROWS: [(&str, [&str; 6]); 32] = [
+        ("external_sprockets", ["Numero di pignoni esterni", "External sprocket count", "Anzahl externer Ritzel", "Número de piñones externos", "Nombre de pignons externes", "Número de carretos externos"]),
+        ("primary_ratio", ["Rapporto primario", "Primary ratio", "Primärübersetzung", "Relación primaria", "Rapport primaire", "Relação primária"]),
+        ("gearbox_mount", ["Attacco del cambio centrale al telaio", "Gearbox mount", "Getriebeaufnahme", "Anclaje de la caja de cambios", "Fixation de la boîte de vitesses", "Fixação da caixa de velocidades"]),
+        ("gearbox_clearance", ["Spazio attorno al cambio centrale", "Gearbox clearance", "Freiraum für das Getriebe", "Holgura de la caja de cambios", "Dégagement de la boîte de vitesses", "Folga da caixa de velocidades"]),
+        ("rear_old", ["Battuta mozzo posteriore (OLD)", "Rear hub spacing (OLD)", "Nabeneinbaubreite hinten (OLD)", "Ancho del buje trasero entre contratuercas (OLD)", "Entraxe du moyeu arrière (OLD)", "Largura do cubo traseiro entre contraporcas (OLD)"]),
+        ("rear_dropout", ["Forcellino posteriore", "Rear dropout", "Hinteres Ausfallende", "Puntera trasera", "Patte arrière", "Ponteira traseira"]),
+        ("rear_axle", ["Tipo di asse posteriore", "Rear axle type", "Hinterachstyp", "Tipo de eje trasero", "Type d’axe arrière", "Tipo de eixo traseiro"]),
+        ("rear_axle_diameter", ["Diametro asse posteriore", "Rear axle diameter", "Durchmesser der Hinterachse", "Diámetro del eje trasero", "Diamètre de l’axe arrière", "Diâmetro do eixo traseiro"]),
+        ("rear_torque_reaction", ["Vincolo anticoppia del mozzo", "Hub torque support", "Drehmomentabstützung der Nabe", "Apoyo de reacción de par del buje", "Appui de reprise de couple du moyeu", "Apoio de reação ao binário do cubo"]),
+        ("drive_line", ["Linea catena o cinghia", "Chainline or beltline", "Ketten- oder Riemenlinie", "Línea de cadena o correa", "Ligne de chaîne ou de courroie", "Linha de corrente ou correia"]),
+        ("axle_interface", ["Compatibilità asse e forcellino", "Axle and dropout fit", "Passung von Achse und Ausfallende", "Compatibilidad de eje y puntera", "Compatibilité axe et patte", "Compatibilidade do eixo e da ponteira"]),
+        ("cassette_pairing", ["Compatibilità pignone o cassetta", "Sprocket or cassette fit", "Ritzel- oder Kassettenkompatibilität", "Compatibilidad de piñón o casete", "Compatibilité du pignon ou de la cassette", "Compatibilidade do carreto ou da cassete"]),
+        ("front_chainring_min", ["Minimo denti corona", "Minimum chainring teeth", "Mindestzähnezahl am Kettenblatt", "Mínimo de dientes del plato", "Nombre minimal de dents du plateau", "Mínimo de dentes do prato"]),
+        ("cassette_range_and_ebike", ["Limite pignone e idoneità e-bike", "Rear sprocket limit and e-bike suitability", "Ritzelgrenze und E-Bike-Eignung", "Límite del piñón y aptitud para e-bike", "Limite du pignon et compatibilité VAE", "Limite do carreto e compatibilidade com e-bike"]),
+        ("motor_torque", ["Coppia del motore", "Motor torque", "Motordrehmoment", "Par del motor", "Couple du moteur", "Binário do motor"]),
+        ("ebike_application", ["Compatibilità del mozzo con e-bike", "Hub e-bike suitability", "E-Bike-Eignung der Nabe", "Aptitud del buje para e-bike", "Compatibilité VAE du moyeu", "Compatibilidade do cubo com e-bike"]),
+        ("brake_and_torque_support", ["Freno posteriore e vincolo anticoppia", "Rear brake and torque support", "Hinterradbremse und Drehmomentabstützung", "Freno trasero y apoyo de reacción de par", "Frein arrière et reprise de couple", "Travão traseiro e apoio de reação ao binário"]),
+        ("shell_standard", ["Standard scatola movimento", "BB shell standard", "Tretlagergehäusestandard", "Estándar de la caja del pedalier", "Standard du boîtier de pédalier", "Padrão da caixa do movimento pedaleiro"]),
+        ("shell_width", ["Larghezza scatola", "Shell width", "Gehäusebreite", "Ancho de la caja", "Largeur du boîtier", "Largura da caixa"]),
+        ("shell_bore", ["Foro BB", "BB shell bore", "Tretlagergehäusebohrung", "Diámetro interior de la caja del pedalier", "Alésage du boîtier de pédalier", "Diâmetro interior da caixa do movimento pedaleiro"]),
+        ("chamfer_diameter", ["Diametro esterno dello smusso", "Chamfer outside diameter", "Fasenaußendurchmesser", "Diámetro exterior del chaflán", "Diamètre extérieur du chanfrein", "Diâmetro exterior do chanfro"]),
+        ("mount_mode", ["Tipo di vincolo anticoppia", "Torque support type", "Art der Drehmomentabstützung", "Tipo de apoyo de reacción de par", "Type de reprise de couple", "Tipo de apoio de reação ao binário"]),
+        ("torque_reaction", ["Vincolo anticoppia al movimento centrale", "Bottom-bracket torque support", "Drehmomentabstützung am Tretlager", "Apoyo de reacción de par en el pedalier", "Reprise de couple au pédalier", "Apoio de reação ao binário no movimento pedaleiro"]),
+        ("chainring_interface", ["Compatibilità corona", "Chainring fit", "Kettenblatt-Kompatibilität", "Compatibilidad del plato", "Compatibilité du plateau", "Compatibilidade do prato"]),
+        ("belt", ["Cinghia", "Belt", "Riemen", "Correa", "Courroie", "Correia"]),
+        ("front_sprocket", ["Puleggia anteriore", "Front sprocket", "Riemenscheibe vorn", "Polea delantera", "Pignon avant", "Polia dianteira"]),
+        ("rear_sprocket", ["Puleggia posteriore", "Rear sprocket", "Riemenscheibe hinten", "Polea trasera", "Pignon arrière", "Polia traseira"]),
+        ("frame_opening", ["Apertura del telaio per la cinghia", "Frame opening for the belt", "Rahmenöffnung für den Riemen", "Apertura del cuadro para la correa", "Ouverture du cadre pour la courroie", "Abertura do quadro para a correia"]),
+        ("beltline", ["Linea cinghia", "Beltline", "Riemenlinie", "Línea de correa", "Ligne de courroie", "Linha de correia"]),
+        ("application", ["Uso previsto (Gates)", "Intended use (Gates)", "Einsatzbereich (Gates)", "Uso previsto (Gates)", "Usage prévu (Gates)", "Utilização prevista (Gates)"]),
+        ("tensioner", ["Sistema di tensionamento", "Tensioning system", "Spannmechanismus", "Sistema de tensado", "Système de tension", "Sistema de tensionamento"]),
+        ("center_distance_and_travel", ["Interasse e corsa di regolazione", "Centre distance and adjustment travel", "Achsabstand und Verstellweg", "Distancia entre centros y recorrido de ajuste", "Entraxe et course de réglage", "Distância entre centros e curso de ajuste"]),
+    ];
+
+    #[test]
+    fn every_drive_check_key_has_a_six_language_label() {
+        let langs = [Lang::It, Lang::En, Lang::De, Lang::Es, Lang::Fr, Lang::Pt];
+        for key in bikecraft_core::DRIVE_CHECK_KEYS {
+            let label_key = check_label(key);
+            assert!(!label_key.is_empty(), "missing check_label arm for {key}");
+            for lang in langs {
+                assert!(lang.has(label_key), "missing {} translation for {key} ({label_key})", lang.code());
+            }
+        }
+        let table: Value = serde_json::from_str(include_str!("../../assets/i18n/shell-trasmissione.json")).unwrap();
+        for (key, expected) in NEW_CHECK_ROWS {
+            let label_key = check_label(key);
+            let row = table.get(label_key).unwrap_or_else(|| panic!("missing shell key {label_key} for {key}"));
+            for (lang, text) in langs.into_iter().zip(expected) {
+                assert_eq!(row[lang.code()].as_str(), Some(text), "literal column {key} [{}]", lang.code());
+                assert_eq!(lang.t(label_key), text, "emitted label {key} [{}]", lang.code());
+            }
+        }
+    }
 }
