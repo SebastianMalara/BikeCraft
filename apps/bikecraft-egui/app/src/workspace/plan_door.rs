@@ -60,6 +60,36 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
 }
 
+/// Draw the plan's readings in the stay panel even when the canvas uses badges.
+#[inline(never)]
+pub(crate) fn panel_clearances(app: &BikeCraftApp, ui: &mut Ui, family: &str) {
+    let lang = app.lang();
+    let status = deferred::status_for(lang);
+    let (text, ink): (std::borrow::Cow<'_, str>, _) = match status {
+        Status::Ready => {
+            if chainstay_plan::panel_clearances(app, ui, family) {
+                return;
+            }
+            (format!("⚠ {}", lang.t("plan.na")).into(), app.tokens.warning)
+        }
+        Status::Loading => (lang.t("plan.loading").into(), app.tokens.text_dim),
+        Status::Failed => (lang.t("plan.loadFailed").into(), app.tokens.warning),
+    };
+    let tyre = lang.t("rear.target.tyre");
+    let names = if family == "chain" { format!("H · {tyre} · I · {}", lang.t("plan.ring")) } else { format!("H · {tyre}") };
+    let small = |text: &str, ink| egui::Label::new(egui::RichText::new(text).size(theme::size::FONT_SMALL).color(ink)).wrap();
+    let note = ui.add(small(&text, ink));
+    ui.add(small(&names, app.tokens.text_dim));
+    if status == Status::Failed {
+        let retry = bikecraft_ui_kit::widgets::wide_button(ui, lang.t("parts.retry"), true);
+        ui.ctx().accesskit_node_builder(retry.id, |node| node.push_described_by(note.id.accesskit_id()));
+        if retry.clicked() {
+            deferred::retry_module();
+            ui.ctx().request_repaint();
+        }
+    }
+}
+
 /// Record a finished bend drag. A plan drag starts only in the loaded view.
 #[inline(never)]
 pub(super) fn commit(app: &mut BikeCraftApp, document: Value, id: &str, from: f64) {
@@ -109,4 +139,55 @@ pub(crate) fn apply_stay(app: &mut BikeCraftApp) -> bool {
 #[inline(never)]
 pub(crate) fn preview_stay_numeric(app: &mut BikeCraftApp) -> bool {
     if deferred::module_here() { chainstay_plan::preview_numeric(app) } else { stay_wait(app) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{i18n::Lang, settings::Settings};
+    use egui_kittest::{Harness, kittest::Queryable};
+
+    #[test]
+    fn stay_panel_clearances_retry_the_module_or_texts_and_keep_the_badge_names() {
+        let lang = Lang::En;
+        let mut h = Harness::builder().with_size(vec2(220.0, 250.0)).build_ui_state(
+            move |ui, app: &mut Option<BikeCraftApp>| {
+                let app = app.get_or_insert_with(|| {
+                    let mut app = BikeCraftApp::new(ui.ctx(), Settings { lang, ..Settings::default() }, false);
+                    app.new_from_starter("road");
+                    app
+                });
+                panel_clearances(app, ui, "chain");
+            },
+            None,
+        );
+        let painted = |h: &Harness<'_, Option<BikeCraftApp>>, key: &str| {
+            h.output().shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text().contains(lang.t(key))))
+        };
+        for (module, texts, next_module, next_texts) in [
+            (Status::Failed, Status::Ready, Status::Loading, Status::Ready),
+            (Status::Ready, Status::Failed, Status::Ready, Status::Loading),
+        ] {
+            deferred::MODULE.set(module);
+            deferred::TEXTS.set(texts);
+            h.run_steps(3);
+            assert!(painted(&h, "plan.loadFailed") && painted(&h, "rear.target.tyre") && painted(&h, "plan.ring"));
+            let retries = deferred::RETRIES.get();
+            h.get_by_role_and_label(egui::Role::Button, lang.t("parts.retry")).click();
+            h.run_steps(3);
+            assert_eq!(deferred::RETRIES.get(), retries + 1);
+            deferred::MODULE.set(next_module);
+            deferred::TEXTS.set(next_texts);
+            h.run_steps(3);
+            assert!(painted(&h, "plan.loading") && painted(&h, "rear.target.tyre") && painted(&h, "plan.ring"));
+            assert!(h.query_by_role_and_label(egui::Role::Button, lang.t("parts.retry")).is_none());
+            deferred::MODULE.set(Status::Ready);
+            deferred::TEXTS.set(Status::Ready);
+        }
+        let app = h.state_mut().as_mut().unwrap();
+        app.doc_mut().document = Value::Null;
+        app.generation += 1;
+        h.run_steps(3);
+        assert!(painted(&h, "plan.na") && painted(&h, "rear.target.tyre") && painted(&h, "plan.ring"));
+    }
 }

@@ -1520,15 +1520,41 @@ fn the_short_clearance_line_keeps_each_badge_with_its_value() {
             settle(&mut h);
             app(&mut h).form_select("diagram_view", "plan".into());
             settle(&mut h);
+            let panel = app(&mut h).probe.layout.unwrap().params.expect("expanded stay panel");
+            // Read the panel's live line before collapsing it to make the canvas use short badges.
+            let tyre = format!("H · {}", lang.t("rear.target.tyre"));
+            let ring = format!("I · {}", lang.t("plan.ring"));
+            let mut seen_reading = false;
+            let y = h.query_all_by(|n| n.role() == Role::ScrollBar)
+                .map(|n| n.rect())
+                .find(|r| r.height() > r.width() && panel.contains(r.center()))
+                .map_or(panel.bottom() - 62.0, |r| r.center().y);
+            h.event(egui::Event::PointerMoved(egui::pos2(panel.center().x, y)));
+            // A sheet can have blank space below its last row to keep keyboard focus reachable.
+            for _ in 0..30 {
+                seen_reading = h.output().shapes.iter().any(|s| {
+                    let egui::Shape::Text(t) = &s.shape else { return false };
+                    let text = t.galley.text();
+                    let rect = t.galley.rect.translate(t.pos.to_vec2());
+                    panel.intersect(s.clip_rect).intersect(rect).is_positive() && text.contains(&tyre) && text.contains(&ring)
+                });
+                if seen_reading {
+                    break;
+                }
+                h.event(egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: vec2(0.0, -32.0),
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                h.run_steps(3);
+            }
+            assert!(seen_reading, "{lang:?} {units:?}: the painted stay panel names H and I");
             let mut p = app(&mut h).prefs();
             p.params_collapsed = true;
             app(&mut h).set_prefs(p);
             settle(&mut h);
-            // The panel beside it says what the two letters stand for, in the plan view too.
-            let notes = app(&mut h).form().expect("form").notes.join(" ");
-            for (ring, words) in [("H", "rear.target.tyre"), ("I", "plan.ring")] {
-                assert!(notes.contains(&format!("{ring} · {}", lang.t(words))), "{lang:?}: {notes}");
-            }
             for shape in &h.output().shapes {
                 let egui::Shape::Text(t) = &shape.shape else { continue };
                 let text = t.galley.text();

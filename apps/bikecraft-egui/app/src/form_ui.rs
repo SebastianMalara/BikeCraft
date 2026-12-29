@@ -3108,6 +3108,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         let below_viewport = r.layer_id == ui.layer_id() && r.rect.top() >= clip.top() && r.rect.bottom() > clip.bottom();
         r.scroll_to_me(if below_viewport { Some(egui::Align::Center) } else { None });
     }
+    let plan_clearances = app.panel().and_then(|p| crate::forms::tubi::plan::family(p.cmd)).filter(|_| form.notes.iter().any(String::is_empty));
+    if let Some(family) = plan_clearances {
+        ui.add_space(6.0);
+        crate::workspace::plan_door::panel_clearances(app, ui, family);
+        if !events.is_empty() {
+            ui.ctx().request_repaint();
+        }
+    }
     if bend_drag {
         return; // The preview fields never become unapplied form edits.
     }
@@ -3144,7 +3152,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         crate::forms::compare_door::pick_photo_point(app, pixel);
     }
     if form.field("tube_sheet").is_none() {
-        form_notes(ui, &t, &form.notes);
+        for note in form.notes.iter().filter(|note| plan_clearances.is_none() || !note.is_empty()) {
+            form_notes(ui, &t, std::slice::from_ref(note));
+        }
     }
     if gear_grid && dimensions_first {
         if let Some(action) = crate::forms::trasmissione::draw_grid(app, ui) {

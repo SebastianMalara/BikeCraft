@@ -3,7 +3,7 @@
 use super::{drag_to, finish_drag, handle_size, navigate, start_drag};
 use crate::app::{BikeCraftApp, Drag, DragTarget, ViewXf};
 use crate::forms::componenti::deferred::{self, Status};
-use crate::forms::tubi::plan;
+use crate::forms::tubi::plan::{self, ClearanceLocation};
 use bikecraft_presentation::stay_plane::{self, Plan};
 use bikecraft_ui_kit::theme;
 use egui::{Color32, CursorIcon, Id, Key, Modifiers, Painter, PointerButton, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -457,7 +457,7 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
     let mode = format!("{} · {}", side_label(side), lang.t(mode));
     let shown_drive = side == "drive";
-    let clearance_rows: Vec<(String, bool)> = plan::clearance_labels(lang, unit, projection, shown_drive, chain).collect();
+    let clearance_rows: Vec<(String, bool)> = plan::clearance_labels(lang, unit, projection, shown_drive, chain, ClearanceLocation::Canvas).collect();
     // What stands above the clearances, from all of it to none: (title, left name, drive
     // name, mode line). The mode line goes first, then the title, then the name of the side
     // not shown, then the other.
@@ -703,6 +703,22 @@ pub(super) fn show(app: &mut BikeCraftApp, ui: &Ui, work: Rect, fit_area: Rect, 
     }
 }
 
+pub(super) fn panel_clearances(app: &BikeCraftApp, ui: &mut Ui, family: &str) -> bool {
+    let chain = family == "chain";
+    let drive = plan::selected_side(app, family) == "drive";
+    let Some(canvas_plan) = projection(app, ui, chain, drive) else { return false };
+    let mut warning = false;
+    let labels: Vec<_> = plan::clearance_labels(
+        app.lang(), app.settings.units, &canvas_plan.projection, drive, chain, ClearanceLocation::Panel,
+    ).map(|(label, warn)| {
+        warning |= warn;
+        label
+    }).collect();
+    let ink = if warning { app.tokens.warning } else { app.tokens.text_dim };
+    ui.add(egui::Label::new(egui::RichText::new(labels.join(" · ")).size(theme::size::FONT_SMALL).color(ink)).wrap());
+    true
+}
+
 fn projection(app: &BikeCraftApp, ui: &Ui, chain: bool, drive: bool) -> Option<Arc<CanvasPlan>> {
     let key = (app.doc().id, app.generation, chain, drive);
     let id = Id::NULL.with("chainstay-plan");
@@ -825,7 +841,7 @@ fn banner_stack_height(app: &BikeCraftApp, ui: &Ui, free: Rect, title: &str, sid
     let mut texts: Vec<String> = vec![title.to_owned()];
     let mode = if plan::independent(app, family) { "plan.independent" } else { "plan.linked" };
     texts.push(format!("{} · {}", side_label(side), lang.t(mode)));
-    for (text, _) in plan::clearance_labels(lang, unit, projection, side == "drive", chain) {
+    for (text, _) in plan::clearance_labels(lang, unit, projection, side == "drive", chain, ClearanceLocation::Canvas) {
         texts.push(text);
     }
     let scene = &app.doc().drawing.scene;
