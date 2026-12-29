@@ -944,6 +944,7 @@ pub(super) struct SpecialDelta {
     conversion: bool,
     parts: Vec<SpecialRow>,
     frame: Vec<SpecialRow>,
+    other: Option<SpecialRow>,
     dimensions: Vec<String>,
     summary: String,
     #[cfg(test)]

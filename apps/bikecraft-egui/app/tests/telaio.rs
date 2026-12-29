@@ -465,14 +465,14 @@ fn piece_f_special_waits_for_quiet_typing_and_enter_never_applies() {
         set(app(&mut h), "cfg.boom_x_mm", digits);
         h.input_mut().time = Some(time);
         h.step();
-        assert!(h.query_by_label("Cosa cambia").is_none());
+        assert!(h.query_by_label_contains("Quote modificate (").is_none());
     }
     h.input_mut().time = Some(1.39);
     h.step();
-    assert!(h.query_by_label("Cosa cambia").is_none());
+    assert!(h.query_by_label_contains("Quote modificate (").is_none());
     h.input_mut().time = Some(1.41);
     h.step();
-    assert!(h.query_by_label("Cosa cambia").is_some());
+    assert!(h.query_by_label_contains("Quote modificate (").is_some());
     let id = egui::Id::NULL.with(("form-field", "cfg.boom_x_mm"));
     h.ctx.memory_mut(|m| m.request_focus(id));
     h.input_mut().time = Some(1.42);
@@ -481,7 +481,7 @@ fn piece_f_special_waits_for_quiet_typing_and_enter_never_applies() {
     h.key_press(egui::Key::Enter);
     h.input_mut().time = Some(1.43);
     h.step();
-    assert!(h.query_by_label("Cosa cambia").is_some(), "Enter previews the current value without waiting");
+    assert!(h.query_by_label_contains("Quote modificate (").is_some(), "Enter previews the current value without waiting");
     assert_eq!(doc(app(&mut h)), before);
     assert_eq!(steps(app(&mut h)), n);
     settle(&mut h);
@@ -510,11 +510,13 @@ fn piece_f_r2_summary_reveals_the_changes() {
     for label in ["Conferma conversione", "Annulla"] {
         assert!(h.get_by_role_and_label(egui::Role::Button, label).rect().height() >= 44.0);
     }
-    let heading = h.get_by_label("Cosa cambia").rect();
+    let first = ["Componenti montati", "Telaio e progetto", "Quote modificate ("]
+        .into_iter().find(|label| h.query_by_label_contains(label).is_some()).unwrap();
+    let heading = h.get_by_label_contains(first).rect();
     assert!(heading.top() > target.top());
     reveal.click();
     settle(&mut h);
-    let shown = h.get_by_label("Cosa cambia").rect();
+    let shown = h.get_by_label_contains(first).rect();
     assert!(shown.bottom() < target.top());
     assert!(shown.top() >= app(&mut h).probe.layout.unwrap().params.unwrap().top());
 }
@@ -572,7 +574,7 @@ fn piece_f_r2_calculating_does_not_leave_a_toast() {
     }
     h.input_mut().time = Some(1.31);
     settle(&mut h);
-    assert!(h.query_by_label("Cosa cambia").is_some());
+    assert!(h.query_by_label_contains("Quote modificate (").is_some());
     assert!(!app(&mut h).toasts.iter().any(|toast| toast.text.contains("Calcolo dell")));
 }
 

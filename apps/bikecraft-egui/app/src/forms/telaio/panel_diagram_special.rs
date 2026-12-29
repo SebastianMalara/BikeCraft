@@ -209,33 +209,42 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
             continue;
         }
         covered.insert(format!("root/wheels/{side}"));
+        let measure = |wheel: &Value, key: &str| wheel[key].as_f64().map(|n| format(lang, units, Unit::Mm, n));
+        let show_height = [old, new].into_iter().any(|wheel| {
+            measure(wheel, "tire_height_mm").is_some_and(|height| Some(height) != measure(wheel, "tire_width_mm"))
+        });
         let wheel_size = |wheel: &Value| {
-            format!("{} × {}", number(&wheel["tire_bsd_mm"], Unit::Mm), number(&wheel["tire_width_mm"], Unit::Mm))
+            let bsd = measure(wheel, "tire_bsd_mm").unwrap_or_else(|| "—".into());
+            let width = number(&wheel["tire_width_mm"], Unit::Mm);
+            let mut size = format!("{bsd} × {width}");
+            if show_height {
+                if let Some(height) = measure(wheel, "tire_height_mm") {
+                    use std::fmt::Write as _;
+                    let _ = write!(size, " (h {height})");
+                }
+            }
+            size
         };
-        let wheel_detail = |wheel: &Value| [
-            wheel["tire_label"].as_str(), wheel["rim_label"].as_str(), wheel["hub_label"].as_str(),
-        ].into_iter().flatten().collect::<Vec<_>>().join(" · ");
         let label = lang.t(label);
         let old_size = wheel_size(old);
-        let old_detail = wheel_detail(old);
         if !new.is_object() {
             delta.parts.push(SpecialRow { removed: true, text: format!("{label} · {old_size}") });
             continue;
         }
         let new_size = wheel_size(new);
-        let new_detail = wheel_detail(new);
         let size = if old_size == new_size { old_size } else { format!("{old_size} → {new_size}") };
-        let detail = if old_detail == new_detail {
-            ["tire_height_mm", "hub_old_mm", "rim_internal_width_mm", "rim_width_mm", "rim_depth_mm", "hub_diameter_mm", "axle_diameter_mm"]
+        let labels = ["tire_label", "rim_label", "hub_label"].into_iter().filter_map(|key| {
+            let (a, b) = (old[key].as_str().unwrap_or("—"), new[key].as_str().unwrap_or("—"));
+            (a != b).then(|| format!("{a} → {b}"))
+        }).collect::<Vec<_>>();
+        let detail = if labels.is_empty() {
+            ["hub_old_mm", "rim_internal_width_mm", "rim_width_mm", "rim_depth_mm", "hub_diameter_mm", "axle_diameter_mm"]
                 .into_iter().find_map(|key| {
                     let (a, b) = (number(&old[key], Unit::Mm), number(&new[key], Unit::Mm));
-                    if key == "tire_height_mm" && a == number(&old["tire_width_mm"], Unit::Mm) && b == number(&new["tire_width_mm"], Unit::Mm) {
-                        return None;
-                    }
                     (a != b).then(|| format!("{} · {a} → {b}", lang.t(&format!("wheel.{key}"))))
-                }).unwrap_or(new_detail)
+                }).unwrap_or_default()
         } else {
-            format!("{} → {}", if old_detail.is_empty() { "—" } else { &old_detail }, if new_detail.is_empty() { "—" } else { &new_detail })
+            labels.join(" · ")
         };
         let detail = if detail.is_empty() { String::new() } else { format!(" · {detail}") };
         delta.parts.push(SpecialRow { removed: false, text: format!("{label} · {size}{detail}") });
@@ -390,14 +399,14 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
         unlisted.walk("frame", before, after, &covered, app);
     }
     if unlisted.found {
-        delta.frame.push(SpecialRow { removed: unlisted.removed, text: lang.t("diagram.special.preview.other").into() });
+        delta.other = Some(SpecialRow { removed: unlisted.removed, text: lang.t("diagram.special.preview.other").into() });
     }
     #[cfg(test)]
     {
         delta.covered = covered;
         delta.unlisted = unlisted.paths;
     }
-    let rows = delta.parts.iter().chain(&delta.frame);
+    let rows = delta.parts.iter().chain(&delta.frame).chain(&delta.other);
     let removed = rows.clone().filter(|row| row.removed).count();
     let counts = [
         ("diagram.special.preview.removedCount", removed),
@@ -474,44 +483,58 @@ pub(in crate::forms) fn result(d: &Draft) -> Result<Option<SpecialCandidate>, St
 pub(in crate::forms) fn draw(app: &BikeCraftApp, ui: &mut egui::Ui, delta: &SpecialDelta) {
     use bikecraft_ui_kit::{theme::{self, size}, widgets};
     let lang = app.lang();
-    let heading = ui.scope(|ui| widgets::section(ui, lang.t("diagram.special.preview.title"))).response;
-    if ui.data_mut(|d| d.remove_temp::<bool>(special_reveal(app.panel().unwrap().opened))).unwrap_or(false) {
-        heading.scroll_to_me(Some(egui::Align::Min));
+    let opened = app.panel().unwrap().opened;
+    let mut reveal = ui.data_mut(|d| d.remove_temp::<bool>(special_reveal(opened))).unwrap_or(false);
+    let short = crate::form_ui::short_screen(ui.ctx());
+    let spacing = ui.spacing().item_spacing.y;
+    if short {
+        ui.spacing_mut().item_spacing.y = spacing.min(2.0);
     }
     let t = &app.tokens;
-    for (title, rows) in [
-        ("diagram.special.preview.parts", &delta.parts),
-        ("diagram.special.preview.project", &delta.frame),
+    for (title, rows, other) in [
+        ("diagram.special.preview.parts", &delta.parts, None),
+        ("diagram.special.preview.project", &delta.frame, delta.other.as_ref()),
     ] {
-        if rows.is_empty() && (title != "diagram.special.preview.project" || delta.dimensions.is_empty()) {
+        if rows.is_empty() && other.is_none() {
             continue;
         }
-        widgets::section(ui, lang.t(title));
-        // Keep the original order within each state.
-        for removed in [true, false] {
-            let (state, ink) = if removed {
+        let heading = ui.scope(|ui| widgets::section(ui, lang.t(title))).response;
+        // Keep the original order within each state and put other project data last.
+        let rows = rows.iter().filter(|row| row.removed).chain(rows.iter().filter(|row| !row.removed)).chain(other);
+        for row in rows {
+            let (state, ink) = if row.removed {
                 (lang.t("diagram.special.preview.removed"), t.error)
             } else {
                 (lang.t("diagram.special.preview.replaced"), t.warning)
             };
-            for row in rows.iter().filter(|row| row.removed == removed) {
-                let mut text = egui::text::LayoutJob::default();
-                text.append(state, 0.0, egui::TextFormat::simple(theme::font_semibold(size::FONT_BODY), ink));
-                text.append(" · ", 0.0, egui::TextFormat::simple(theme::font(size::FONT_BODY), t.text));
-                text.append(&row.text, 0.0, egui::TextFormat::simple(theme::font(size::FONT_BODY), t.text));
-                ui.label(text);
+            let mut text = egui::text::LayoutJob::default();
+            text.append(state, 0.0, egui::TextFormat::simple(theme::font_semibold(size::FONT_BODY), ink));
+            text.append(" · ", 0.0, egui::TextFormat::simple(theme::font(size::FONT_BODY), t.text));
+            text.append(&row.text, 0.0, egui::TextFormat::simple(theme::font(size::FONT_BODY), t.text));
+            let row = ui.label(text);
+            if reveal {
+                if short {
+                    row.scroll_to_me(Some(egui::Align::Max));
+                } else {
+                    ui.scroll_to_rect(heading.rect.union(row.rect), Some(egui::Align::Min));
+                }
+                reveal = false;
             }
         }
     }
     if !delta.dimensions.is_empty() {
         let count = delta.dimensions.len().to_string();
         let title = lang.f("diagram.special.preview.dimensions", &[("n", &count)]);
-        egui::CollapsingHeader::new(title).id_salt(("special-dimensions", app.panel().unwrap().opened)).show(ui, |ui| {
+        let details = egui::CollapsingHeader::new(title).id_salt(("special-dimensions", opened)).open(reveal.then_some(true)).show(ui, |ui| {
             for row in &delta.dimensions {
                 ui.label(row);
             }
         });
+        if reveal {
+            details.header_response.scroll_to_me(Some(egui::Align::Min));
+        }
     }
+    ui.spacing_mut().item_spacing.y = spacing;
 }
 
 #[inline(never)]
@@ -544,13 +567,14 @@ mod tests {
         app.doc_mut().document = doc.clone();
         doc["future_root"] = json!(43);
         let changes = delta(&app, &app.form().unwrap(), &doc);
-        assert_eq!(changes.frame.len(), 1);
-        assert!(!changes.frame[0].removed);
+        assert!(changes.frame.is_empty());
+        assert!(!changes.other.unwrap().removed);
         doc["frame"]["geometry"].as_object_mut().unwrap().remove("future_geometry");
         let losses = delta(&app, &app.form().unwrap(), &doc);
-        assert_eq!(losses.frame.len(), 1);
-        assert!(losses.frame[0].removed);
-        assert_eq!(losses.frame[0].text, "Altri dati del progetto");
+        assert!(losses.frame.is_empty());
+        let other = losses.other.unwrap();
+        assert!(other.removed);
+        assert_eq!(other.text, "Altri dati del progetto");
     }
 
     #[test]
@@ -638,6 +662,36 @@ mod tests {
     }
 
     #[test]
+    fn r3_unchanged_tyre_description_is_omitted() {
+        let app = preview_fixture(&egui::Context::default());
+        let mut doc = app.doc().document.clone();
+        doc["wheels"]["front"]["tire_bsd_mm"] = json!(559);
+        let changes = delta(&app, &app.form().unwrap(), &doc);
+        let tire = app.doc().document["wheels"]["front"]["tire_label"].as_str().unwrap();
+        assert!(!changes.parts[0].text.contains(tire));
+    }
+
+    #[test]
+    fn r3_tyre_height_is_inline_when_it_changes_on_its_own() {
+        let mut app = preview_fixture(&egui::Context::default());
+        let mut doc = app.doc().document.clone();
+        doc["wheels"]["front"]["tire_bsd_mm"] = json!(559);
+        doc["wheels"]["front"]["tire_height_mm"] = json!(50);
+        let changes = delta(&app, &app.form().unwrap(), &doc);
+        assert!(changes.parts[0].text.contains("622 × 42 mm (h 42) → 559 × 42 mm (h 50)"), "{}", changes.parts[0].text);
+        app.settings.units = crate::settings::Units::Inches;
+        let changes = delta(&app, &app.form().unwrap(), &doc);
+        assert!(changes.parts[0].text.contains("24,49 × 1,65 in (h 1,65) → 22,01 × 1,65 in (h 1,97)"), "{}", changes.parts[0].text);
+    }
+
+    #[test]
+    fn r3_preview_starts_with_the_first_group() {
+        let h = preview_window();
+        assert!(h.query_by_label("Cosa cambia").is_none());
+        assert!(h.query_by_label("Componenti montati").is_some());
+    }
+
+    #[test]
     fn special_preview_accounts_for_every_changed_populated_key() {
         let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
         let fixture = |name| -> Value {
@@ -713,7 +767,7 @@ mod tests {
                 app.open_command("special");
                 app.form_select("family", id.into());
                 let unchanged = delta(&app, &app.form().unwrap(), &app.doc().document);
-                assert!(unchanged.parts.is_empty() && unchanged.frame.is_empty() && unchanged.dimensions.is_empty());
+                assert!(unchanged.parts.is_empty() && unchanged.frame.is_empty() && unchanged.other.is_none() && unchanged.dimensions.is_empty());
                 for variant in family["variants"].as_array().unwrap() {
                     let variant = variant.as_str().unwrap();
                     let form = app.form().unwrap();
