@@ -2754,7 +2754,7 @@ fn every_engine_compat_row_gives_values_direction_or_neither_and_no_empty_detail
         h.step();
     }
     let empty_details = h.query_all_by(|n| {
-        let l = n.accesskit_node().label().unwrap_or_default();
+        let l = n.label().unwrap_or_default();
         l.trim() == "Details:" || l.trim() == "Details:\u{00a0}"
     }).count();
     assert_eq!(empty_details, 0, "empty Details: line must never be rendered");
