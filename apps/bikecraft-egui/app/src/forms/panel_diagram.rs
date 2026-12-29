@@ -269,7 +269,7 @@ fn cable_route_svg(lang: Lang) -> String {
         text(lang, "cable_route", "svg"),
         &[
             ("bb", text(lang, "cable_route", "bb")),
-            ("bb_short", lang.t("features.bbShort")),
+            ("bb_short", text(lang, "cable_guide", "joint_bb_short")),
             ("left", text(lang, "cable_route", "left")),
             ("drive", text(lang, "cable_guide", "drive")),
             ("channel_title", lang.t("cables.point.channel")),
@@ -2414,6 +2414,12 @@ mod tests {
             }
             let rsvg = cable_route_svg(l);
             assert!(!rsvg.contains('{'), "cable_route in {} has unfilled placeholder", l.code());
+            if l == Lang::Pt {
+                assert!(rsvg.contains("MP (0,0,0)") && rsvg.contains(">MP<"), "PT cable_route must use MP: {rsvg}");
+                assert!(!rsvg.contains(">MC<") && !rsvg.contains("MC ("), "PT cable_route must not contain MC: {rsvg}");
+            } else if l == Lang::It {
+                assert!(rsvg.contains("MC (0,0,0)") && rsvg.contains(">MC<"), "IT cable_route must keep MC: {rsvg}");
+            }
             let rguides = annotated(&rsvg);
             let rspec = make_spec("cable_route", "");
             assert!(!caption(l, &rspec, None).starts_with("diagram."));
