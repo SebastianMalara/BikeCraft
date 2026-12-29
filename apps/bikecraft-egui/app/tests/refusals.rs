@@ -1006,3 +1006,89 @@ fn stock_short_pair_never_prints_equal_or_non_finite_values() {
         assert!(lang.t("tube.stockShort.noTrim").starts_with(prefix), "{lang:?} noTrim: {}", lang.t("tube.stockShort.noTrim"));
     }
 }
+
+#[test]
+fn stock_short_keeps_focused_second_input_and_clears_prior_mark() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["reach"] = serde_json::json!(450.0);
+    geo["stack"] = serde_json::json!(650.0);
+    geo["head_angle"] = serde_json::json!(68.0);
+    geo["chainstay"] = serde_json::json!(650.0);
+    geo["bb_drop"] = serde_json::json!(45.0);
+    geo["fork_length"] = serde_json::json!(440.0);
+    geo["fork_offset"] = serde_json::json!(45.0);
+    geo["front_bsd"] = serde_json::json!(559.0);
+    geo["front_tire_height"] = serde_json::json!(50.0);
+    geo["rear_bsd"] = serde_json::json!(406.0);
+    geo["rear_tire_height"] = serde_json::json!(50.0);
+    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
+
+    let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, state: &mut Option<BikeCraftApp>| {
+            let a = state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false));
+            a.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(doc, None, "opened", true));
+        a.reference_frame = true;
+        a.open_command("primary");
+    }
+    for _ in 0..4 {
+        h.step();
+    }
+
+    // 1. Trigger a prior marked refusal on box A (reach, index 0).
+    let reach_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "reach").unwrap();
+    let stack_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "stack").unwrap();
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[reach_idx] = "abc".to_owned();
+        assert!(!a.apply_panel());
+        assert_eq!(a.panel().unwrap().error_field, Some(reach_idx), "prior ordinary refusal marks reach");
+    }
+    for _ in 0..2 {
+        h.step();
+    }
+
+    // 2. Edit box A (valid), then focus and edit box B (pushes down tube over 750 mm), apply from keyboard in B.
+    let stack_id = egui::Id::NULL.with(("primary-field", "stack"));
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[reach_idx] = "460".to_owned();
+        a.panel_mut().unwrap().draft[stack_idx] = "700".to_owned();
+    }
+    h.ctx.memory_mut(|m| m.request_focus(stack_id));
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(h.ctx.memory(|m| m.has_focus(stack_id)), "stack input holds keyboard focus before Enter");
+    h.key_press(egui::Key::Enter);
+    for _ in 0..4 {
+        h.step();
+    }
+    let reach_id = egui::Id::NULL.with(("primary-field", "reach"));
+    {
+        let a = h.state().as_ref().unwrap();
+        let panel = a.panel().expect("panel stays open");
+        let err = panel.error.as_deref().expect("stock_short refusal");
+        assert!(err.contains("ZONA12750"), "expected stock_short refusal: {err}");
+        assert_eq!(panel.error_field, None, "prior mark on reach must be cleared by stock_short");
+        assert_eq!(panel.draft[stack_idx], "700", "stack typed text preserved");
+        assert_eq!(panel.draft[reach_idx], "460", "reach typed text preserved");
+    }
+    assert!(h.ctx.memory(|m| m.has_focus(stack_id)), "stack keeps real keyboard focus after stock_short");
+    assert!(!h.ctx.memory(|m| m.has_focus(reach_id)), "reach must not steal focus after stock_short");
+
+    // 3. A later ordinary refusal marks its own box again.
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[reach_idx] = "abc".to_owned();
+        assert!(!a.apply_panel());
+        assert_eq!(a.panel().unwrap().error_field, Some(reach_idx), "later ordinary refusal restores mark on reach");
+    }
+}

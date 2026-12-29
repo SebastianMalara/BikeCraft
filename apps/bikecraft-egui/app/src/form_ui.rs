@@ -1403,6 +1403,14 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     // A letter's click asks for its field. The request lasts until that row is in view (a row
     // scrolled out cannot take focus yet), and ends when another field took the focus meanwhile.
     let focused = PRIMARY.iter().position(|f| ui.memory(|m| m.has_focus(field_id(f.key))));
+    let opened = app.panel().map(|p| p.opened).unwrap_or_default();
+    ui.data_mut(|d| {
+        let key = Id::NULL.with(("panel-focused", opened));
+        match focused {
+            Some(i) => d.insert_temp(key, i),
+            None => d.remove_temp::<usize>(key),
+        }
+    });
     let before_id = Id::NULL.with("primary-focus");
     let before = ui.data(|d| d.get_temp::<usize>(before_id)).unwrap_or_default().checked_sub(1);
     ui.data_mut(|d| d.insert_temp(before_id, focused.map_or(0, |f| f + 1)));
@@ -2460,6 +2468,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             diagram::waiting(ui, app.lang(), deferred::Status::Failed, true);
         }
     }
+    ui.data_mut(|d| d.remove_temp::<usize>(Id::NULL.with(("panel-focused", opened))));
     for (i, f) in form.fields.iter().enumerate() {
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
@@ -2942,6 +2951,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         }
         if frame && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
+        }
+        if ui.memory(|m| m.has_focus(input_id)) {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("panel-focused", opened)), i));
         }
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.handlebar.pending")).size(size::FONT_SMALL).color(t.text));

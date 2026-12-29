@@ -2488,6 +2488,12 @@ impl BikeCraftApp {
         p.draft.iter().zip(&p.draft_base).position(|(text, base)| text != base)
     }
 
+    /// The input index of the open panel that currently holds keyboard focus, if any.
+    fn focused_panel_field(&self) -> Option<usize> {
+        let opened = self.panel()?.opened;
+        self.ctx.data(|d| d.get_temp::<usize>(egui::Id::NULL.with(("panel-focused", opened))))
+    }
+
     /// Whether a sentence is about no box, so that none is to be marked.
     #[inline(never)]
     pub(crate) fn about_no_box(&self, said: &str) -> bool {
@@ -2508,13 +2514,19 @@ impl BikeCraftApp {
         // The refused rule's own field wins over the caller's guess.
         let fail = Box::new(self.engine.failure(error));
         let (named, error) = self.worded(Some(&fail));
-        let field = if crate::forms::refusal_blames_no_box(&fail) {
+        let no_box = crate::forms::refusal_blames_no_box(&fail);
+        let field = if no_box {
             None
         } else {
             named.or(field).or_else(|| error.as_deref().and_then(|e| self.guessed(e)))
         };
-        // With no box to mark, the keyboard stays on the one being edited.
-        let focus = field.or_else(|| self.first_edited());
+        // On a stock_short refusal, keep whichever panel input already has keyboard focus;
+        // only fall back to the first edited input when no input holds focus.
+        let focus = if no_box {
+            self.focused_panel_field().or_else(|| self.first_edited())
+        } else {
+            field.or_else(|| self.first_edited())
+        };
         self.reveal(focus);
         if let Some(panel) = self.panel_mut() {
             panel.note_press();
