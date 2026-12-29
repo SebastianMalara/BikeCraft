@@ -167,10 +167,11 @@ fn mark<'a>(spec: &Spec, slot: &'a Slot<'a>, key: &'a mut [u8; 4]) -> &'a str {
 }
 
 pub(super) fn position(lang: Lang, spec: &Spec, slot: &Slot) -> Option<[f32; 2]> {
+    let marks = text(lang, art_id(spec), "marks");
     if spec.id.starts_with("special_") && slot.letter == 'S' {
-        return Some([0.13, 0.18]);
+        return super::mark(marks, slot.key).or(Some([0.13, 0.18]));
     }
-    super::mark(text(lang, art_id(spec), "marks"), mark(spec, slot, &mut [0; 4]))
+    super::mark(marks, mark(spec, slot, &mut [0; 4]))
 }
 
 fn datum(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> &'static str {
