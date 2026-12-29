@@ -2291,11 +2291,12 @@ fn correcting_only_the_slot_width_takes_the_relief_refusal_away() {
     assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
 }
 
-/// Point 3, the switches: a refusal goes with its switch only if the next press accepts.
+/// Point 3, the switches: a refusal goes with its switch, and is back at the next press
+/// only when what was refused is still read.
 #[test]
 #[allow(clippy::type_complexity)]
-fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
-    // (command, switch(es) on, measure, bad text, switch, the refusal goes)
+fn a_switch_takes_a_refusal_away_and_the_next_press_says_what_is_still_true() {
+    // (command, switch(es) on, measure, bad text, switch, the next press accepts)
     let cases: [(&'static str, &str, &str, &str, bool); 16] = [
         ("sleeves", "seat_slot.on", "seat_slot.relief_diameter_mm", "1", true),
         ("sleeves", "seat_slot.on", "seat_slot.relief_diameter_mm", "abc", false),
@@ -2352,19 +2353,22 @@ fn a_switch_takes_a_refusal_away_only_if_the_next_press_accepts() {
         put(&mut h, switch, "false");
         let gone = error(&mut h).is_none();
         let accepted = press(&mut h);
-        if gone != goes || gone && !accepted {
-            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: gone {gone}, next press accepted {accepted} (\"{said}\")"));
+        let again = error(&mut h);
+        if !gone || accepted != goes || !goes && again.as_deref() != Some(said.as_str()) {
+            wrong.push(format!("{cmd} {measure}={bad}, {switch} off: gone {gone}, next press accepted {accepted} (\"{said}\" then {again:?})"));
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 /// T20-02/03: every checkbox and list of every form, against every number box. After it
-/// changes, the refusal is still up if and only if the next press still refuses.
+/// changes, the refusal is gone, unjudged: the next press says it again if it is still true.
 #[test]
-fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
+fn after_a_switch_or_a_list_the_refusal_is_gone_until_the_next_press() {
     let (mut wrong, mut rows) = (Vec::new(), 0);
     let mut seen = std::collections::BTreeSet::new();
+    // The panels a row was run on: the windows that act by their own button must be among them.
+    let mut covered = std::collections::BTreeSet::new();
     // A mounted study saved with a hand and a lever, which no sample project has.
     let mut lever = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
     app(&mut lever).open_command("steering");
@@ -2395,14 +2399,6 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
         let mut h = harness(egui::vec2(1440.0, 900.0), project);
         let original = app(&mut h).doc().document.clone();
         for cmd in forms::commands() {
-            // These windows have their own Apply and their lists hide no box (the report).
-            if matches!(cmd, "longtail" | "power_unit" | "tube_stock" | "cut_list") {
-                continue;
-            }
-            // A station removed on the step-through's top tube panics in the engine (the report).
-            if cmd == "profile" && project == open_front {
-                continue;
-            }
             // The selectors that change which boxes the form has, one at a time.
             let open = |h: &mut Harness<'static, State>, selector: &Option<(String, String)>| {
                 app(h).close_panel();
@@ -2500,18 +2496,33 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
                             }
                             if list {
                                 app(&mut h).choose_form_selector(&switch, to.clone());
-                                h.run_steps(3);
                             } else {
-                                put(&mut h, &switch, &to);
+                                let at = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == switch).unwrap();
+                                let mut draft = app(&mut h).panel().unwrap().draft.clone();
+                                draft[at] = to.clone();
+                                let before = traces(&mut h);
+                                app(&mut h).typed(draft);
+                                assert_eq!(traces(&mut h), before, "{row}: the choice moved something");
                             }
+                            h.run_steps(3);
+                            // A list that keeps unapplied typing does not move: that is no row.
+                            let landed = if list {
+                                app(&mut h).form().and_then(|f| f.field(&switch).map(|f| f.value == to)).unwrap_or(true)
+                            } else {
+                                holds(&mut h, &switch).is_none_or(|value| value == to)
+                            };
+                            if !landed {
+                                continue;
+                            }
+                            covered.insert(cmd);
                             let stays = error(&mut h);
                             let accepted = press(&mut h);
                             let next = error(&mut h);
                             rows += 1;
                             let line = format!("{row} | \"{said}\" | {} | next {}", if stays.is_some() { "stays" } else { "goes" }, if accepted { "accepts".to_owned() } else { format!("refuses {next:?}") });
                             println!("ROW {line}");
-                            // Another refusal in its place is the next press's to say.
-                            if accepted == stays.is_some() && (accepted || next.as_deref() == Some(said.as_str())) {
+                            // Gone at the change; a press that refuses says why.
+                            if stays.is_some() || !accepted && next.is_none() {
                                 wrong.push(line);
                             }
                         }
@@ -2521,6 +2532,9 @@ fn after_a_switch_or_a_list_a_refusal_stays_only_if_the_next_press_refuses() {
         }
     }
     assert!(rows > 100, "{rows} rows");
+    for cmd in ["longtail", "power_unit", "cut_list", "tube_stock"] {
+        assert!(covered.contains(cmd), "no row for {cmd}: {covered:?}");
+    }
     assert!(wrong.is_empty(), "{} of {rows}:\n{}", wrong.len(), wrong.join("\n"));
 }
 
@@ -2664,6 +2678,580 @@ fn a_size_run_refusal_follows_the_language() {
     assert!(read(&h).contains(&said(Lang::It)) && !read(&h).contains(&said(Lang::En)), "{:?}", read(&h));
 }
 
+#[test]
+fn a_disabled_battery_length_does_not_refuse_and_never_shows_english() {
+    for lang in [Lang::It, Lang::De] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).open_command("power_unit");
+        h.run_steps(8);
+        app(&mut h).form_instant("battery_mount", "downtube_inner");
+        h.run_steps(5);
+        put(&mut h, "battery_length_mm", "5000");
+        assert!(!app(&mut h).apply_panel(), "{lang:?}: 5000 on downtube_inner must refuse");
+        h.run_steps(5);
+        let notes = app(&mut h).form().map(|f| f.notes.clone()).unwrap_or_default();
+        let err = error(&mut h).unwrap_or_default();
+        assert!(
+            !err.contains("must be between") && !notes.iter().any(|n| n.contains("must be between")),
+            "{lang:?}: raw English leaked: err={err:?} notes={notes:?}"
+        );
+        app(&mut h).form_instant("battery_mount", "none");
+        h.run_steps(5);
+        assert!(app(&mut h).apply_panel(), "{lang:?}: none must accept: {:?} {:?}", error(&mut h), app(&mut h).form().map(|f| f.notes));
+        h.run_steps(5);
+        let notes = app(&mut h).form().map(|f| f.notes.clone()).unwrap_or_default();
+        assert!(
+            error(&mut h).is_none() && !notes.iter().any(|n| n.contains("must be between")),
+            "{lang:?}: residual error/English after none: {:?} {notes:?}",
+            error(&mut h)
+        );
+    }
+}
+
+#[test]
+fn steering_lever_parser_refusal_marks_only_the_lever_radius() {
+    for size in [egui::vec2(1440.0, 900.0), egui::vec2(390.0, 844.0)] {
+        let mut h = harness(size, PROJECTS[0]);
+        app(&mut h).open_command("steering");
+        h.run_steps(5);
+        app(&mut h).choose_form_selector("analysis", "mounted".into());
+        h.run_steps(5);
+        put(&mut h, "left:hand", "30");
+        put(&mut h, "left:lever", "true");
+        put(&mut h, "left:radius", "abc");
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(6);
+        let radius_invalid: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some()).map(|n| n.accesskit_node().label().unwrap_or_default()).collect();
+        assert_eq!(marked(&mut h).as_deref(), Some("left:radius"), "{size:?}: marked {:?}", marked(&mut h));
+        assert_eq!(radius_invalid.len(), 1, "{size:?}: expected only lever radius invalid, got {radius_invalid:?}");
+        put(&mut h, "left:lever", "false");
+        h.run_steps(4);
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(6);
+        let radius_invalid: Vec<_> = h.query_all_by(|n| n.data().invalid().is_some()).map(|n| n.accesskit_node().label().unwrap_or_default()).collect();
+        assert_eq!(marked(&mut h).as_deref(), Some("left:radius"), "{size:?} after off: marked {:?}", marked(&mut h));
+        assert_eq!(radius_invalid.len(), 1, "{size:?} after off: expected only lever radius invalid, got {radius_invalid:?}");
+    }
+}
+
+/// One copy of the sentence in every frame that is shown, painted and read out, while the
+/// fields scroll either way past its box; and both placements are met on the way.
+#[test]
+fn a_partly_visible_size_run_reason_shows_once() {
+    let lang = Lang::It;
+    let field = format!("{FIRST} \u{b7} {}", lang.t("riderProfile.field.inseam_mm"));
+    let said = closed(lang, &field, "450 mm", "1100 mm");
+    let contact = |h: &mut Harness<'static, State>| {
+        open_header(h, lang.t("run.details"));
+        tick_and_type(h, &format!("A {}", lang.t("riderProfile.field.inseam_mm")), "5000");
+    };
+    size_run_reason_shows_once(&said, contact);
+}
+
+/// A count and a step both wrong: one of the two is said at a time, the same one by
+/// paint, by the tree and by the refused box's description.
+#[test]
+fn a_wrong_count_and_a_wrong_step_say_one_reason() {
+    let lang = Lang::It;
+    let said = closed(lang, lang.t("run.sizeRun.smaller"), "0", "12");
+    let both = |h: &mut Harness<'static, State>| {
+        settle(h, |h| h.query_all_by_role(egui::Role::SpinButton).count() >= 2);
+        h.get_by_role_and_label(egui::Role::TextInput, "A Stack mm").focus();
+        retype(h, "abc");
+        h.query_all_by_role(egui::Role::SpinButton).next().unwrap().focus();
+        retype(h, "99");
+        assert_eq!(h.get_by_role_and_label(egui::Role::TextInput, "A Stack mm").accesskit_node().value().as_deref(), Some("abc"));
+        assert_eq!(h.query_all_by_role(egui::Role::SpinButton).next().unwrap().accesskit_node().data().numeric_value(), Some(99.));
+    };
+    size_run_reason_shows_once(&said, both);
+}
+
+/// At each size, scrolled both ways: the reason is painted once and read once wherever
+/// it stands, the refused box is described by it, and no other reason is said.
+fn size_run_reason_shows_once(said: &str, setup: impl Fn(&mut Harness<'static, State>)) {
+    use egui::{Rect, Shape, epaint::ClippedShape, vec2};
+    let lang = Lang::It;
+    fn flat<'a>(shape: &'a Shape, clip: Rect, out: &mut Vec<(&'a Shape, Rect)>) {
+        match shape {
+            Shape::Vec(all) => all.iter().for_each(|s| flat(s, clip, out)),
+            Shape::Noop => {}
+            s => out.push((s, s.visual_bounding_rect().intersect(clip))),
+        }
+    }
+    let mut wrong = Vec::new();
+    for (size, scale) in [(vec2(390., 844.), 1.5), (vec2(844., 700.), 1.0), (vec2(1440., 600.), 1.5)] {
+        let (mut inline, mut by_create) = (0, 0);
+        let mut h = sizes_at(lang, vec2(1440., 900.));
+        setup(&mut h);
+        settle(&mut h, |h| read(h).iter().any(|t| t == said));
+        app(&mut h).settings.ui_scale = scale;
+        h.run_steps(8);
+        h.set_size(size / scale);
+        h.run_steps(16);
+        h.ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        h.run_steps(4);
+        // The wheel goes over the window itself, or it scrolls nothing.
+        let screen = h.ctx.content_rect();
+        let point = app(&mut h).probe.window.map_or(screen.center(), |r| r.center());
+        h.hover_at(point);
+        h.run_steps(2);
+        for (pass, delta) in [6000.].into_iter().chain([-32.; 90]).chain([32.; 90]).enumerate() {
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0., delta),
+                modifiers: egui::Modifiers::NONE,
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
+            });
+            // Every frame counts: a wrong one shown for an instant is shown all the same.
+            for frame in 0..3 {
+                h.step();
+                let shapes: Vec<ClippedShape> = h.output().shapes.clone();
+                let mut all = Vec::new();
+                for c in &shapes {
+                    flat(&c.shape, c.clip_rect, &mut all);
+                }
+                let painted: Vec<_> = all
+                    .iter()
+                    .filter(|(shape, rect)| matches!(shape, Shape::Text(t) if t.galley.job.text == said) && rect.shrink(1.).is_positive())
+                    .map(|(shape, rect)| (shape.visual_bounding_rect(), *rect))
+                    .collect();
+                // The live regions are counted elsewhere: these are the sentences in the tree.
+                let read_out = read(&h).iter().filter(|text| *text == said).count();
+                let reason = h.query_all_by_role(egui::Role::Label).find(|n| n.accesskit_node().value().is_some_and(|v| v == said));
+                let refused: Vec<_> = h.query_all_by_role(egui::Role::SpinButton).filter(|n| n.accesskit_node().data().invalid().is_some()).collect();
+                let described = refused.len() == 1
+                    && refused.iter().all(|n| reason.as_ref().is_some_and(|r| n.accesskit_node().data().described_by().contains(&r.accesskit_node().locate().0)));
+                // Neither as a sentence of the tree nor as the description of a box.
+                let other = read(&h).iter().any(|text| text == lang.t("run.sizeRun.number"))
+                    || h.query_all_by(|n| n.data().description() == Some(lang.t("run.sizeRun.number"))).next().is_some();
+                if pass > 0 && (!described || other) {
+                    wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: described {described}, other reason {other}"));
+                }
+                let whole = painted.iter().all(|(full, shown)| full.height() - shown.height() <= 2.);
+                if pass > 0 && (painted.len() != 1 || !whole || read_out != 1) {
+                    wrong.push(format!("{size:?} at {scale} step {pass}.{frame}: painted {painted:?}, read {read_out}"));
+                }
+                match h.ctx.data(|d| d.get_temp::<bool>(egui::Id::NULL.with("size-run-unseen"))) {
+                    Some(true) => by_create += 1,
+                    _ => inline += 1,
+                }
+            }
+        }
+        assert!(inline > 0 && by_create > 0, "{size:?}: inline {inline}, by Create {by_create}");
+    }
+    assert!(wrong.is_empty(), "{} frames:\n{}", wrong.len(), wrong[..wrong.len().min(30)].join("\n"));
+}
+
+// ----- the motor without a battery, and what the independent review found --------------
+
+fn power(lang: Lang) -> Harness<'static, State> {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).settings.lang = lang;
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    app(&mut h).form_instant("battery_mount", "downtube_inner");
+    h.run_steps(5);
+    h
+}
+
+fn saved_battery(h: &mut Harness<'static, State>) -> serde_json::Value {
+    crate::forms::studi::saved_power(&app(h).doc().document).expect("a saved motor")["configuration"].clone()
+}
+
+/// The sentence of a refusal is made from the boxes being built: building them again
+/// for it would build the window inside itself until the stack ends.
+#[test]
+fn a_support_refused_before_saving_does_not_build_the_window_inside_itself() {
+    let lang = Lang::It;
+    let mut h = power(lang);
+    put(&mut h, "battery_length_mm", "5000");
+    app(&mut h).form_instant("battery_mount", "downtube_outer");
+    h.run_steps(8);
+    let said = error(&mut h).expect("5000 is refused on the other support");
+    let label = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().label.clone();
+    assert!(said.to_lowercase().contains(&label.to_lowercase()), "{said} / {label}");
+    // And with no refusal up, the window itself words what the support in hand refuses.
+    app(&mut h).panel_mut().unwrap().error = None;
+    h.run_steps(4);
+    let notes = app(&mut h).form().unwrap().notes;
+    assert!(notes.iter().any(|n| n.to_lowercase().contains(&label.to_lowercase())), "{notes:?}");
+}
+
+/// With "no battery" the battery boxes are not read: nothing typed in them refuses,
+/// and the project keeps the last good values, which come back with the support.
+#[test]
+fn choosing_no_battery_does_not_read_the_battery_boxes() {
+    for bad in ["abc", "", "5000"] {
+        for refused_first in [false, true] {
+            for save_first in [false, true] {
+                let at = format!("{bad:?} refused_first {refused_first} save_first {save_first}");
+                let mut h = power(Lang::It);
+                let good = if save_first {
+                    put(&mut h, "battery_length_mm", "400");
+                    assert!(app(&mut h).apply_panel(), "{at}: {:?}", error(&mut h));
+                    h.run_steps(5);
+                    400.0
+                } else {
+                    310.0
+                };
+                put(&mut h, "battery_length_mm", bad);
+                if refused_first {
+                    app(&mut h).form_instant("battery_mount", "downtube_outer");
+                    h.run_steps(5);
+                    assert!(error(&mut h).is_some(), "{at}: the outer support refuses");
+                }
+                app(&mut h).form_instant("battery_mount", "none");
+                h.run_steps(5);
+                assert_eq!(error(&mut h), None, "{at}");
+                assert_eq!(app(&mut h).form().unwrap().field("battery_mount").unwrap().value, "none", "{at}");
+                assert!(app(&mut h).apply_panel(), "{at}: {:?}", error(&mut h));
+                h.run_steps(5);
+                let saved = saved_battery(&mut h);
+                assert_eq!((saved["battery_mount"].as_str(), saved["battery_length_mm"].as_f64()), (Some("none"), Some(good)), "{at}");
+                app(&mut h).form_instant("battery_mount", "downtube_inner");
+                h.run_steps(5);
+                assert_eq!(error(&mut h), None, "{at}: the support again");
+                let shown = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().value.clone();
+                assert_eq!(shown, format!("{good}"), "{at}");
+            }
+        }
+    }
+}
+
+/// Everything a changed choice must leave alone: the project, its undo steps, the
+/// drawing and the keyboard.
+fn traces(h: &mut Harness<'static, State>) -> String {
+    let focused = h.ctx.memory(|m| m.focused());
+    let a = app(h);
+    format!(
+        "{}|{}|{:?}|{:?}|{}|{}",
+        a.doc().history.current(),
+        a.doc().history.steps().len(),
+        focused,
+        a.panel().and_then(|p| p.focus),
+        a.doc().document,
+        a.doc().drawing.scene,
+    )
+}
+
+/// In a window with its own button, a changed list takes the refusal away and looks at
+/// nothing: the next press says it again if it is still true.
+#[test]
+fn a_changed_list_takes_an_own_button_refusal_away_and_touches_nothing() {
+    // (panel, the box refused, its value, a list, a box put right with the change)
+    for (cmd, key, bad, list, fixed) in [
+        ("longtail", "deck_length_mm", "5000", "rear_bsd", None),
+        ("power_unit", "housing_length_mm", "5000", "kind", None),
+        ("cut_list", "lower", "999", "origin", None),
+        ("cut_list", "lower", "999", "origin", Some("0")),
+    ] {
+        let at = format!("{cmd} {list} {fixed:?}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(8);
+        put(&mut h, key, bad);
+        assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+        h.run_steps(5);
+        let said = error(&mut h).unwrap_or_else(|| panic!("{at}: nothing refused"));
+        let other = other_choice(&mut h, list);
+        let panel = app(&mut h).panel().unwrap();
+        let place = |k: &str| panel.draft_keys.iter().position(|name| name == k).unwrap();
+        let mut draft = panel.draft.clone();
+        draft[place(list)] = other;
+        if let Some(value) = fixed {
+            draft[place(key)] = value.into();
+        }
+        let before = traces(&mut h);
+        app(&mut h).typed(draft.clone());
+        assert_eq!(traces(&mut h), before, "{at}");
+        assert_eq!(error(&mut h), None, "{at}");
+        h.run_steps(3);
+        assert_eq!(holds(&mut h, list), Some(draft[app(&mut h).panel().unwrap().draft_keys.iter().position(|k| k == list).unwrap()].clone()), "{at}: the choice landed");
+        let accepted = app(&mut h).apply_panel();
+        assert_eq!(accepted, fixed.is_some(), "{at}: {:?}", error(&mut h));
+        if fixed.is_none() {
+            assert_eq!(error(&mut h), Some(said), "{at}: the next press says the same");
+        }
+    }
+}
+
+/// The motor support that acts at once and is refused says what Apply would say, marks
+/// the same box, and is worded again once the late words arrive.
+#[test]
+fn an_instant_support_refusal_is_the_one_apply_gives() {
+    for late in [false, true] {
+        let mut h = power(Lang::It);
+        put(&mut h, "battery_length_mm", "5000");
+        TEXTS.set(if late { Status::Loading } else { Status::Ready });
+        app(&mut h).form_instant("battery_mount", "downtube_outer");
+        h.run_steps(5);
+        assert_eq!(marked(&mut h).as_deref(), Some("battery_length_mm"), "late {late}: {:?}", error(&mut h));
+        if late {
+            assert!(waits(&mut h), "{:?}", error(&mut h));
+            TEXTS.set(Status::Ready);
+            h.run_steps(8);
+        }
+        let said = error(&mut h).expect("refused");
+        let label = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().label.clone();
+        assert!(said.to_lowercase().contains(&label.to_lowercase()), "late {late}: {said}");
+        assert!(!app(&mut h).apply_panel(), "late {late}");
+        h.run_steps(5);
+        assert_eq!((error(&mut h).as_deref(), marked(&mut h).as_deref()), (Some(said.as_str()), Some("battery_length_mm")));
+        // A choice in the window takes it away, as for a refusal from the button.
+        let other = other_choice(&mut h, "kind");
+        put(&mut h, "kind", &other);
+        assert_eq!(error(&mut h), None, "late {late}");
+    }
+}
+
+/// With no shape at all, the sentence is about the hands and levers together.
+#[test]
+fn a_verdict_is_not_shown_beside_a_refused_value() {
+    let lang = Lang::It;
+    // (project, panel, a box, a value the panel refuses, the verdict)
+    for (cmd, key, bad, verdict) in [("seatpost", "insertion_mm", "99999", "seat.fits"), ("uci", "", "abc", "uci.state.within_limits")] {
+        // The seating project gives a depth for the post to fit in.
+        let mut h = harness(egui::vec2(1440.0, 2000.0), PROJECTS[1]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(8);
+        let key = if key.is_empty() {
+            app(&mut h).form().unwrap().fields.iter().find(|f| matches!(f.kind, Kind::Number { .. })).unwrap().key.clone()
+        } else {
+            key.to_owned()
+        };
+        let shown = |h: &mut Harness<'static, State>| {
+            let form = app(h).form().unwrap();
+            let want = lang.t(verdict);
+            form.notes.iter().any(|n| n == want)
+                || form.fields.iter().any(|f| matches!(&f.kind, Kind::Table { rows, .. } if rows.iter().any(|r| r.iter().any(|c| c == want))))
+        };
+        if cmd == "seatpost" {
+            // A depth for the post to fit in.
+            put(&mut h, "free_insertion_depth_mm", "200");
+            assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+            h.run_steps(5);
+        }
+        if cmd == "uci" {
+            // A measurement the rules allow, so that a row has a verdict.
+            put(&mut h, &key, "270");
+            app(&mut h).choose_form_action("run");
+            h.run_steps(5);
+        }
+        if cmd == "seatpost" {
+            assert_eq!(holds(&mut h, "free_insertion_depth_mm").as_deref(), Some("200"));
+        }
+        assert!(shown(&mut h), "{cmd}: no verdict to start with");
+        put(&mut h, &key, bad);
+        assert_eq!(holds(&mut h, &key).as_deref(), Some(bad), "{cmd}");
+        assert!(!app(&mut h).apply_panel(), "{cmd}: accepted");
+        h.run_steps(5);
+        assert_eq!(marked(&mut h).as_deref(), Some(key.as_str()), "{cmd}: {:?}", error(&mut h));
+        assert!(!shown(&mut h), "{cmd}: {:?}", error(&mut h));
+    }
+}
+
+/// A study of hands and levers on a frame with no handlebar says what to fit first.
+#[test]
+fn a_steering_study_without_a_cockpit_says_to_fit_one() {
+    for (lang, late) in Lang::ALL.into_iter().flat_map(|lang| [(lang, false), (lang, true)]) {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).settings.lang = lang;
+        app(&mut h).new_from_starter("gravel");
+        h.run_steps(5);
+        app(&mut h).open_command("steering");
+        h.run_steps(5);
+        app(&mut h).choose_form_selector("analysis", "mounted".into());
+        h.run_steps(5);
+        // The drawings' texts may still be on their way: these sentences do not wait.
+        TEXTS.set(if late { Status::Loading } else { Status::Ready });
+        put(&mut h, "left:hand", "500");
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(8);
+        assert_eq!(error(&mut h).as_deref(), Some(lang.t("steering.needCockpit")), "{lang:?} late {late}");
+        assert_eq!(marked(&mut h), None, "{lang:?}");
+        // A size no lever can have, in a lever that is not ticked, with no shape at all.
+        put(&mut h, "left:hand", "");
+        put(&mut h, "left:radius", "99999");
+        app(&mut h).choose_form_action("pose");
+        h.run_steps(8);
+        let label = app(&mut h).form().unwrap().field("left:radius").unwrap().label.clone();
+        let said = lang.f("steering.strayLever", &[("field", &label)]);
+        assert_eq!(error(&mut h), Some(said), "{lang:?} late {late}");
+        assert_eq!(marked(&mut h).as_deref(), Some("left:radius"), "{lang:?}");
+    }
+}
+
+/// When the next press would say something else, the sentence on screen goes.
+#[test]
+fn a_refusal_that_would_now_read_differently_goes() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    put(&mut h, "housing_length_mm", "5000");
+    put(&mut h, "housing_width_mm", "5000");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    let said = error(&mut h).expect("the first is refused");
+    let other = other_choice(&mut h, "kind");
+    let panel = app(&mut h).panel().unwrap();
+    let place = |k: &str| panel.draft_keys.iter().position(|name| name == k).unwrap();
+    let mut draft = panel.draft.clone();
+    draft[place("kind")] = other;
+    draft[place("housing_length_mm")] = "200".into();
+    app(&mut h).typed(draft);
+    assert_eq!(error(&mut h), None);
+    h.run_steps(3);
+    assert!(!app(&mut h).apply_panel());
+    let next = error(&mut h).expect("the second is refused");
+    assert_ne!(next, said);
+}
+
+/// A list that only picks what the window shows rebuilds it: the refusal goes, and
+/// the next press says it again.
+#[test]
+fn a_list_that_changes_what_the_window_shows_takes_the_refusal_away() {
+    for (cmd, key, bad, list) in [
+        ("longtail", "deck_length_mm", "5000", crate::forms::studi::SOURCE),
+        ("cut_list", "lower", "999", "view"),
+        ("tube_stock", "inventory.qty", "5000", "inventory.row"),
+        ("tube_stock", "inventory.qty", "5000", "view"),
+    ] {
+        let at = format!("{cmd} {list}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command(cmd);
+        h.run_steps(8);
+        if cmd == "tube_stock" {
+            // A piece in stock, so that the list of pieces has a row to pick.
+            for (key, value) in [("inventory.spec", "31.8 x 0.9"), ("inventory.mm", "600"), ("inventory.qty", "1")] {
+                put(&mut h, key, value);
+            }
+            app(&mut h).choose_form_action("inventory.save");
+            h.run_steps(5);
+        }
+        put(&mut h, key, bad);
+        assert!(!app(&mut h).apply_panel(), "{at}: accepted");
+        h.run_steps(5);
+        let said = error(&mut h).unwrap_or_else(|| panic!("{at}: nothing refused"));
+        let other = other_choice(&mut h, list);
+        let shown = |h: &mut Harness<'static, State>| app(h).form().unwrap().field(list).unwrap().value.clone();
+        app(&mut h).choose_form_selector(list, other.clone());
+        h.run_steps(5);
+        // Unapplied typing is kept until the person gives it up.
+        if let Some(discard) = h.query_by_role_and_label(Role::Button, Lang::It.t("discard")) {
+            discard.click();
+            h.run_steps(5);
+        }
+        if list == crate::forms::studi::SOURCE {
+            // The guard: this list keeps unapplied typing, says so and does not move.
+            let notice = app(&mut h).lang().t("diagram.studies.pending");
+            assert_eq!(error(&mut h).as_deref(), Some(notice), "{at}");
+            assert_ne!(shown(&mut h), other, "{at}: moved");
+            assert_eq!(holds(&mut h, key).as_deref(), Some(bad), "{at}: typing kept");
+            assert!(!app(&mut h).apply_panel(), "{at}");
+            assert_eq!(error(&mut h), Some(said), "{at}: the next press says it again");
+        } else {
+            assert_eq!(error(&mut h), None, "{at}");
+            assert_eq!(shown(&mut h), other, "{at}: the choice did not land");
+            // An answered refusal is not left for a screen reader to find.
+            assert_eq!(app(&mut h).announcements.heard(), "", "{at}");
+        }
+    }
+}
+
+/// Each refusal of the steering panel marks the box that is wrong; a rule about a
+/// group marks none, not the box that happened to be edited.
+#[test]
+fn a_steering_refusal_marks_only_its_own_box() {
+    let lever = [("left:hand", "40"), ("left:lever", "true"), ("left:radius", "10"), ("left:start0", "0"), ("left:start1", "20"),
+        ("left:start2", "0"), ("left:end0", "60"), ("left:end1", "20"), ("left:end2", "0")];
+    let lang = Lang::It;
+    // (mounted, what is typed over a good lever study, the press, the box marked)
+    type Case<'a> = (bool, &'a [(&'a str, &'a str)], &'a str, Option<&'a str>);
+    let cases: &[Case] = &[
+        (false, &[("angle_deg", "20"), ("step_deg", "")], "sweep", Some("step_deg")),
+        (false, &[("angle_deg", "20"), ("step_deg", "")], "apply", Some("step_deg")),
+        (false, &[("angle_deg", "500")], "sweep", Some("angle_deg")),
+        (false, &[("angle_deg", "20"), ("step_deg", "99")], "sweep", Some("step_deg")),
+        // Sizes left in a lever that is not ticked are what "a hand or a lever" is about.
+        // Valid sizes left in a lever that is not ticked: no box is wrong.
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "pose", None),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false")], "apply", None),
+        // A size no lever can have is wrong whether or not the lever is ticked.
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:radius", "99999")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:end1", "-9999999")], "pose", Some("left:end1")),
+        (true, &[("angle_deg", "20"), ("left:hand", ""), ("left:lever", "false"), ("left:radius", ""), ("left:start0", ""),
+            ("left:start1", ""), ("left:start2", ""), ("left:end0", ""), ("left:end1", ""), ("left:end2", "")], "pose", None),
+        (true, &[("angle_deg", "20"), ("left:hand", "500")], "pose", Some("left:hand")),
+        (true, &[("angle_deg", "20"), ("left:radius", "99")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:start0", "999")], "pose", Some("left:start0")),
+        (true, &[("angle_deg", "20"), ("left:radius", "")], "pose", Some("left:radius")),
+        (true, &[("angle_deg", "20"), ("left:start1", "")], "pose", Some("left:start1")),
+        (true, &[("angle_deg", "20"), ("left:end2", "abc")], "pose", Some("left:end2")),
+        (true, &[("left:hand", "30"), ("left:end0", "0")], "pose", None),
+        (true, &[("left:hand", "30"), ("left:end0", "0")], "apply", None),
+    ];
+    for (mounted, typed, press, mark) in cases {
+        let at = format!("{typed:?} {press}");
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        app(&mut h).open_command("steering");
+        h.run_steps(5);
+        if *mounted {
+            app(&mut h).choose_form_selector("analysis", "mounted".into());
+            h.run_steps(5);
+            for (key, value) in lever {
+                put(&mut h, key, value);
+            }
+        }
+        for (key, value) in *typed {
+            put(&mut h, key, value);
+        }
+        let done = if *press == "apply" {
+            app(&mut h).apply_panel()
+        } else {
+            app(&mut h).choose_form_action(press);
+            h.run_steps(8);
+            error(&mut h).is_none()
+        };
+        h.run_steps(5);
+        assert!(!done, "{at}: accepted");
+        let said = error(&mut h).unwrap_or_else(|| panic!("{at}: nothing refused"));
+        assert_ne!(said, lang.t("refusal.fallback"), "{at}");
+        assert_eq!(marked(&mut h).as_deref(), *mark, "{at}: {said}");
+        let invalid = h.query_all_by(|n| n.data().invalid().is_some()).count();
+        assert_eq!(invalid, usize::from(mark.is_some()), "{at}: {said}");
+        // A rule about the two ends of a lever goes when one of them is put right.
+        if typed.contains(&("left:end0", "0")) {
+            put(&mut h, "left:end0", "60");
+            assert_eq!(error(&mut h), None, "{at}");
+        }
+    }
+}
+
+/// The next press after a choice marks the box that is wrong, not the list just touched.
+#[test]
+fn a_workshop_setup_refusal_marks_its_box_after_the_origin_changes() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("cut_list");
+    h.run_steps(5);
+    put(&mut h, "lower", "999");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    assert_eq!(marked(&mut h).as_deref(), Some("lower"));
+    // Origine is a field of the form, so picking another value edits it as typing does.
+    let other = other_choice(&mut h, "origin");
+    put(&mut h, "origin", &other);
+    h.run_steps(8);
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    assert_eq!(marked(&mut h).as_deref(), Some("lower"));
+}
+
 /// S4: a refusal of Features whose sentence has its own words keeps the core's
 /// sentence until they are here; while they do not come, the general one stays.
 #[test]
@@ -2762,5 +3350,357 @@ fn a_refused_fitting_is_named_by_the_rejected_record() {
         let message = format!("Cable guide {id} exceeds the usable tube length.");
         let said = crate::forms::tubi::cable_error(app, &document, &message);
         assert_eq!(said, Lang::It.f("cables.error.guideTubeLength", &[("id", &name)]), "{id} {before:?} -> {after}");
+    }
+}
+
+// ----- review 3: a refused candidate, a cold cache, one reason by the step boxes ----------
+
+/// Where `said` still stands: the form's notes, and any node of the tree but the live
+/// regions, which keep the last thing they announced.
+fn still_said(h: &mut Harness<'static, State>, said: &str) -> Vec<String> {
+    h.run_steps(5);
+    let mut at: Vec<String> = app(h).form().unwrap().notes.into_iter().filter(|note| note.contains(said)).map(|n| format!("note: {n}")).collect();
+    let holds = |text: Option<&str>| text.is_some_and(|t| t.contains(said));
+    at.extend(
+        h.query_all_by(|n| n.role() != Role::Alert && (holds(n.label().as_deref()) || holds(n.value().as_deref())))
+            .map(|n| format!("tree: {:?}", n.accesskit_node().role())),
+    );
+    at
+}
+
+/// A support picked in the window and refused is not kept: its sentence is the refusal's
+/// alone, so nothing says it once the refusal is answered, however the window goes on.
+#[test]
+fn a_refused_motor_support_leaves_its_sentence_nowhere() {
+    for way in ["kind", "corrected", "language", "undo", "reopen"] {
+        let mut h = power(Lang::It);
+        // A saved study, so that there is a step to undo.
+        put(&mut h, "battery_length_mm", "360");
+        assert!(app(&mut h).apply_panel(), "{way}: {:?}", error(&mut h));
+        h.run_steps(5);
+        let notes = app(&mut h).form().unwrap().notes;
+        put(&mut h, "battery_length_mm", "5000");
+        app(&mut h).form_instant("battery_mount", "downtube_outer");
+        h.run_steps(5);
+        let said = error(&mut h).unwrap_or_else(|| panic!("{way}: nothing refused"));
+        let label = app(&mut h).form().unwrap().field("battery_length_mm").unwrap().label.clone();
+        assert!(said.contains(&label) && said.contains("650"), "{way}: {said}");
+        assert_eq!(marked(&mut h).as_deref(), Some("battery_length_mm"), "{way}");
+        match way {
+            "kind" => {
+                let other = other_choice(&mut h, "kind");
+                put(&mut h, "kind", &other);
+            }
+            "corrected" => put(&mut h, "battery_length_mm", "350"),
+            "language" => app(&mut h).settings.lang = Lang::En,
+            "undo" => {
+                let at = app(&mut h).doc().history.current();
+                app(&mut h).go_to(at - 1);
+            }
+            _ => {
+                app(&mut h).close_panel();
+                app(&mut h).open_command("power_unit");
+            }
+        }
+        h.run_steps(5);
+        // Whatever took the refusal away, its sentence went with it, in any language.
+        if error(&mut h).is_none() {
+            let now = app(&mut h).form().unwrap().notes;
+            assert!(now.iter().all(|note| !note.contains("650")), "{way}: {now:?}");
+        }
+        if matches!(way, "kind" | "corrected" | "reopen") {
+            assert_eq!(error(&mut h), None, "{way}");
+            assert_eq!(still_said(&mut h, &said), Vec::<String>::new(), "{way}");
+            assert_eq!(app(&mut h).form().unwrap().notes, notes, "{way}");
+        }
+        // The change of language and the undo keep or drop the refusal as the panel does;
+        // once a choice has answered it, the sentence is nowhere.
+        if matches!(way, "language" | "undo") {
+            let other = other_choice(&mut h, "kind");
+            put(&mut h, "kind", &other);
+            assert_eq!(error(&mut h), None, "{way}");
+            let now = app(&mut h).form().unwrap().notes;
+            assert!(now.iter().all(|note| !note.contains("650")), "{way}: {now:?}");
+        }
+        // Undo puts the saved values back in the boxes: nothing wrong is left to press.
+        if way == "undo" {
+            assert_ne!(holds(&mut h, "battery_length_mm").as_deref(), Some("5000"));
+        }
+        // Still wrong, it is refused again.
+        if matches!(way, "kind" | "language") {
+            assert!(!app(&mut h).apply_panel(), "{way}: accepted");
+            assert!(error(&mut h).is_some_and(|again| again.contains("650")), "{way}: {:?}", error(&mut h));
+        }
+        if way == "corrected" {
+            assert!(app(&mut h).apply_panel(), "{way}: {:?}", error(&mut h));
+        }
+    }
+}
+
+/// A choice the refusal is not about takes it away too, and the next press says it again.
+#[test]
+fn a_filler_change_takes_a_joint_refusal_away_until_the_next_press() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("joints");
+    h.run_steps(5);
+    app(&mut h).form_instant("frame_method", "tig");
+    h.run_steps(5);
+    put(&mut h, "d.fillet_radius_mm", "9999999");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    let said = error(&mut h).expect("refused");
+    let filler = other_choice(&mut h, "d.filler_alloy");
+    let before = traces(&mut h);
+    put(&mut h, "d.filler_alloy", &filler);
+    assert_eq!((error(&mut h), marked(&mut h), app(&mut h).announcements.heard()), (None, None, String::new().as_str()));
+    assert_eq!(traces(&mut h), before);
+    assert!(!app(&mut h).apply_panel());
+    assert_eq!(error(&mut h), Some(said));
+}
+
+/// A paper picked with a scale refused publishes nothing: the page, the sheet's options
+/// and its refresh flag move at Apply only.
+#[test]
+fn a_paper_picked_with_a_refusal_up_publishes_nothing_before_apply() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+    app(&mut h).open_command("paper");
+    put(&mut h, "paper", "a4");
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    put(&mut h, "scale", "0");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    let said = error(&mut h).expect("refused");
+    let published = |h: &mut Harness<'static, State>| {
+        let a = app(h);
+        let page = crate::sheet::current_page(a).unwrap().page_mm;
+        let options = format!("{:?}", crate::sheet::Options::for_app(a));
+        (page, options, a.doc().sheet.refresh_draft.get())
+    };
+    let before = published(&mut h);
+    // The paper and a scale that fits it, in one change.
+    let panel = app(&mut h).panel().unwrap();
+    let mut draft = panel.draft.clone();
+    for (key, value) in [("paper", "a3"), ("scale", "10")] {
+        draft[panel.draft_keys.iter().position(|k| k == key).unwrap()] = value.into();
+    }
+    app(&mut h).typed(draft);
+    assert_eq!(published(&mut h), before);
+    assert_eq!(error(&mut h), None, "{said}");
+    h.run_steps(5);
+    assert_eq!(published(&mut h), before);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    assert_eq!(published(&mut h).0, [420.0, 297.0]);
+}
+
+/// The sentences the motor window has for a support whose host is missing.
+fn host_notes(h: &mut Harness<'static, State>) -> Vec<String> {
+    h.run_steps(5);
+    let lang = app(h).lang();
+    let said = ["diagram.pu.repairMount", "power.noDownTube", "special.power.rackError"].map(|key| lang.t(key));
+    app(h).form().unwrap().notes.into_iter().filter(|note| said.contains(&note.as_str())).collect()
+}
+
+/// Picks the rear rack on a frame with none, then answers its refusal with another list.
+fn answer_a_refused_rack(h: &mut Harness<'static, State>) {
+    app(h).form_instant("battery_mount", "rear_rack");
+    h.run_steps(5);
+    assert_eq!(error(h).as_deref(), Some(app(h).lang().t("special.power.rackError")));
+    let other = other_choice(h, "kind");
+    put(h, "kind", &other);
+    assert_eq!(error(h), None);
+}
+
+/// Once the refusal of a support that was not kept is answered, the window speaks of the
+/// support the project keeps: a good one has nothing to repair.
+#[test]
+fn a_kept_support_is_not_called_unavailable_for_a_refused_one() {
+    let mut h = power(Lang::It);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    answer_a_refused_rack(&mut h);
+    assert_eq!(host_notes(&mut h), Vec::<String>::new());
+    assert_eq!(still_said(&mut h, Lang::It.t("special.power.rackError")), Vec::<String>::new());
+    // The candidate is still the choice in hand, refused again at the press.
+    assert_eq!(holds(&mut h, "battery_mount").as_deref(), Some("rear_rack"));
+    assert!(!app(&mut h).apply_panel());
+    assert_eq!(error(&mut h).as_deref(), Some(Lang::It.t("special.power.rackError")));
+}
+
+/// Before the first Save there is no saved support to miss, with a down tube or without.
+#[test]
+fn a_motor_never_saved_is_not_told_its_support_is_unavailable() {
+    for omit_down_tube in [false, true] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), PROJECTS[0]);
+        if omit_down_tube {
+            let mut document = app(&mut h).doc().document.clone();
+            let frame = if document["frame"].is_object() { &mut document["frame"] } else { &mut document };
+            frame["geometry"]["topology"] = serde_json::json!({"omit_down_tube": true});
+            app(&mut h).commit(document, "test", "");
+        }
+        assert!(crate::forms::studi::saved_power(&app(&mut h).doc().document).is_none());
+        app(&mut h).open_command("power_unit");
+        h.run_steps(8);
+        answer_a_refused_rack(&mut h);
+        assert_eq!(host_notes(&mut h), Vec::<String>::new(), "omit_down_tube {omit_down_tube}");
+    }
+}
+
+/// A kept support whose host has gone still says so, and stays in the list to repair.
+#[test]
+fn a_kept_support_without_its_host_still_says_so() {
+    let mut h = power(Lang::It);
+    assert!(app(&mut h).apply_panel(), "{:?}", error(&mut h));
+    h.run_steps(5);
+    app(&mut h).close_panel();
+    let mut document = app(&mut h).doc().document.clone();
+    let frame = if document["frame"].is_object() { &mut document["frame"] } else { &mut document };
+    frame["geometry"]["topology"] = serde_json::json!({"omit_down_tube": true});
+    app(&mut h).commit(document, "test", "");
+    app(&mut h).open_command("power_unit");
+    h.run_steps(8);
+    let gone = host_notes(&mut h);
+    assert!(gone.iter().any(|n| n == Lang::It.t("power.noDownTube")), "{gone:?}");
+    // Listed with the two that the frame still offers.
+    let offered = |h: &mut Harness<'static, State>| match &app(h).form().unwrap().field("battery_mount").unwrap().kind {
+        Kind::Choice(options) => options.iter().map(|o| o.0.clone()).collect::<Vec<_>>(),
+        _ => Vec::new(),
+    };
+    assert!(offered(&mut h).iter().any(|v| v == "downtube_inner"), "{:?}", offered(&mut h));
+    answer_a_refused_rack(&mut h);
+    assert_eq!(host_notes(&mut h), gone);
+}
+
+/// The tube editor marks a section out of its limits while it is typed, with the reason
+/// beside the box. So a list takes the refusal away and leaves the box its own mark,
+/// also after rows were added without a new draft.
+#[test]
+fn a_tube_box_keeps_only_its_live_mark_after_a_list() {
+    let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/gravel-mass.json"));
+    app(&mut h).open_command("profile");
+    h.run_steps(5);
+    app(&mut h).form_action("add_station");
+    h.run_steps(5);
+    let form = app(&mut h).form().unwrap();
+    assert_eq!(app(&mut h).panel().unwrap().picks, crate::app::picks(&form.fields), "after rows were added");
+    let other = match &form.field("material").unwrap().kind {
+        Kind::Choice(options) => options.iter().find(|o| o.0 != form.field("material").unwrap().value).unwrap().0.clone(),
+        _ => panic!("material is no list"),
+    };
+    let mut draft = app(&mut h).panel().unwrap().draft.clone();
+    for (i, field) in form.fields.iter().enumerate() {
+        if field.key.ends_with(".height_mm") {
+            draft[i] = "99999".into();
+        }
+    }
+    app(&mut h).typed(draft);
+    h.run_steps(5);
+    // The reason is the line under the box, and the box's own description.
+    let box_says = |h: &Harness<'static, State>| {
+        let node = h
+            .query_all_by_role(egui::Role::TextInput)
+            .find(|n| n.accesskit_node().value().is_some_and(|v| v == "99999"))
+            .expect("the height box");
+        let data = node.accesskit_node();
+        let lines: Vec<String> = data.data().described_by().iter().filter_map(|id| {
+            h.query_all_by_role(egui::Role::Label).find(|l| l.accesskit_node().locate().0 == *id).and_then(|l| l.accesskit_node().value())
+        }).collect();
+        (data.data().invalid().is_some(), lines)
+    };
+    let typed = box_says(&h);
+    assert!(typed.0 && typed.1.len() == 1, "before Apply: {typed:?}");
+    assert!(!app(&mut h).apply_panel());
+    h.run_steps(5);
+    assert_eq!(error(&mut h).as_deref(), Some(typed.1[0].as_str()), "Apply says the line's own sentence");
+    let mut draft = app(&mut h).panel().unwrap().draft.clone();
+    let at = app(&mut h).panel().unwrap().draft_keys.iter().position(|k| k == "material").unwrap();
+    draft[at] = other;
+    app(&mut h).typed(draft);
+    h.run_steps(5);
+    assert_eq!(error(&mut h), None);
+    // The focused box now shows its hint too.
+    let after = box_says(&h);
+    assert!(after.0 && after.1.contains(&typed.1[0]), "after the list: {after:?}");
+    assert_eq!(app(&mut h).announcements.heard(), "");
+}
+
+/// The panels with their own selector handling drop a refusal with the form it judged.
+#[test]
+fn a_selector_takes_a_refusal_away_in_the_panels_that_rebuild_on_it() {
+    for cmd in ["special", "from_catalog", "chainstays"] {
+        let mut h = harness(egui::vec2(1440.0, 900.0), include_str!("../../../../examples/gravel-mass.json"));
+        app(&mut h).open_command(cmd);
+        h.run_steps(5);
+        let (key, value) = app(&mut h)
+            .form()
+            .unwrap()
+            .fields
+            .iter()
+            .filter(|f| f.behaviour == crate::forms::Behaviour::Selector)
+            .find_map(|f| match &f.kind {
+                Kind::Choice(options) | Kind::Chips(options) => {
+                    options.iter().find(|o| o.0 != f.value).map(|o| (f.key.clone(), o.0.clone()))
+                }
+                Kind::Switch(options) => options.iter().find(|o| o.0 != f.value).map(|o| (f.key.clone(), o.0.to_owned())),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{cmd}: no selector"));
+        app(&mut h).panel_mut().unwrap().error = Some("refused".into());
+        app(&mut h).choose_form_selector(&key, value);
+        h.run_steps(5);
+        assert_eq!(error(&mut h), None, "{cmd} {key}");
+    }
+}
+
+/// With the count wrong the step box says nothing of its own; once the count is right it
+/// has its flag and its sentence. In either order of correction.
+#[test]
+fn a_step_box_waits_for_the_count_to_be_right() {
+    let lang = Lang::It;
+    let count_said = closed(lang, lang.t("run.sizeRun.smaller"), "0", "12");
+    let step_said = lang.t("run.sizeRun.number");
+    for step_first in [false, true] {
+        let mut h = sizes_at(lang, egui::vec2(1440., 2600.));
+        settle(&mut h, |h| h.query_all_by_role(Role::SpinButton).count() >= 2);
+        let type_step = |h: &mut Harness<'static, State>, text: &str| {
+            h.get_by_role_and_label(Role::TextInput, "A Stack mm").focus();
+            retype(h, text);
+        };
+        let type_count = |h: &mut Harness<'static, State>, text: &str| {
+            h.query_all_by_role(Role::SpinButton).next().unwrap().focus();
+            retype(h, text);
+        };
+        let step = |h: &Harness<'static, State>| {
+            let node = h.get_by_role_and_label(Role::TextInput, "A Stack mm");
+            let data = node.accesskit_node();
+            (data.value(), data.data().invalid().is_some(), data.data().description().map(str::to_owned))
+        };
+        let count = |h: &Harness<'static, State>| {
+            let node = h.query_all_by_role(Role::SpinButton).next().unwrap();
+            node.accesskit_node().data().invalid().is_some()
+        };
+        let good = step(&h).0;
+        type_step(&mut h, "abc");
+        type_count(&mut h, "99");
+        settle(&mut h, |h| read(h).contains(&count_said));
+        assert_eq!(step(&h).0.as_deref(), Some("abc"));
+        assert!(count(&h), "the count is not marked");
+        assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), count_said);
+        assert_eq!((step(&h).1, step(&h).2), (false, None), "step_first {step_first}: beside the count's reason");
+        if step_first {
+            type_step(&mut h, good.as_deref().unwrap());
+            h.run_steps(8);
+            assert!(count(&h));
+            assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), count_said);
+            type_step(&mut h, "abc");
+            h.run_steps(8);
+            assert_eq!((step(&h).1, step(&h).2), (false, None), "typed again beside the count's reason");
+        }
+        type_count(&mut h, "2");
+        settle(&mut h, |h| read(h).iter().any(|t| t == step_said));
+        assert!(!count(&h), "the count is still marked");
+        assert_eq!((step(&h).1, step(&h).2.as_deref()), (true, Some(step_said)), "step_first {step_first}");
+        assert_eq!(app(&mut h).announcements.heard().trim_end_matches('\u{200b}'), step_said);
     }
 }

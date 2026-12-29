@@ -535,7 +535,7 @@ fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
         let text = text.trim();
         let Some(qty) = bikecraft_stock::typed_quantity(&field.label, text, unit_mm).filter(|qty| total + qty <= 500) else {
             let message = format!("{}\n{}", field.label, invalid());
-            return Err(app.invalid_panel_field(&field.key, message));
+            return Err(app.mark_panel_field(&field.key, message));
         };
         total += qty;
         hand.push([field.label.clone(), text.to_owned()]);
@@ -543,7 +543,7 @@ fn typed_stock(app: &mut BikeCraftApp) -> Result<Value, String> {
     let kerf = typed(app, "kerf")
         .and_then(|t| parse(app.settings.units, Unit::Mm, &t))
         .filter(|value| (0.0..=10.0).contains(value))
-        .ok_or_else(|| app.invalid_panel_field("kerf", invalid()))?;
+        .ok_or_else(|| app.mark_panel_field("kerf", invalid()))?;
     Ok(json!({"kerf_mm": kerf, "hand": hand}))
 }
 
@@ -684,7 +684,7 @@ fn typed_setup(app: &mut BikeCraftApp) -> Result<Value, String> {
     for (key, field, unit, [min, max]) in SETUP_FIELDS {
         if let Some(text) = typed(app, key) {
             let v =
-                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.invalid_panel_field(key, invalid()))?;
+                parse(units, *unit, &text).filter(|v| (*min..=*max).contains(v)).ok_or_else(|| app.mark_panel_field(key, invalid()))?;
             setup[*field] = json!(v);
         }
     }

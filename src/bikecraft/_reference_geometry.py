@@ -14,7 +14,7 @@ def _step_through_joints(spec, layout, down, head_bottom, head_axis, seat_frame)
     from .tubing import _at
 
     stock = spec.tube_overrides.get('top_tube')
-    od = stock.stations[0].height_mm if stock else get_tube(spec.top_tube.code).od
+    od = (stock.stations or stock.centreline_stations)[0].height_mm if stock else get_tube(spec.top_tube.code).od
     axis = unit(down)
     normal = [-axis[2], 0, axis[0]]
     spacing = layout.spacing_diameters * od

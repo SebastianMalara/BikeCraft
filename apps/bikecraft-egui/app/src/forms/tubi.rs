@@ -68,12 +68,14 @@ fn restore_edits(app: &mut BikeCraftApp, typed: BTreeMap<String, String>, extra:
         .iter()
         .map(|f| (f.key.clone(), if matches!(f.kind, Kind::Info) { String::new() } else { f.value.clone() }))
         .collect();
+    let picks = crate::app::picks(&new.fields);
     let draft: Vec<String> = new
         .fields
         .into_iter()
         .map(|f| extra.iter().find(|(k, _)| *k == f.key).map(|(_, v)| v.clone()).or_else(|| typed.get(&f.key).cloned()).unwrap_or(f.value))
         .collect();
     if let Some(p) = app.panel_mut() {
+        p.picks = picks;
         (p.draft_keys, p.draft_base) = shown.into_iter().unzip();
         p.draft = draft;
         p.error = None;

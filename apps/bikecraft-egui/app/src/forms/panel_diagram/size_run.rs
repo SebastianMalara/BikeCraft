@@ -2,7 +2,7 @@
 use crate::forms::diagram::{self, Slot, Spec};
 use egui::{Id, Ui};
 
-use super::{fixed_row, input, json, measure, numeric_field, projects, say, text, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
+use super::{fixed_row, input, json, measure, numeric_field, projects, say, text, unsaid, vec2, BikeCraftApp, Editor, Lang, Rect, Value};
 use crate::export_job;
 use bikecraft_core::size_run::{self, active};
 use bikecraft_sheet_pdf::job::Job;
@@ -27,6 +27,8 @@ fn invalid_steps(state: &Editor) -> bool {
 fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) {
     let r = &mut state.rules;
     let mut invalid_step = None;
+    // One reason at a time: the window's refusal is said first, a step's once there is none.
+    let unrefused = state.refused.is_none();
     ui.horizontal_wrapped(|ui| {
         let invalid = state.invalid_label && state.edited_label == 0;
         if text(ui, l.t("run.sizeRun.base"), 0, &mut r["base"], invalid) {
@@ -157,7 +159,7 @@ fn setup(state: &mut Editor, ui: &mut Ui, l: Lang, options: &usvg::Options<'_>) 
                                     edit = edit.text_color(bikecraft_ui_kit::theme::tokens(ui.ctx()).error);
                                 }
                                 let edit = ui.add_sized(vec2(44., 24.), edit).labelled_by(label.id);
-                                if invalid {
+                                if invalid && unrefused {
                                     ui.ctx().accesskit_node_builder(edit.id, |node| {
                                         node.set_invalid(egui::accesskit::Invalid::True);
                                         node.set_description(l.t("run.sizeRun.number"));
@@ -382,7 +384,7 @@ pub(super) fn row_sentence(lang: Lang, row: &Value) -> Option<String> {
 
 /// Marks the refused box as the other panels do, and gives it focus back once for each
 /// sentence, when the person leaves it.
-fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
+fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id, hidden: bool) {
     let Some((key, said)) = &state.refused else {
         state.focused = None;
         return;
@@ -392,7 +394,9 @@ fn mark(state: &mut Editor, ui: &Ui, error: egui::Color32, caption: Id) {
     ui.painter().rect_stroke(field.rect, 4., egui::Stroke::new(1.5, error), egui::StrokeKind::Outside);
     if ui.ctx().has_accesskit_node(id) {
         ui.ctx().accesskit_node_builder(id, |node| node.set_invalid(egui::accesskit::Invalid::True));
-        describe(ui, id, caption);
+        if !hidden {
+            describe(ui, id, caption);
+        }
     }
     if state.focused.as_ref() != Some(said) && field.lost_focus() {
         state.focused = Some(said.clone());
@@ -498,7 +502,10 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
     let next = state.update(app, body);
     let mut notice_rect = None;
     // By the create button: why it is grey, when that is not on screen elsewhere.
-    let footnote = if invalid_steps(&state) {
+    // One reason at a time, chosen here for the strip, the line, the live region and the
+    // description: the window's refusal, else a step that is no number.
+    let step_only = invalid_steps(&state) && state.refused.is_none();
+    let footnote = if step_only {
         Some(lang.t("run.sizeRun.number").to_owned())
     } else {
         state.refused.as_ref().filter(|_| state.unseen).map(|(_, said)| said.clone())
@@ -519,6 +526,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         body.set_clip_rect(clip);
         body.set_max_height(clip.height().max(0.));
     }
+    body.data_mut(|d| d.insert_temp(Id::NULL.with("size-run-unseen"), notice_rect.is_some()));
 
     let mut inspect_now = false;
     let mut follow = false;
@@ -550,9 +558,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             state.boxes.clear();
             setup(&mut state, ui, lang, app.engine.svg_options());
             let fresh = state.key == state.request_key(app);
-            let bad_step = invalid_steps(&state);
+            let step_only = invalid_steps(&state) && state.refused.is_none();
             let error = !state.error.is_empty() || state.invalid_label;
-            let message = if bad_step {
+            let message = if step_only {
                 lang.t("run.sizeRun.number")
             } else if let Some((_, said)) = state.refused.as_ref().filter(|_| fresh) {
                 said
@@ -582,7 +590,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             let notice = ui.make_persistent_id("size-run-notice");
             if !ui.data(|d| d.get_temp::<String>(notice)).is_some_and(|previous| previous == message) {
                 ui.data_mut(|d| d.insert_temp(notice, message.to_owned()));
-                if bad_step || error && fresh {
+                if step_only || error && fresh {
                     app.announcements.alert(message);
                 } else if !message.is_empty() {
                     app.announcements.status(message);
@@ -590,8 +598,13 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             }
             let message = message.to_owned();
             let below = state.under.as_ref().is_some_and(|(_, said)| *said == message);
-            let caption = (!bad_step && !below && !message.is_empty())
-                .then(|| ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id);
+            let caption = (!step_only && !below && !message.is_empty()).then(|| {
+                if notice_rect.is_some() {
+                    unsaid(ui, &message).id
+                } else {
+                    ui.colored_label(if error && fresh { app.tokens.error } else { app.tokens.text }, message).id
+                }
+            });
             // The boxes below keep their ids, and the focus, whether or not a message shows.
             if caption.is_none() {
                 ui.skip_ahead_auto_ids(1);
@@ -612,7 +625,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
             inspect_now = state.panel_diagram_inspect_action(app, ui);
             sentence = state.said_at.or(caption);
             if let Some(caption) = sentence.filter(|_| fresh) {
-                mark(&mut state, ui, app.tokens.error, caption);
+                mark(&mut state, ui, app.tokens.error, caption, notice_rect.is_some());
             }
             if let Some(focused) = ui.memory(|m| m.focused()).and_then(|id| ui.ctx().read_response(id)) {
                 let rect = focused.rect;
@@ -637,6 +650,9 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         });
         if state.unseen == seen {
             state.unseen = !seen;
+            // The other place is drawn before anything is shown: a frame has one copy,
+            // never two or none (`app.rs` allows this window the pass it takes).
+            body.ctx().request_discard("the reason moves");
             body.ctx().request_repaint();
         }
     } else if state.refused.is_none() {
@@ -657,6 +673,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
         )
         .id
     });
+    if let (Some(reason), Some((key, _))) = (reason, &state.refused) {
+        if let Some(&(_, id)) = state.boxes.iter().find(|(k, _)| k == key) {
+            describe(ui, id, reason);
+        }
+    }
     let mut footer = crate::form_ui::footer_row(ui, row, foot.height() > bikecraft_ui_kit::panels::FOOTER_HEIGHT);
     if widgets::button(&mut footer, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
         app.close_panel();

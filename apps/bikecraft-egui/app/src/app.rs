@@ -292,6 +292,13 @@ struct FileRequest {
     panel: Option<(u64, u64, String, std::collections::BTreeMap<String, String>)>,
 }
 
+/// The places of a form's checkboxes and lists, which are its places in the draft too.
+pub(crate) fn picks(fields: &[crate::forms::Field]) -> Vec<usize> {
+    use crate::forms::Kind;
+    let pick = |f: &crate::forms::Field| matches!(f.kind, Kind::Check | Kind::Choice(_) | Kind::Chips(_) | Kind::Switch(_));
+    fields.iter().enumerate().filter_map(|(i, f)| pick(f).then_some(i)).collect()
+}
+
 /// The one parameter panel (§3.7 rule 7): which command it shows and its draft.
 #[derive(Default)]
 pub struct ParamPanel {
@@ -304,6 +311,8 @@ pub struct ParamPanel {
     /// what [`BikeCraftApp::refresh_draft`] keeps typed text by.
     pub draft_keys: Vec<String>,
     pub draft_base: Vec<String>,
+    /// The places in `draft` of the checkboxes and lists ([`picks`]).
+    pub(crate) picks: Vec<usize>,
     /// The box the action under way says its refusal is about.
     aim: Option<usize>,
     /// The keys of the boxes changed for the press that was last refused.
@@ -356,6 +365,7 @@ impl ParamPanel {
     }
 
     fn clear_error(&mut self) {
+        crate::forms::studi::answered(&mut self.sel);
         self.error = None;
         self.error_field = None;
         self.failed = None;
@@ -381,7 +391,9 @@ impl ParamPanel {
             return self.error_field.is_some_and(changed) || self.cmd == "mass" && self.draft_keys.iter().enumerate().any(left_out);
         }
         let data = self.failed.as_deref().and_then(|f| f.core.as_ref()?.as_deref());
-        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube")) {
+        // A lever's length is the distance between its two ends: it has no box of its own.
+        let length = |r: &bikecraft_core::Refusal| r.words.as_ref().is_some_and(|w| w[0].ends_with(":lever_length"));
+        if self.cmd == "primary" || data.is_some_and(|r| matches!(r.rule, "mismatch" | "grid" | "disc_first" | "no_tube") || length(r)) {
             return true;
         }
         let Some(refusal) = data else {
@@ -1096,32 +1108,12 @@ impl BikeCraftApp {
         if p.error.is_none() {
             return;
         }
-        let gone = p.draft == p.draft_base || self.still_refused(&old).map_or_else(|| self.panel().is_some_and(|p| p.about(&old)), |still| !still);
-        if let Some(p) = self.panel_mut().filter(|_| gone) {
+        // A changed list or tick is not judged either: the next press says it again if
+        // it is still true.
+        let picked = p.picks.iter().any(|&i| old.get(i) != p.draft.get(i));
+        if picked || p.draft == p.draft_base || p.about(&old) {
             p.clear_error();
         }
-    }
-
-    /// For a checkbox or a list changed with a refusal up, which can leave boxes unused:
-    /// whether the next press would still give that refusal. `None` for any other edit,
-    /// and for the panels that are not judged by [`crate::forms::apply_with_focus`].
-    fn still_refused(&self, old: &[String]) -> Option<bool> {
-        let p = self.panel()?;
-        let elsewhere = p.sizes.is_some() || p.study.is_some() || p.drive.is_some() || matches!(p.cmd, "special" | "from_catalog");
-        if elsewhere || !crate::forms::has_form(p.cmd) || crate::forms::tubi::plan::family(p.cmd).is_some() {
-            return None;
-        }
-        let said = &p.failed.as_ref()?.text;
-        let form = self.form()?;
-        let switched = form.fields.iter().zip(old.iter().zip(&p.draft)).any(|(f, (was, is))| {
-            was != is && matches!(f.kind, crate::forms::Kind::Check | crate::forms::Kind::Choice(_))
-        });
-        // A window that works by its own button is not judged by Apply either.
-        if !switched || form.fields.len() != p.draft.len() || form.window && form.field(crate::form_ui::WINDOW_APPLY).is_some() {
-            return None;
-        }
-        let answer = crate::forms::apply_with_focus(self, p.cmd, &form, &p.draft, &p.sel);
-        Some(matches!(answer, Err((_, again)) if again == *said))
     }
 
     /// Rewrites the texts computed once: starter names, menus, drawing labels.
@@ -1744,6 +1736,7 @@ impl BikeCraftApp {
         }
         let form = self.form();
         let transient = form.as_ref().is_some_and(|form| form.transient_draft);
+        let picks = form.as_ref().map_or_else(Vec::new, |form| picks(&form.fields));
         // Chain or belt: what was typed for the other mode is no edit now; keep it for the way back.
         let mut kept = Vec::new();
         if let (Some(p), Some(form)) = (self.panel().filter(|p| p.cmd == "chain"), &form) {
@@ -1780,6 +1773,7 @@ impl BikeCraftApp {
                 d.selected = Some(format!("{}_{side}", p.cmd.trim_end_matches('s')));
             }
             p.transient_draft = transient;
+            p.picks = picks;
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
@@ -2450,6 +2444,10 @@ impl BikeCraftApp {
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.note_press();
+            // Dropping a refusal answers it (a change of language does).
+            if e.is_none() && p.error.is_some() {
+                crate::forms::studi::answered(&mut p.sel);
+            }
             p.error = e;
             p.error_field = field;
             p.failed = fail;
@@ -2486,7 +2484,8 @@ impl BikeCraftApp {
         let lang = self.lang();
         // The shoe sentence loads with the drawings: look before asking for it.
         let shoes = lang.has("diagram.shoes.err_bounds") && said == lang.t("diagram.shoes.err_bounds");
-        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs")
+        // Steering names every box it refuses; what names none is about a group or the frame.
+        shoes || said == lang.t("inspection.empty") || said == lang.t("p4.runInputs") || self.panel().is_some_and(|p| p.cmd == "steering")
     }
 
     /// The box to mark when neither the rule nor the form names one.
@@ -4330,6 +4329,9 @@ impl BikeCraftApp {
             self.prompt = Some(Prompt::Quit);
         }
         self.dialog_focus.begin(&ctx);
+        // The size run's reason moves between two places, on top of a held box: a third pass there only.
+        let passes = if self.panel().is_some_and(|p| p.sizes.is_some()) { 3 } else { 2 };
+        ctx.options_mut(|o| o.max_passes = std::num::NonZeroUsize::new(passes).expect("not zero"));
         self.pump(&ctx);
         #[cfg(target_os = "macos")]
         if let Some(m) = &self.menu {

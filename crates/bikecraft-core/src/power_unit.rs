@@ -400,3 +400,20 @@ pub(crate) fn study(payload: &Value, resources: &Resources) -> CoreResult<Value>
         "clearance":{"housing":housing_rows,"battery":battery_rows},
     }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One rule for every reader of a project (Python, CLI, MCP, older versions): a
+    /// writer with no battery keeps the last good sizes, it does not store bad ones.
+    #[test]
+    fn battery_sizes_keep_their_range_without_a_battery() {
+        let config = Configuration {
+            battery_mount: BatteryMount::None,
+            battery_length_mm: 5000.,
+            ..Configuration::default()
+        };
+        assert!(config.validate().is_err());
+    }
+}
