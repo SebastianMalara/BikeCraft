@@ -1253,6 +1253,7 @@ fn check_place(slot: &str, key: &str) -> &'static str {
     match key {
         "mount" | "clamp_diameter" => "derailleurs",
         "chainline" => "chainline",
+        "frame_opening" | "tensioner" if slot == "gates" => configurator::CMD,
         _ if slot == "gates" || slot == "sizing" => "chain",
         _ => configurator::CMD,
     }
@@ -1383,7 +1384,11 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
     for (slot, report) in reports {
         let rec = record(report["id"].as_str().unwrap_or(""));
         let component_kind = rec["kind"].as_str().unwrap_or("");
-        let part = if rec.is_null() { value(&report["id"]) } else { bikecraft_core::drive_config::product_name(rec) };
+        let part = if rec.is_null() {
+            report["id"].as_str().unwrap_or("").to_owned()
+        } else {
+            bikecraft_core::drive_config::product_name(rec)
+        };
         for (key, check) in report["checks"].as_object().into_iter().flatten() {
             let verdict = match check["status"].as_str() {
                 Some("compatible" | "verified") => continue,
@@ -1397,21 +1402,36 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 let required = fit_value(&check["required"]);
                 let actual = fit_value(&check["component"]);
                 let what = c.lang.f("driveCompat.cablePull", &[("speeds", &actual), ("count", &required)]);
+                let mut details = Vec::new();
+                if !part.is_empty() {
+                    details.push(part.clone());
+                }
+                details.push(what);
                 result.push((
                     1,
                     CompatRow {
-                        cells: vec![label, c.t("driveCompat.toVerify"), format!("{part}\n{what}")],
+                        cells: vec![label, c.t("driveCompat.toVerify"), details.join("\n")],
                         mark: Some((CompatKind::CablePull, required, actual)),
                     },
                 ));
                 continue;
             }
+            let req_missing = missing(&check["required"]);
+            let cat_missing = missing(&check["component"]);
             let place = c.lang.t(&format!("cmd.{}", check_place(slot, key)));
             let what = match verdict {
-                "unknown" => match (missing(&check["required"]), missing(&check["component"])) {
-                    (true, true) => c.lang.f("driveCompat.missingBoth", &[("place", place), ("part", &part)]),
+                "unknown" => match (req_missing, cat_missing) {
+                    (true, true)
+                        if !part.is_empty()
+                            && slot != "gates"
+                            && check["reason"] == "missing_published_or_project_value" =>
+                    {
+                        c.lang.f("driveCompat.missingBoth", &[("place", place), ("part", &part)])
+                    }
+                    (true, true) => c.lang.f("driveCompat.unverified", &[("place", place)]),
                     (true, false) => c.lang.f("driveCompat.missingProject", &[("place", place)]),
-                    (false, true) => c.lang.f("driveCompat.missingCatalog", &[("part", &part)]),
+                    (false, true) if !part.is_empty() => c.lang.f("driveCompat.missingCatalog", &[("part", &part)]),
+                    (false, true) => c.lang.f("driveCompat.unverified", &[("place", place)]),
                     (false, false) => c.lang.f("driveCompat.unverified", &[("place", place)]),
                 },
                 "warning" if check["reason"] == "within_derailleur_margin" => c.t("driveWizard.margin"),
@@ -1425,7 +1445,25 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             let shown = |v: &Value| if key == "mount" { mount_value(c, v) } else { fit_value(v) };
             let required = shown(&check["required"]);
             let actual = shown(&check["component"]);
-            let values = compat_values(c, &required, &actual);
+            // Rear hub spacing checks compare actual inputs without writing badge-driving fields.
+            let rear_old_pair = if key == "rear_old" && req_missing && cat_missing {
+                if let Some(cat_old) = rec["dimensions_mm"]["hub_spacing"].as_f64() {
+                    c.app.doc().document["wheels"]["rear"]["hub_old_mm"].as_f64().map(|proj| (proj, cat_old))
+                } else {
+                    rec["dimensions_mm"]["old"]
+                        .as_f64()
+                        .and_then(|cat_old| c.scene()["effective_geometry"]["rear_old"].as_f64().map(|proj| (proj, cat_old)))
+                }
+            } else {
+                None
+            };
+            let values = match (rear_old_pair, req_missing, cat_missing) {
+                (Some((proj, cat)), true, true) => Some(compat_values(c, &c.mm(Some(proj)), &c.mm(Some(cat)))),
+                (_, true, true) => None,
+                (_, true, false) => Some(format!("{}: {actual}", c.t("driveCompat.catalog"))),
+                (_, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
+                (_, false, false) => Some(compat_values(c, &required, &actual)),
+            };
             let numeric = !matches!(key.as_str(), "mount" | "shift_ecosystem")
                 && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));
             let mark = numeric.then(|| {
@@ -1437,9 +1475,17 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 };
                 (kind, required.clone(), actual.clone())
             });
+            let mut details = Vec::new();
+            if !part.is_empty() {
+                details.push(part.clone());
+            }
+            if let Some(values) = values {
+                details.push(values);
+            }
+            details.push(what);
             result.push((
                 rank,
-                CompatRow { cells: vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), format!("{part}\n{values}\n{what}")], mark },
+                CompatRow { cells: vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), details.join("\n")], mark },
             ));
         }
     }
@@ -2220,5 +2266,115 @@ mod check_label_tests {
                 assert_eq!(lang.t(label_key), text, "emitted label {key} [{}]", lang.code());
             }
         }
+    }
+
+    #[test]
+    fn b1_to_b5_terms_import_sketch_hub_old_values_and_summary_punctuation() {
+        // B1: PT cable drawings use MP; IT keeps MC.
+        assert_eq!(Lang::Pt.t("diagram.cable_guide.joint_bb_short"), "MP");
+        assert_eq!(Lang::Pt.t("diagram.cable_route.bb"), "MP (0,0,0)");
+        assert!(Lang::Pt.t("diagram.cable_overview.idle").contains("(origem MP 0,0,0)"));
+        assert_eq!(Lang::It.t("diagram.cable_guide.joint_bb_short"), "MC");
+        assert_eq!(Lang::It.t("diagram.cable_route.bb"), "MC (0,0,0)");
+
+        // B2 + B3: import sketch starts seat_stay_drop at top-tube junction (122, 88), not seat-tube top (118, 73).
+        let import_json: Value = serde_json::from_str(include_str!("../../assets/i18n/shell-diagram-import.json")).unwrap();
+        let svg = import_json["diagram.import_frame.svg"]["*"].as_str().unwrap();
+        let drop_line = svg.lines().find(|l| l.contains("data-d=\"seat_stay_drop\"") && l.contains("stroke-dasharray")).unwrap();
+        assert!(drop_line.contains("M122 88"), "drop must start at top-tube junction: {drop_line}");
+        assert!(!drop_line.contains("M118 73"), "drop must not start at seat-tube top: {drop_line}");
+        let inset_line = svg.lines().find(|l| l.contains("data-d=\"seat_joint_inset\"") && l.contains("stroke-dasharray")).unwrap();
+        assert!(inset_line.contains("M118 73"), "inset still starts at seat-tube top: {inset_line}");
+        assert_eq!(
+            Lang::It.t("diagram.import_frame.seat_stay_drop"),
+            "Ribassamento foderi alti: distanza lungo il piantone dall’attacco del tubo orizzontale a quello dei foderi alti."
+        );
+        assert_eq!(
+            Lang::En.t("diagram.import_frame.seat_stay_drop"),
+            "Seatstay drop: distance along the seat tube from the top-tube junction down to the seatstay junction."
+        );
+        assert_eq!(
+            Lang::Pt.t("diagram.import_frame.seat_stay_drop"),
+            "Rebaixamento das escoras superiores: distância ao longo do tubo do selim, da união do tubo superior à união das escoras superiores."
+        );
+
+        // B5: summary note ends with a full stop in all 6 languages.
+        assert_eq!(Lang::It.f("driveCompat.open", &[("count", "3")]), "Verifiche da controllare (3).");
+        assert_eq!(Lang::En.f("driveCompat.open", &[("count", "3")]), "Checks to review (3).");
+        for lang in Lang::ALL {
+            let note = lang.f("driveCompat.open", &[("count", "1")]);
+            assert!(note.ends_with('.') && !note.ends_with(':'), "{lang:?}: {note}");
+        }
+
+        // B4: rear_old shows both values on legacy and modern hub paths without marks; Gates & Effigear drop empty dash lines.
+        let base_doc: Value = serde_json::from_str(include_str!("../../../../../examples/gravel-drivetrain.json")).unwrap();
+        let make = |lang, units, doc: Value| {
+            let mut app = BikeCraftApp::new(&egui::Context::default(), crate::settings::Settings { lang, units, ..Default::default() }, false);
+            assert!(app.load(doc, None, "opened", true));
+            app
+        };
+        let table_rows = |form: &Form| -> Vec<Vec<String>> {
+            form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows.clone()), _ => None }).unwrap_or_default()
+        };
+
+        // Legacy hub path: frame rear_old (142) vs catalog old (135).
+        let mut legacy = base_doc.clone();
+        legacy["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        legacy["drivetrain"]["selected_chainring"] = json!(0);
+        legacy["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+        legacy["drivetrain"]["selected_cog"] = json!(0);
+        legacy["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "kindernay-vii-135-integrated"}});
+        let legacy_app = make(Lang::En, crate::settings::Units::Millimetres, legacy.clone());
+        let form = compatibility(&Ctx { lang: Lang::En, units: crate::settings::Units::Millimetres, app: &legacy_app, sel: &BTreeMap::new() });
+        let rows = table_rows(&form);
+        let old_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("legacy rear_old row");
+        assert!(old_row[2].contains("142 mm") && old_row[2].contains("135 mm"), "legacy OLD: {:?}", old_row[2]);
+        assert!(form.fields.iter().all(|f| !f.key.starts_with("compat_row:")), "no badge on rear_old");
+
+        // Modern hub path: rear wheel hub_old_mm (148) vs catalog hub_spacing (142).
+        let mut modern = base_doc.clone();
+        modern["frame"]["geometry"]["rear_old"] = json!(148.0);
+        modern["wheels"]["rear"]["hub_old_mm"] = json!(148.0);
+        modern["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "classified-powershift-hub-142-cd27"}});
+        let modern_app = make(Lang::En, crate::settings::Units::Millimetres, modern);
+        let form = compatibility(&Ctx { lang: Lang::En, units: crate::settings::Units::Millimetres, app: &modern_app, sel: &BTreeMap::new() });
+        let rows = table_rows(&form);
+        let old_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("modern rear_old row");
+        assert!(old_row[2].contains("148 mm") && old_row[2].contains("142 mm"), "modern OLD: {:?}", old_row[2]);
+        assert!(form.fields.iter().all(|f| !f.key.starts_with("compat_row:")), "no badge on rear_old");
+
+        // Legacy hub in inches.
+        let inch_app = make(Lang::En, crate::settings::Units::Inches, legacy);
+        let form_in = compatibility(&Ctx { lang: Lang::En, units: crate::settings::Units::Inches, app: &inch_app, sel: &BTreeMap::new() });
+        let old_in = table_rows(&form_in).into_iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).unwrap();
+        assert!(old_in[2].contains("5.59 in") && old_in[2].contains("5.31 in"), "inch OLD: {:?}", old_in[2]);
+
+        // Status-only Effigear and Gates rows omit empty Project/Catalogue dashes and fake "—" part name.
+        let mut gates = base_doc;
+        gates["drivetrain"]["chainrings"] = json!([{"teeth": 39, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        gates["drivetrain"]["selected_chainring"] = json!(0);
+        gates["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+        gates["drivetrain"]["selected_cog"] = json!(0);
+        gates["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "effigear-mimic-evo-6"}});
+        gates["drivetrain"]["sizing"] = json!({
+            "mode": "belt",
+            "belt_pitch_mm": 11.0,
+            "gates": {
+                "product_line": "CDX",
+                "belt_part_number": "11M-108T-12CTS BLUE",
+                "front_sprocket_part_number": "CT11394AA",
+                "rear_sprocket_part_number": "CT1119SMN"
+            }
+        });
+        let gates_app = make(Lang::It, crate::settings::Units::Millimetres, gates);
+        let form = compatibility(&Ctx { lang: Lang::It, units: crate::settings::Units::Millimetres, app: &gates_app, sel: &BTreeMap::new() });
+        let rows = table_rows(&form);
+        for row in &rows {
+            assert!(!row[2].contains("Progetto: — · Catalogo: —"), "empty dashes in {}: {:?}", row[0], row[2]);
+            assert!(!row[2].starts_with("—\n") && row[2] != "—", "lone dash part in {}: {:?}", row[0], row[2]);
+            assert!(!row[2].contains("di — "), "fake part name in {}: {:?}", row[0], row[2]);
+        }
+        let open_row = rows.iter().find(|r| r[0] == Lang::It.t("driveCheck.frame_opening")).unwrap();
+        assert!(open_row[2].contains(Lang::It.t(&format!("cmd.{}", configurator::CMD))), "frame_opening points to Configurator: {:?}", open_row[2]);
     }
 }

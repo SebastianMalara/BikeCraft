@@ -1856,12 +1856,12 @@
     "pt": "Máximo"
   },
   "driveCompat.open": {
-    "en": "{count} requirements are not met or still need checking:",
-    "it": "{count} requisiti non sono rispettati o vanno ancora verificati:",
-    "de": "{count} Anforderungen sind nicht erfüllt oder noch zu prüfen:",
-    "es": "{count} requisitos no se cumplen o aún deben comprobarse:",
-    "fr": "{count} exigences ne sont pas remplies ou restent à vérifier :",
-    "pt": "{count} requisitos não são cumpridos ou ainda precisam de verificação:"
+    "en": "Checks to review ({count}).",
+    "it": "Verifiche da controllare ({count}).",
+    "de": "Zu prüfende Punkte ({count}).",
+    "es": "Comprobaciones por revisar ({count}).",
+    "fr": "Vérifications à contrôler ({count}).",
+    "pt": "Verificações a rever ({count})."
   },
   "driveCompat.nothing": {
     "en": "No catalogue parts are chosen, so there is nothing to check yet. Choose them in {place}.",

@@ -238,7 +238,7 @@
   "de": "Tretlager",
   "es": "Pedalier",
   "fr": "Pédalier",
-  "pt": "MC"
+  "pt": "MP"
  },
  "diagram.cable_guide.joint_head": {
   "it": "Tubo sterzo",
@@ -372,7 +372,7 @@
   "de": "TL (0,0,0)",
   "es": "Ped. (0,0,0)",
   "fr": "Péd. (0,0,0)",
-  "pt": "MC (0,0,0)"
+  "pt": "MP (0,0,0)"
  },
  "diagram.cable_route.left": {
   "it": "Sx",
