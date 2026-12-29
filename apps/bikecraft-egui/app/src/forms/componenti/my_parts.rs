@@ -249,7 +249,7 @@ pub fn my_tubes(c: &Ctx) -> Vec<(String, String)> {
             let r = &p["record"];
             let mut walls: Vec<String> = r["thickness"].as_array().into_iter().flatten().map(|w| w.as_f64().map_or("?".into(), num)).collect();
             walls.dedup();
-            let dims = format!("Ø{} × {}", r["od"].as_f64().map_or("?".into(), num), walls.join("/"));
+            let dims = format!("Ø{} × {} mm", r["od"].as_f64().map_or("?".into(), num), walls.join("/"));
             let length = r["length"].as_f64().filter(|v| v.is_finite() && *v > 0.0).map(|v| c.mm(Some(v))).unwrap_or_else(|| "? mm".into());
             Some((
                 format!("mine:{id}"),

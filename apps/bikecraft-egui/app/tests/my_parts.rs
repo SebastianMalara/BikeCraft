@@ -2139,6 +2139,7 @@ fn tube_chooser_shows_full_label_at_390_and_uses_inches_for_my_tubes() {
         let Kind::Choice(options) = &field(&a, "down_tube").kind else { panic!("down_tube choice") };
         let label = options.iter().find(|(v, _)| v == &format!("mine:{misleading_id}")).map(|(_, l)| l.clone()).expect("mine option");
         assert!(label.starts_with("4130 · 500 mm · Ø"), "keeps full name: {label}");
+        assert!(label.contains("Ø28.6 × 0.8/0.5/0.8 mm · "), "nominal diameter keeps mm unit: {label}");
         assert!(label.contains(&format!(" · {want_len} · rev ")), "actual stock length expected ({want_len}): {label}");
         assert!(!label.contains(&format!(" · {forbidden} · ")), "wrong unit ({forbidden}): {label}");
     }

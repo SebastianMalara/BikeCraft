@@ -217,7 +217,7 @@ fn tube_catalog(c: &Ctx) -> Form {
                         parts.push(c.mm(Some(len)));
                     }
                     parts.push(family.to_owned());
-                    parts.push(format!("Ø{}", c.lang.number(t.od, 1)));
+                    parts.push(format!("Ø{} mm", c.lang.number(t.od, 1)));
                     (t.code.clone(), parts.join(" · "))
                 })
                 .collect()
@@ -2515,11 +2515,11 @@ mod tests {
 
         let app_en = make(Lang::En, Units::Millimetres);
         let dt = choice_label(&app_en, "down_tube", "ZONA12750").expect("ZONA12750 option");
-        assert!(dt.starts_with("ZONA12750 · 750 mm · ") && dt.ends_with(" · Ø38"), "got {dt}");
+        assert!(dt.starts_with("ZONA12750 · 750 mm · ") && dt.ends_with(" · Ø38 mm"), "got {dt}");
 
         let app_in = make(Lang::En, Units::Inches);
         let dt_in = choice_label(&app_in, "down_tube", "ZONA12750").expect("ZONA12750 option in inches");
-        assert!(dt_in.starts_with("ZONA12750 · 29.53 in · ") && dt_in.ends_with(" · Ø38"), "got {dt_in}");
+        assert!(dt_in.starts_with("ZONA12750 · 29.53 in · ") && dt_in.ends_with(" · Ø38 mm"), "got {dt_in}");
 
         // Pinned tube without library copy shows its snapshot length once in the current unit.
         let part: Value = serde_json::from_str(include_str!("../../../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json")).unwrap();
