@@ -2850,6 +2850,7 @@ fn axle_interface_shows_both_diameters_and_points_to_wheels_only_when_mounted_an
 
     for (hub, old) in [("classified-powershift-hub-142-cd27", 142.0), ("classified-powershift-hub-148-cd27", 148.0)] {
         let mut doc = base.clone();
+        doc["frame"]["geometry"]["rear_old"] = json!(old);
         doc["wheels"]["rear"]["hub_old_mm"] = json!(old);
         doc["wheels"]["rear"]["axle_diameter_mm"] = json!(10.0);
         doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
