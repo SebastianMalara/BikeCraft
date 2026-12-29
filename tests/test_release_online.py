@@ -142,19 +142,26 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
                 'hosting': {'logs_enabled': None}}
     proposal.write_text(json.dumps(original))
 
+    staged, tested = [], []
+
     def check_build(command, **kwargs):
-        if command[1] != 'scripts/stage_egui_online.py':
-            return
-        path = Path(command[command.index('--privacy-config') + 1])
-        config = json.loads(path.read_text())
-        assert config == {**original, 'policy': {**original['policy'], 'status': status, 'updated_at': day,
-                                                 'effective_at': day}}
-        raise release.ReleaseError('stop after checking build input')
+        if 'scripts/stage_egui_online.py' in command:
+            staged.append(json.loads(Path(command[command.index('--privacy-config') + 1]).read_text()))
+            release.BUNDLE.mkdir(parents=True)
+            (release.BUNDLE / 'privacy-config.json').write_text(json.dumps(staged[0]))
+        elif 'pytest' in command:
+            # The privacy gate compares the bundle with the file this variable names.
+            tested.append(json.loads(Path(kwargs['env']['BIKECRAFT_EXPECT_PRIVACY_CONFIG']).read_text()))
+            raise release.ReleaseError('stop after checking the gate input')
 
     monkeypatch.setattr(release, 'run', check_build)
+    monkeypatch.setattr(release, 'publication_check', lambda commit: {'build_id': 'b'})
+    monkeypatch.setattr(release, 'bundle_fingerprint', lambda: 'same')
     monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
     assert release.main() == 1
-    assert 'stop after checking build input' in capsys.readouterr().err
+    assert 'stop after checking the gate input' in capsys.readouterr().err
+    assert staged == tested == [{**original, 'policy': {**original['policy'], 'status': status, 'updated_at': day,
+                                                        'effective_at': day}}]
     assert json.loads(proposal.read_text()) == original
 
 

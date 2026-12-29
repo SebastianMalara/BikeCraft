@@ -427,6 +427,7 @@ def main() -> int:
         build_command = [args.python, "scripts/stage_egui_online.py", "--web-dist", str(target / "web-dist"),
                          "--expect-commit", head]
         with tempfile.TemporaryDirectory(prefix="bikecraft-release-privacy-") as directory:
+            gate_env = dict(python_env)
             if args.privacy_release_date is not None:
                 proposal = ROOT / "docs" / "deploy" / "privacy-config.proposta.json"
                 privacy = json.loads(proposal.read_text(encoding="utf-8"))
@@ -437,6 +438,8 @@ def main() -> int:
                 config_path = Path(directory) / "privacy-config.json"
                 config_path.write_text(json.dumps(privacy, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 build_command.extend(["--privacy-config", str(config_path)])
+                # The privacy gate compares the bundle with the configuration it was staged from.
+                gate_env["BIKECRAFT_EXPECT_PRIVACY_CONFIG"] = str(config_path)
                 print(f"Privacy proposal {privacy['policy']['version']} ({privacy['policy']['status']}), "
                       f"updated and effective {day}", flush=True)
 
@@ -449,10 +452,10 @@ def main() -> int:
             declared = "null (unconfirmed)" if logs_enabled is None else json.dumps(logs_enabled)
             print(f"Bundled privacy notice declares hosting.logs_enabled = {declared}", flush=True)
 
-        step("3. Release gate tests")
-        run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
-             "tests/test_egui_stage_headers.py", "tests/test_guide_bundle.py", "tests/test_privacy_bundle.py",
-             "-q", "-p", "no:cacheprovider"], env=python_env)
+            step("3. Release gate tests")
+            run([args.python, "-m", "pytest", "tests/test_egui_release_gate.py", "tests/test_release_online.py",
+                 "tests/test_egui_stage_headers.py", "tests/test_guide_bundle.py", "tests/test_privacy_bundle.py",
+                 "-q", "-p", "no:cacheprovider"], env=gate_env)
         step("4. Browser and HTTP proof from the production stage")
         check_staged(manifest["build_id"], python_env)
         step("5. Publication check")
