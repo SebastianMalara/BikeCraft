@@ -920,3 +920,43 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
     a.form_action("apply_project");
     assert_eq!(a.panel().unwrap().error.as_deref(), Some(Lang::It.t("extraTube.locked")));
 }
+
+#[test]
+fn opening_short_tube_file_shows_diagnosis_only_even_with_active_frame_or_catalog_panel() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut bad: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    bad["reach"] = serde_json::json!(480.0);
+    bad["stack"] = serde_json::json!(650.0);
+    bad["head_angle"] = serde_json::json!(68.0);
+    bad["chainstay"] = serde_json::json!(650.0);
+    bad["bb_drop"] = serde_json::json!(45.0);
+    bad["fork_length"] = serde_json::json!(440.0);
+    bad["fork_offset"] = serde_json::json!(45.0);
+    bad["front_bsd"] = serde_json::json!(559.0);
+    bad["front_tire_height"] = serde_json::json!(50.0);
+    bad["rear_bsd"] = serde_json::json!(406.0);
+    bad["rear_tire_height"] = serde_json::json!(50.0);
+    let bad_doc = bikecraft_core::documents::load_document(&bad).unwrap();
+
+    for with_catalog in [false, true] {
+        let mut a = app(Lang::It, ALBARDA);
+        if with_catalog {
+            a.open_command("tube_catalog");
+        }
+        a.toasts.clear();
+        assert!(!a.load(bad_doc.clone(), None, "opened", true), "short-stock file B must fail to open");
+        let toast = a.toasts.last().expect("toast for refused open").text.clone();
+        assert_eq!(
+            toast,
+            "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura.",
+            "with_catalog={with_catalog}: {toast}"
+        );
+    }
+
+    // Active frame edit still keeps its recovery advice.
+    let mut a = app(Lang::It, ALBARDA);
+    a.open_command("longtail");
+    a.form_action("apply_project");
+    let err = a.panel().unwrap().error.clone().expect("active frame refusal");
+    assert!(err.ends_with("Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore."), "{err}");
+}

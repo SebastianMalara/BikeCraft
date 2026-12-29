@@ -1312,7 +1312,7 @@ impl BikeCraftApp {
 
     /// The engine refusing a whole project, outside any panel.
     pub(crate) fn project_error(&self, fail: &Fail) -> String {
-        let text = crate::forms::localize_refusal(self, fail).1;
+        let text = crate::forms::localize_project_refusal(self, fail);
         let lang = self.lang();
         // No form holds the values "these values" would mean.
         if text == lang.t("refusal.fallback") { lang.t("refusal.project").to_owned() } else { text }

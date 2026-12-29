@@ -978,6 +978,20 @@ pub(crate) fn localize_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -
 /// [`localize_refusal`] while a form is being built or pressed: the boxes are named
 /// from `form`, never from a second build of it.
 pub(crate) fn localize_refusal_in(app: &BikeCraftApp, fail: &crate::engine::Fail, form: Option<&Form>) -> (Option<String>, String) {
+    localize_refusal_with(app, fail, form, true)
+}
+
+/// Project open/import refusal: diagnosis only, never advice referencing the active frame or panel.
+pub(crate) fn localize_project_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -> String {
+    localize_refusal_with(app, fail, None, false).1
+}
+
+fn localize_refusal_with(
+    app: &BikeCraftApp,
+    fail: &crate::engine::Fail,
+    form: Option<&Form>,
+    include_advice: bool,
+) -> (Option<String>, String) {
     let Some(refusal) = &fail.core else { return (None, fail.text.clone()) };
     let lang = app.lang();
     // A rule that gives no detail: English keeps the core's own sentence, the
@@ -985,7 +999,7 @@ pub(crate) fn localize_refusal_in(app: &BikeCraftApp, fail: &crate::engine::Fail
     // The box is chosen here, so it is the same before the words arrive and after.
     let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal, form)).map(|field| box_key(app, field));
     let worded = match refusal {
-        Some(refusal) if refusal.rule == "stock_short" => return (None, stock_short_message(app, fail, refusal)),
+        Some(refusal) if refusal.rule == "stock_short" => return (None, stock_short_message(app, fail, refusal, include_advice)),
         Some(refusal) => diagram::refusal(app, refusal, field.as_deref(), form),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None if fail.text == "Tube stock is too short for this cut" => return (None, lang.t("tube.stockError").to_owned()),
@@ -1012,7 +1026,7 @@ fn format_stock_pair(lang: Lang, units: Units, available_mm: f64, required_mm: f
     }
 }
 
-fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: &bikecraft_core::Refusal) -> String {
+fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: &bikecraft_core::Refusal, include_advice: bool) -> String {
     let lang = app.lang();
     let fallback = || {
         if lang == Lang::En {
@@ -1045,6 +1059,9 @@ fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: 
     } else {
         lang.t("catalog.tubeSupplier").to_owned()
     };
+    if !include_advice {
+        return text;
+    }
     if app.panel().is_some_and(|p| p.cmd == "tube_catalog") {
         text.push(' ');
         text.push_str(&lang.f("tube.stockShort.changeSupplier", &[("supplier", &supplier)]));
