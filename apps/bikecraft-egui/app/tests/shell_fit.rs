@@ -71,6 +71,33 @@ fn piece_f_dirty_motor_keeps_its_named_save_button() {
 }
 
 #[test]
+fn piece_f_tree_hides_empty_component_groups() {
+    let mut h = harness();
+    window(&mut h, vec2(1440.0, 900.0), 1.0);
+    let fixture = [
+        ("tandem", include_str!("../../../../examples/tandem-two-station-study.json")),
+        ("long_john", include_str!("../../../../examples/bakfiets-long-john-study.json")),
+    ];
+    for (family, configuration) in fixture {
+        let a = app(&mut h);
+        let configuration: serde_json::Value = serde_json::from_str(configuration).unwrap();
+        let marker = a.engine.operation("project.special_frame.apply", json!({
+            "family":family,"variant":"diamond","configuration":configuration
+        })).unwrap();
+        assert!(a.load(marker, None, "opened", true));
+        let mut prefs = a.prefs();
+        prefs.tree_collapsed = false;
+        a.set_prefs(prefs);
+        settle(&mut h);
+        assert_eq!(app(&mut h).probe.layout.unwrap().tree_mode, bikecraft_ui_kit::panels::TreeMode::Full);
+        assert!(h.query_by_role_and_label(Role::DisclosureTriangle, "Componenti").is_none(), "{family}");
+    }
+    app(&mut h).new_from_starter("road");
+    settle(&mut h);
+    assert!(h.query_by_role_and_label(Role::DisclosureTriangle, "Componenti").is_some());
+}
+
+#[test]
 fn piece_f_size_run_explains_material_family_dimensions() {
     let mut h = harness();
     window(&mut h, vec2(1440.0, 900.0), 1.0);

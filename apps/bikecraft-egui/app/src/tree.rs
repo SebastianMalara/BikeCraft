@@ -243,12 +243,6 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     // The groups the panel modules add; a row opens its panel.
     let groups = crate::forms::tree_groups(app);
     module_groups(app, ui, t, groups);
-    // Until a components group exists, a placeholder header (collapsible too).
-    if crate::forms::componenti::tree(app).is_empty() && group(app, ui, t, "components", "cog", lang.t("components")).1 {
-        let phase = format!("{} U3", lang.t("phase"));
-        let r = ui.allocate_exact_size(vec2(ui.available_width(), 22.0), Sense::hover()).0;
-        ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, phase, theme::font(size::FONT_SMALL), t.text_dim);
-    }
 }
 
 /// A group header of the active tab's tree; a click on it (triangle or text)
