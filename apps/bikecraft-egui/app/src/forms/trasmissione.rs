@@ -1264,6 +1264,10 @@ fn check_place(slot: &str, key: &str, rec: &Value, doc: &Value) -> Option<&'stat
             has_clamp_control("front_derailleur", rec, mount).then_some("derailleurs")
         }
         "chainline" if slot != "internal_drive" => Some("chainline"),
+        "drive_line" if slot == "internal_drive" => (!doc["drivetrain"]["chainrings"].as_array().is_none_or(Vec::is_empty)
+            || !doc["drivetrain"]["cassette"].as_array().is_none_or(Vec::is_empty))
+        .then_some("chainline"),
+        "rear_old" if slot == "internal_drive" => Some(configurator::CMD),
         "frame_opening" | "tensioner" if slot == "gates" => Some(configurator::CMD),
         "external_sprockets" | "primary_ratio" if slot == "internal_drive" => Some(configurator::CMD),
         _ if matches!(slot, "crankset" | "cassette" | "front" | "rear" | "chain") => Some(configurator::CMD),
@@ -1431,7 +1435,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             let req_missing = missing(&check["required"]);
             let cat_missing = missing(&check["component"]);
             let place = check_place(slot, key, rec, &c.app.doc().document).map(|cmd| c.lang.t(&format!("cmd.{cmd}")));
-            let what = match verdict {
+            let mut what = match verdict {
                 "unknown" => match (req_missing, cat_missing) {
                     (true, true) => place.map(|p| c.lang.f("driveCompat.unverified", &[("place", p)])),
                     (true, false) => place.map(|p| c.lang.f("driveCompat.missingProject", &[("place", p)])),
@@ -1463,13 +1467,36 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 None
             };
             let rear_old_shown = rear_old_pair.map(|(proj, cat)| (c.mm(Some(proj)), c.mm(Some(cat))));
-            let values = match (&rear_old_shown, req_missing, cat_missing) {
-                (Some((proj, cat)), true, true) => Some(compat_values(c, proj, cat)),
-                (_, true, true) => None,
-                (_, true, false) => Some(format!("{}: {actual}", c.t("driveCompat.catalog"))),
-                (_, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
-                (_, false, false) => Some(compat_values(c, &required, &actual)),
+            // Internal drive chain/belt line values come from the scene metrics and catalogue dimensions.
+            let drive_line_values = if key == "drive_line" && req_missing && cat_missing {
+                let gearbox = rec["drivetrain"]["system_type"] == "gearbox";
+                let mode = c.app.doc().document["drivetrain"]["catalog"]["frame_fit"]["drive_line"]
+                    .as_str()
+                    .or_else(|| c.scene()["drivetrain"]["parameters"]["sizing"]["mode"].as_str());
+                let field = if mode == Some("belt") { "beltline" } else { "chainline" };
+                let metrics = &c.scene()["drivetrain"]["metrics"];
+                let proj = metrics[if gearbox { "front_chainline_selected_mm" } else { "rear_chainline_selected_mm" }].as_f64();
+                let cat = rec["dimensions_mm"][field].as_f64();
+                match (proj, cat) {
+                    (Some(p), Some(k)) => Some(compat_values(c, &c.mm(Some(p)), &c.mm(Some(k)))),
+                    (None, Some(k)) => Some(format!("{}: {}", c.t("driveCompat.catalog"), c.mm(Some(k)))),
+                    (Some(p), None) => Some(format!("{}: {}", c.t("driveCompat.project"), c.mm(Some(p)))),
+                    (None, None) => None,
+                }
+            } else {
+                None
             };
+            let values = match (&rear_old_shown, &drive_line_values, req_missing, cat_missing) {
+                (Some((proj, cat)), _, true, true) => Some(compat_values(c, proj, cat)),
+                (_, Some(dl), true, true) => Some(dl.clone()),
+                (_, _, true, true) => None,
+                (_, _, true, false) => Some(format!("{}: {actual}", c.t("driveCompat.catalog"))),
+                (_, _, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
+                (_, _, false, false) => Some(compat_values(c, &required, &actual)),
+            };
+            if values.is_none() && what.is_none() {
+                what = Some(c.t("driveCompat.neither").to_owned());
+            }
             let has_mark = !matches!(key.as_str(), "mount" | "shift_ecosystem")
                 && (!req_missing || !cat_missing)
                 && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));

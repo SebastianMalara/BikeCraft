@@ -3374,6 +3374,9 @@ fn form_table(
                 table_row(ui, if stacked_cold { n } else { n + 1 }, pick.map(|p| p == Some(n)));
                 for (i, text) in row.iter().enumerate() {
                     let s = bind_nbsp(is_check, text, &mut nb);
+                    if stacked_cold && i > 0 && s.is_empty() {
+                        continue;
+                    }
                     buf.clear();
                     let start = if stacked_cold {
                         buf.push_str(columns.get(i).map_or("", String::as_str));

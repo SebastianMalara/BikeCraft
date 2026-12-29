@@ -1919,6 +1919,14 @@
     "fr": "Ni le projet ni les données du catalogue de {part} ne l’indiquent : renseignez-le dans {place} et consultez les documents du fabricant.",
     "pt": "Nem o projeto nem os dados de catálogo de {part} o indicam: indique-o em {place} e consulte os documentos do fabricante."
   },
+  "driveCompat.neither": {
+    "en": "Neither the project nor the catalogue gives it: check the manufacturer's documents.",
+    "it": "Né il progetto né il catalogo lo riportano: controlla i documenti del produttore.",
+    "de": "Weder das Projekt noch der Katalog nennen es: Herstellerunterlagen prüfen.",
+    "es": "Ni el proyecto ni el catálogo lo indican: consulta los documentos del fabricante.",
+    "fr": "Ni le projet ni le catalogue ne l’indiquent : consultez les documents du fabricant.",
+    "pt": "Nem o projeto nem o catálogo o indicam: consulte os documentos do fabricante."
+  },
   "driveCompat.unverified": {
     "en": "Not verified yet: review it under {place}.",
     "it": "Non ancora verificato: rivedilo in {place}.",
