@@ -2673,6 +2673,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     let mut chosen = text.clone();
                     // Beside its label on a phone, the drive mode would break inside a word.
                     let stacked_model = form.diagram == Some("chain")
+                        || wide && matches!(f.key.as_str(), "top_tube" | "down_tube")
                         || wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
                     let mut show_combo = |ui: &mut Ui, label: Id| {
                         // The chosen text wraps in the box; the list is as wide as its longest option.

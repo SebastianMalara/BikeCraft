@@ -2211,3 +2211,44 @@ fn tube_chooser_shows_full_label_at_390_and_uses_inches_for_my_tubes() {
         .unwrap_or_else(|| panic!("library tube combobox missing in {combos:?}"));
     assert_eq!(combo_text(&lib_combo), full_mine, "closed library choice at 390px must keep full text and 27.56 in");
 }
+
+#[test]
+fn closed_tube_box_fits_in_two_lines_at_390_mm_and_inches() {
+    for (units, code, want_unit) in [
+        (Units::Millimetres, "ZONL12670", "670 mm"),
+        (Units::Inches, "ZONL12670", "26.38 in"),
+        (Units::Millimetres, "MTQ380B803", "740 mm"),
+        (Units::Inches, "MTQ380B803", "29.13 in"),
+    ] {
+        let mut doc = example("albarda-m");
+        doc["top_tube"] = json!({"code": code, "trim_start": 0.0, "reverse": false});
+        let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).build_ui_state(
+            |ui, app: &mut State| {
+                let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, units, ..Settings::default() }, false));
+                app.ui(ui);
+            },
+            None,
+        );
+        h.step();
+        let full = {
+            let a = h.state_mut().as_mut().unwrap();
+            assert!(a.load(doc, None, "opened", true));
+            a.open_command("tube_catalog");
+            let Kind::Choice(opts) = &field(a, "top_tube").kind else { panic!("top_tube choice") };
+            opts.iter().find(|(v, _)| v == code).unwrap_or_else(|| panic!("missing {code}")).1.clone()
+        };
+        for _ in 0..4 {
+            h.step();
+        }
+        assert!(full.contains(want_unit), "{code} ({units:?}): {full}");
+        let combo = h
+            .query_all_by_role(egui::Role::ComboBox)
+            .find(|n| n.accesskit_node().value().or_else(|| n.accesskit_node().label()).is_some_and(|v| v.contains(code)))
+            .unwrap_or_else(|| panic!("closed combobox for {code} ({units:?})"));
+        let val = combo.accesskit_node().value().or_else(|| combo.accesskit_node().label()).unwrap_or_default();
+        assert_eq!(val, full, "closed box and list text must match verbatim");
+        let rect = combo.rect();
+        assert!(rect.width() >= 300.0, "{code} ({units:?}) must use full phone row width, got {}pt", rect.width());
+        assert!(rect.height() <= 54.0, "{code} ({units:?}) must fit in <=2 lines (~54pt), got {}pt for {full}", rect.height());
+    }
+}
