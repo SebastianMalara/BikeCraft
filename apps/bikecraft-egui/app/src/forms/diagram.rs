@@ -741,7 +741,8 @@ pub(super) fn add_tube(c: &Ctx) -> Form {
     if deferred::status_for(c.lang) == Status::Ready {
         panel_diagram::add_tube::form(c)
     } else {
-        Form { diagram: Some("add_tube"), ..Form::default() }
+        let read_only = super::telaio::fixed_tube_marker(&c.app.doc().document).is_some();
+        Form { diagram: Some("add_tube"), read_only, ..Form::default() }
     }
 }
 

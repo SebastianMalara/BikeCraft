@@ -285,6 +285,23 @@ fn add_tube(c: &Ctx) -> Form {
     super::diagram::add_tube(c)
 }
 
+pub(super) fn fixed_tube_marker(document: &Value) -> Option<(&str, &str)> {
+    let marker = &engine::frame(document)["special_frame"];
+    let family = marker["family"].as_str()?;
+    matches!(family, "tandem" | "long_john").then(|| (family, marker["variant"].as_str().unwrap_or("diamond")))
+}
+
+pub(super) fn fixed_tube_note(app: &BikeCraftApp) -> Option<String> {
+    let (family, variant) = fixed_tube_marker(&app.doc().document)?;
+    let lang = app.lang();
+    if !lang.has("extraTube.fixedVariant") {
+        return None;
+    }
+    let key = family_def(family)?["label_key"].as_str()?;
+    let label = lang.t(key);
+    Some(lang.f("extraTube.fixedVariant", &[("family", label), ("variant", variant_label(lang, variant))]))
+}
+
 pub(crate) fn host_label_for(lang: crate::i18n::Lang, tubes: &FamilyTubes, host: &str) -> String {
     if host == "rear_axle" {
         return lang.t("annotation.datum.rear_axle").into();

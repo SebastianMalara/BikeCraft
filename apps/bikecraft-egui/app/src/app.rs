@@ -1288,6 +1288,9 @@ impl BikeCraftApp {
     /// there is one, else the host's own text.
     pub fn host_error(&self, e: &HostError) -> String {
         let lang = self.lang();
+        if e.message == "Special frame variant does not match its reference topology" {
+            return lang.t("extraTube.fixedFile").into();
+        }
         // A file with a field the app does not know: the parser's sentence is
         // English, so only the field's name is kept.
         if let Some(field) = e.message.split_once("unknown field `").and_then(|(_, rest)| rest.split('`').next()) {

@@ -485,6 +485,38 @@ fn piece_f_special_waits_for_quiet_typing_and_enter_never_applies() {
 }
 
 #[test]
+fn piece_f_marker_frames_have_fixed_tubes_in_add_and_import() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    for (family, fixture, name) in [
+        ("tandem", include_str!("../../../../examples/tandem-two-station-study.json"), "Tandem"),
+        ("long_john", include_str!("../../../../examples/bakfiets-long-john-study.json"), "Long"),
+    ] {
+        let fixture: Value = serde_json::from_str(fixture).unwrap();
+        let frame = a.engine.operation("project.special_frame.apply", json!({
+            "family":family, "variant":"diamond", "configuration":fixture
+        })).unwrap();
+        assert!(a.load(frame.clone(), None, "opened", true));
+        a.open_command("add_tube");
+        let form = a.form().unwrap();
+        assert!(form.read_only && form.fields.is_empty());
+        assert!(form.notes.iter().any(|note| note.contains(name) && note.contains("tubi fissi")));
+        let before = doc(a);
+        assert!(!a.apply_panel());
+        assert!(a.panel().unwrap().error.as_deref().is_some_and(|error| error.contains("tubi fissi")));
+        assert_eq!(doc(a), before);
+        assert_eq!(steps(a), 1);
+        a.close_panel();
+        let mut changed = frame;
+        changed["geometry"]["topology"]["omit_top_tube"] = json!(true);
+        let tabs = a.docs.len();
+        assert!(!a.load(changed, None, "opened", true));
+        assert_eq!(a.docs.len(), tabs);
+        assert!(a.toasts.last().unwrap().text.contains("questa variante ha tubi fissi"));
+    }
+}
+
+#[test]
 fn special_apply_before_first_draw_leaves_document_and_history_alone() {
     let mut h = with_sample();
     let a = app(&mut h);
