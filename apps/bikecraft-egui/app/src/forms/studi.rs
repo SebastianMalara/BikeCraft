@@ -8,6 +8,7 @@ use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel
 use crate::{app::BikeCraftApp, engine, form_ui::WINDOW_APPLY};
 
 const APPLY_PROJECT: &str = "apply_project";
+const OPEN_ROAD: &str = "tandem.open_road";
 pub(crate) const SOURCE: &str = "study.source";
 const PRESET: &str = "preset";
 const PROJECT: &str = "project";
@@ -787,6 +788,15 @@ const POWER_LETTERS: [(&str, char); 14] = [
 
 fn build(ctx: &Ctx, study: Study) -> Form {
     let mut form = Form { window: true, ..Form::default() };
+    if study == Study::Tandem && engine::geometry(&ctx.app.doc().document)["tandem_variant"].is_string() {
+        form.diagram = Some("special_tandem");
+        form.read_only = true;
+        form.notes.push(study_text(ctx.lang, "diagram.tandem.completed", "tandem.study.help").into());
+        if ctx.lang.has("diagram.tandem.openRoad") {
+            form.push(Field::new(OPEN_ROAD, ctx.t("diagram.tandem.openRoad"), Kind::Button, ""));
+        }
+        return form;
+    }
     let inputs = study.inputs(ctx);
     if study == Study::Longtail {
         form.push(
@@ -903,7 +913,9 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 Study::Tandem => result["frame_connectivity"].is_object(),
                 _ => true,
             };
-            form.push(Field::new(APPLY_PROJECT, ctx.t("special.catalog.applyConfiguration"), Kind::Button, "").enabled(eligible));
+            form.push(Field::new(APPLY_PROJECT, study_text(ctx.lang, "diagram.study.applyFrame", "special.catalog.applyConfiguration"), Kind::Button, "")
+                .hint(study_text(ctx.lang, "diagram.study.applyFrameHelp", "special.catalog.applyConfiguration"))
+                .enabled(eligible));
         } else if study == Study::Longtail {
             form.notes.push(ctx.t("study.longtailFrameOnly"));
         }
@@ -1005,7 +1017,13 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         // After "study.saved", which took `line_row`.
         form.fields[line_row + 1] = line;
     }
-    form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
+    let save = if study == Study::Power {
+        Field::new(WINDOW_APPLY, ctx.t("power.study.save"), Kind::Button, "")
+    } else {
+        Field::new(WINDOW_APPLY, study_text(ctx.lang, "diagram.study.save", "apply"), Kind::Button, "")
+            .hint(study_text(ctx.lang, "diagram.study.saveHelp", "apply"))
+    };
+    form.push(save);
     if let (Study::Power, Err(error), None) = (study, &solved, shown_error) {
         // What a support that was not kept is refused for goes with that refusal.
         let note = match &kept {
@@ -1251,6 +1269,16 @@ fn refusal(ctx: &Ctx, study: Study, form: &Form, error: String) -> String {
 }
 
 pub(crate) fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    if key == OPEN_ROAD && app.panel().is_some_and(|p| p.cmd == "tandem")
+        && engine::geometry(&app.doc().document)["tandem_variant"].is_string()
+    {
+        let tandem = app.doc().id;
+        app.new_from_starter("road");
+        if app.doc().id != tandem {
+            app.open_command("tandem");
+        }
+        return Ok(None);
+    }
     if !matches!(key, WINDOW_APPLY | APPLY_PROJECT | NUMBERS) {
         return Ok(None);
     }

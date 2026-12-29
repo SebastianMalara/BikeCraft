@@ -2477,6 +2477,11 @@ fn after_a_switch_or_a_list_the_refusal_is_gone_until_the_next_press() {
                             // Its step is read by the other button, which is what Apply runs.
                             let pose = keys.iter().any(|k| k == "left:hand") && number != "step_deg";
                             let press = |h: &mut Harness<'static, State>| {
+                                if cmd == "special" {
+                                    h.step();
+                                    h.input_mut().time = Some(h.ctx.input(|input| input.time) + 0.301);
+                                    h.step();
+                                }
                                 let done = if pose {
                                     app(h).choose_form_action("pose");
                                     h.run_steps(5);

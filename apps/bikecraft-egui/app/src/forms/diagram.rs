@@ -46,6 +46,29 @@ use crate::i18n::Lang;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+pub(super) fn special_ready(lang: Lang) -> bool {
+    deferred::status_for(lang) == Status::Ready
+}
+
+#[inline(never)]
+pub(super) fn special_result(draft: &Draft) -> Option<Result<Option<super::telaio::SpecialCandidate>, String>> {
+    special_ready(draft.app.lang()).then(|| super::telaio::panel_diagram_special::result(draft))
+}
+
+#[inline(never)]
+pub(super) fn special_delta(app: &BikeCraftApp, form: &Form, next: &Value) -> Option<super::telaio::SpecialDelta> {
+    special_ready(app.lang()).then(|| super::telaio::panel_diagram_special::delta(app, form, next))
+}
+
+#[inline(never)]
+pub(super) fn draw_special(app: &BikeCraftApp, ui: &mut Ui, delta: &super::telaio::SpecialDelta) -> bool {
+    if !special_ready(app.lang()) {
+        return false;
+    }
+    super::telaio::panel_diagram_special::draw(app, ui, delta);
+    true
+}
+
 /// Localized `Nuova` heading for the row identified by the lazy stay editor.
 /// Until its module and active-language text are ready, the ordinary B label stays.
 #[inline(never)]
@@ -541,6 +564,15 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in: true }
 }
 
+#[inline(never)]
+pub(crate) fn read_only_tandem(app: &BikeCraftApp, ui: &mut Ui, height: f32) -> Shown {
+    let stand_in = ready(ui, app.lang()).is_some();
+    if !stand_in {
+        super::telaio::panel_diagram_special::tandem_schematic(app, ui, height);
+    }
+    Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in }
+}
+
 /// Keep Size Run’s editor out of startup along with its diagram assets.
 #[inline(never)]
 pub(crate) fn size_run_window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: (Rect, Rect, Option<Rect>), inset: f32) {
@@ -718,7 +750,8 @@ pub(super) fn add_tube(c: &Ctx) -> Form {
     if deferred::status_for(c.lang) == Status::Ready {
         panel_diagram::add_tube::form(c)
     } else {
-        Form { diagram: Some("add_tube"), ..Form::default() }
+        let read_only = super::telaio::fixed_tube_marker(&c.app.doc().document).is_some();
+        Form { diagram: (!read_only).then_some("add_tube"), read_only, ..Form::default() }
     }
 }
 
@@ -849,4 +882,36 @@ pub fn miter_quarter_words(lang: Lang) -> [String; 5] {
 #[cfg(not(target_family = "wasm"))]
 pub fn miter_quarter_words_for_joint(lang: Lang, scene: &Value, joint: &str) -> [String; 5] {
     panel_diagram::tubes::quarter_words_for_joint(lang, scene, joint)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn fixed_tubes_have_no_diagram_to_load() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
+        let configuration: Value = serde_json::from_str(include_str!("../../../../../examples/tandem-two-station-study.json")).unwrap();
+        let marker = app.engine.operation("project.special_frame.apply", json!({
+            "family": "tandem", "variant": "diamond", "configuration": configuration,
+        })).unwrap();
+        let road = app.engine.new_project("road", "en").unwrap();
+        assert!(app.load(road, None, "opened", true));
+        app.open_command("add_tube");
+        deferred::MODULE.set(Status::Loading);
+        let ordinary = app.form().unwrap();
+        deferred::MODULE.set(Status::Ready);
+        assert_eq!(ordinary.diagram, Some("add_tube"));
+
+        app.close_panel();
+        assert!(app.load(marker, None, "opened", true));
+        app.open_command("add_tube");
+        deferred::MODULE.set(Status::Loading);
+        let cold = app.form().unwrap();
+        deferred::MODULE.set(Status::Ready);
+        assert!(cold.read_only);
+        assert!(cold.diagram.is_none());
+        assert!(!app.form().unwrap().notes.is_empty());
+    }
 }

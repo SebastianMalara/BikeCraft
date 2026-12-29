@@ -350,6 +350,9 @@ pub struct ParamPanel {
     /// Where the keyboard was once a refusal waiting for its words had settled.
     given: Option<Option<egui::Id>>,
     pub sizes: Option<Box<crate::size_run::Editor>>,
+    pub(crate) special_preview: Option<Box<crate::forms::telaio::SpecialPreview>>,
+    pub(crate) special_schedule: Option<crate::forms::telaio::SpecialSchedule>,
+    pub(crate) special_flush: bool,
     /// Committed revision beneath this opening's working document.
     preview_base: Option<String>,
     preview_detail: String,
@@ -1285,6 +1288,9 @@ impl BikeCraftApp {
     /// there is one, else the host's own text.
     pub fn host_error(&self, e: &HostError) -> String {
         let lang = self.lang();
+        if e.message == "Special frame variant does not match its reference topology" {
+            return lang.t("extraTube.fixedFile").into();
+        }
         // A file with a field the app does not know: the parser's sentence is
         // English, so only the field's name is kept.
         if let Some(field) = e.message.split_once("unknown field `").and_then(|(_, rest)| rest.split('`').next()) {
@@ -1777,6 +1783,9 @@ impl BikeCraftApp {
             p.draft_keys = keys;
             p.draft_base = texts.clone();
             p.draft = texts;
+            p.special_preview = None;
+            p.special_schedule = None;
+            p.special_flush = false;
             for (i, text) in kept {
                 p.draft[i] = text;
             }
@@ -2456,7 +2465,7 @@ impl BikeCraftApp {
     }
 
     /// A failure in the panel's language, and the form field it names.
-    fn worded(&self, fail: Option<&Fail>) -> (Option<usize>, Option<String>) {
+    pub(crate) fn worded(&self, fail: Option<&Fail>) -> (Option<usize>, Option<String>) {
         let Some(fail) = fail else { return (None, None) };
         let (named, error) = crate::forms::localize_refusal(self, fail);
         let field = named.and_then(|key| self.form().and_then(|form| form.fields.iter().position(|f| f.key == key)));

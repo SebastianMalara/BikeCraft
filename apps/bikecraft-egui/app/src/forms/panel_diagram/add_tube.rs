@@ -102,6 +102,9 @@ fn new_tube(topo: &Value) -> Value {
 
 #[inline(never)]
 pub(in crate::forms) fn form(c: &Ctx) -> Form {
+    if let Some(note) = crate::forms::telaio::fixed_tube_note(c.app) {
+        return Form { read_only: true, notes: vec![note], ..Form::default() };
+    }
     let mut f = Form { diagram: Some("add_tube"), ..Form::default() };
     if c.locked() {
         f.push(Field::new("unlock", c.t("cmd.lock"), Kind::Button, "").behaviour(Behaviour::Instant));
@@ -158,6 +161,9 @@ pub(in crate::forms) fn form(c: &Ctx) -> Form {
 
 #[inline(never)]
 pub(in crate::forms) fn apply(d: &Draft) -> Outcome {
+    if let Some(note) = crate::forms::telaio::fixed_tube_note(d.app) {
+        return Err(note);
+    }
     let mut topo = d.geometry()["topology"].clone();
     if !topo.is_object() {
         topo = json!({});
@@ -226,6 +232,9 @@ type TubePreview = ([[f32; 2]; 2], f32);
 /// Solve on a copy once per draft, including curved hosts that lack straight guides.
 #[inline(never)]
 pub(in crate::forms) fn preview(app: &BikeCraftApp, ctx: &egui::Context) -> Option<TubePreview> {
+    if crate::forms::telaio::fixed_tube_marker(&app.doc().document).is_some() {
+        return None;
+    }
     let p = app.panel()?;
     if p.sel.get("member").is_some_and(|id| !id.is_empty()) || app.doc().drawing.scene["constraints"]["frame_locked"] == true {
         return None;

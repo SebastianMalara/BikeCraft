@@ -88,6 +88,12 @@ pub fn bench_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     text_button(ui, text, Kind::Secondary, enabled, Some(width), size::BENCH_HEIGHT)
 }
 
+pub fn touch_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
+    let width = ui.max_rect().width();
+    let wrap = (button_size(ui, text, None).x > width).then_some(width);
+    text_button(ui, text, kind, enabled, wrap, size::BENCH_HEIGHT)
+}
+
 /// The text and size of a button, or of a full-width one when `wide` gives its width.
 #[inline(never)]
 fn button_layout(ui: &Ui, text: &str, wide: Option<f32>, least: f32) -> (std::sync::Arc<egui::Galley>, Vec2) {
