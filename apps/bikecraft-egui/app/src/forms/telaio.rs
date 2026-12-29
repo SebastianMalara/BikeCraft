@@ -1099,7 +1099,17 @@ fn prepare_special_preview(app: &mut BikeCraftApp, form: &Form, key: egui::Id) {
 
 pub(crate) fn special_caption(app: &BikeCraftApp) -> &'static str {
     let lang = app.lang();
-    if special_preview(app).is_none_or(|p| p.delta.conversion) {
+    let conversion = special_preview(app).filter(|p| matches!(p.result, Ok(Some(_)))).map_or_else(
+        || {
+            let (family, variant, _) = current_special(&app.doc().document);
+            app.panel().is_some_and(|p| {
+                p.sel.get("family").is_some_and(|chosen| chosen != family)
+                    || p.draft_keys.iter().position(|key| key == "variant").and_then(|i| p.draft.get(i)).is_some_and(|chosen| chosen != variant)
+            })
+        },
+        |preview| preview.delta.conversion,
+    );
+    if conversion {
         super::studi::study_text(lang, "diagram.special.preview.confirm", "apply")
     } else {
         super::studi::study_text(lang, "diagram.special.preview.apply", "apply")

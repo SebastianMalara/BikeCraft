@@ -123,6 +123,9 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
             ["tire_height_mm", "hub_old_mm", "rim_internal_width_mm", "rim_width_mm", "rim_depth_mm", "hub_diameter_mm", "axle_diameter_mm"]
                 .into_iter().find_map(|key| {
                     let (a, b) = (number(&old[key], Unit::Mm), number(&new[key], Unit::Mm));
+                    if key == "tire_height_mm" && a == number(&old["tire_width_mm"], Unit::Mm) && b == number(&new["tire_width_mm"], Unit::Mm) {
+                        return None;
+                    }
                     (a != b).then(|| format!("{} · {a} → {b}", lang.t(&format!("wheel.{key}"))))
                 }).unwrap_or(new_detail)
         } else {
@@ -304,21 +307,36 @@ pub(in crate::forms) fn result(d: &Draft) -> Result<Option<SpecialCandidate>, St
 
 #[inline(never)]
 pub(in crate::forms) fn draw(app: &BikeCraftApp, ui: &mut egui::Ui, delta: &SpecialDelta) {
+    use bikecraft_ui_kit::{theme::{self, size}, widgets};
     let lang = app.lang();
-    let state = |removed| lang.t(if removed { "diagram.special.preview.removed" } else { "diagram.special.preview.replaced" });
-    ui.separator();
-    let heading = ui.label(egui::RichText::new(lang.t("diagram.special.preview.title")).strong());
+    let heading = ui.scope(|ui| widgets::section(ui, lang.t("diagram.special.preview.title"))).response;
     if ui.data_mut(|d| d.remove_temp::<bool>(special_reveal(app.panel().unwrap().opened))).unwrap_or(false) {
         heading.scroll_to_me(Some(egui::Align::Min));
     }
-    if !delta.parts.is_empty() {
-        ui.label(egui::RichText::new(lang.t("diagram.special.preview.parts")).strong());
-        for row in &delta.parts {
-            ui.label(format!("{} · {}", row.text, state(row.removed)));
+    let t = &app.tokens;
+    for (title, rows) in [
+        ("diagram.special.preview.parts", &delta.parts),
+        ("diagram.special.preview.project", &delta.frame),
+    ] {
+        if rows.is_empty() && (title != "diagram.special.preview.project" || delta.dimensions.is_empty()) {
+            continue;
         }
-    }
-    for row in &delta.frame {
-        ui.label(format!("{} · {}", row.text, state(row.removed)));
+        widgets::section(ui, lang.t(title));
+        // Keep the original order within each state.
+        for removed in [true, false] {
+            let (state, ink) = if removed {
+                (lang.t("diagram.special.preview.removed"), t.error)
+            } else {
+                (lang.t("diagram.special.preview.replaced"), t.warning)
+            };
+            for row in rows.iter().filter(|row| row.removed == removed) {
+                let mut text = egui::text::LayoutJob::default();
+                text.append(state, 0.0, egui::TextFormat::simple(theme::font_semibold(size::FONT_BODY), ink));
+                text.append(" · ", 0.0, egui::TextFormat::simple(theme::font(size::FONT_BODY), t.text));
+                text.append(&row.text, 0.0, egui::TextFormat::simple(theme::font(size::FONT_BODY), t.text));
+                ui.label(text);
+            }
+        }
     }
     if !delta.dimensions.is_empty() {
         let count = delta.dimensions.len().to_string();

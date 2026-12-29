@@ -520,6 +520,43 @@ fn piece_f_r2_summary_reveals_the_changes() {
 }
 
 #[test]
+fn piece_f_r2_wheel_state_leads_and_height_is_not_repeated() {
+    let mut h = harness();
+    assert!(app(&mut h).load(serde_json::from_str(include_str!("../../../../examples/gravel-drivetrain.json")).unwrap(), None, "Gravel", true));
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "long_john".into());
+    settle(&mut h);
+    let change = h.get_by_label_contains("Sostituito · Ruota anteriore");
+    let node = change.accesskit_node();
+    assert!(!node.label().or_else(|| node.value()).unwrap().contains("Altezza gomma"));
+}
+
+#[test]
+fn piece_f_r2_invalid_conversion_keeps_its_caption() {
+    let mut h = with_sample();
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "tandem".into());
+    for bad in ["abc", "100"] {
+        set(app(&mut h), "cfg.boom_x_mm", bad);
+        draw_special(&mut h);
+        settle(&mut h);
+        assert!(h.get_by_label("Conferma conversione").accesskit_node().is_disabled());
+        assert!(h.query_by_label("Applica modifiche").is_none());
+    }
+    let a = app(&mut h);
+    let tandem = a.engine.operation("project.special_frame.apply", json!({
+        "family":"tandem", "variant":"diamond", "configuration":{"boom_x_mm":765}
+    })).unwrap();
+    assert!(a.load(tandem, None, "opened", true));
+    a.open_command("special");
+    set(a, "variant", "step-through");
+    set(a, "cfg.boom_x_mm", "abc");
+    draw_special(&mut h);
+    settle(&mut h);
+    assert!(h.get_by_label("Conferma conversione").accesskit_node().is_disabled());
+}
+
+#[test]
 fn piece_f_r2_construction_losses_are_named() {
     let mut h = harness();
     assert!(app(&mut h).load(serde_json::from_str(include_str!("../../../../examples/advanced-tubing.json")).unwrap(), None, "opened", true));

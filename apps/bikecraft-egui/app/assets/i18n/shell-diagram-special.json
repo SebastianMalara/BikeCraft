@@ -2,6 +2,7 @@
   "diagram.special.preview.calculating": {"it":"Calcolo dell’anteprima…","en":"Calculating preview…","de":"Vorschau wird berechnet…","es":"Calculando vista previa…","fr":"Calcul de l’aperçu…","pt":"A calcular a pré-visualização…"},
   "diagram.special.preview.title": {"it": "Cosa cambia", "en": "What will change", "de": "Was sich ändert", "es": "Qué cambia", "fr": "Ce qui change", "pt": "O que muda"},
   "diagram.special.preview.parts": {"it": "Componenti montati", "en": "Mounted parts", "de": "Montierte Teile", "es": "Componentes montados", "fr": "Composants montés", "pt": "Componentes montados"},
+  "diagram.special.preview.project": {"it": "Telaio e progetto", "en": "Frame and project", "de": "Rahmen und Projekt", "es": "Cuadro y proyecto", "fr": "Cadre et projet", "pt": "Quadro e projeto"},
   "diagram.special.preview.see": {"it": "Vedi cosa cambia", "en": "See what changes", "de": "Änderungen ansehen", "es": "Ver qué cambia", "fr": "Voir les changements", "pt": "Ver o que muda"},
   "diagram.special.preview.removedCount": {"it": "Rimossi: {n}", "en": "Removed: {n}", "de": "Entfernt: {n}", "es": "Retirados: {n}", "fr": "Retirés : {n}", "pt": "Removidos: {n}"},
   "diagram.special.preview.changedCount": {"it": "Cambiati: {n}", "en": "Changed: {n}", "de": "Geändert: {n}", "es": "Cambiados: {n}", "fr": "Modifiés : {n}", "pt": "Alterados: {n}"},
