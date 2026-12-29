@@ -1,8 +1,8 @@
-// Runs the previous Online Studio's archive code (static_demo/adapter.js) unchanged,
+// Runs the previous Online Studio's archive code (the original Online archive adapter) unchanged,
 // with localStorage in memory and its core preview replaced by the identity (the
 // documents given are already normalised). Prints the stored record.
 // tests/fixtures/online-archive-v1.json came from
-//   node old-online-archive.cjs static_demo/adapter.js examples/albarda-custom-m.json 'reach.json::reach +7, saddle back'
+//   node old-online-archive.cjs /path/to/old/adapter.js examples/albarda-custom-m.json 'reach.json::reach +7, saddle back'
 // with reach.json the same project at reach 389.
 const fs = require('node:fs');
 const [adapterPath, ...docs] = process.argv.slice(2);

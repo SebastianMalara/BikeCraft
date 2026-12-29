@@ -1,7 +1,7 @@
 # CAD plan parity fixtures
 
 The 11 plans listed in `PROTOTYPE_CASES` in the host test cover the same input
-documents as `prototypes/cadrum-step/fixtures`. The supplemental plans cover
+documents as the original STEP prototype. The plans now also serve the CAD preview and STEP parity tests. The supplemental plans cover
 fitted cuts, wheel and front-end bodies, an aero outline, oval bridges and
 other saved study profiles.
 
@@ -11,12 +11,20 @@ root, with the project venv and the matching native core CLI:
 ```sh
 export PYTHONPATH=src
 export BIKECRAFT_CORE_BINARY=/absolute/path/to/bikecraft-core-cli
-.venv/bin/python prototypes/cadrum-step/dump_plan.py INPUT OUTPUT
+INPUT=examples/albarda-m.json OUTPUT=plan.json .venv/bin/python - <<'PYTHON'
+import json
+import os
+from pathlib import Path
+
+from bikecraft.step_ocp import plan_from_document
+
+document = json.loads(Path(os.environ["INPUT"]).read_text())
+Path(os.environ["OUTPUT"]).write_text(json.dumps(plan_from_document(document), indent=1) + "\n")
+PYTHON
 ```
 
 For each plan, use the matching `*.json` in this directory if present, or the
-same basename in `examples/`. The five synthetic prototype inputs come from
-`prototypes/cadrum-step/extra_documents.py`. The fitted frame and flat assembly
+same basename in `examples/`. The five synthetic prototype inputs are saved in this directory. The fitted frame and flat assembly
 come from `tests/test_drawing_tubes_cad.py::fitted_frame` and
 `tests/test_step_ocp.py::_core("assembly_flat")`. The bridge input uses the
 straight chain bridge and curved seat bridge dimensions from

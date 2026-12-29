@@ -1,5 +1,7 @@
 # Studio tandem
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 In Studio apri **Forcella e cockpit**, **Tandem** e **Studia due postazioni**. La distanza orizzontale e il dislivello fra i movimenti definiscono la seconda postazione. I dettagli consentono di regolare piantone posteriore, selle, manubrio posteriore e dentature. Il disegno distingue la catena di sincronizzazione dalla trasmissione finale. **Scarica parametri JSON** esporta la configurazione per la CLI.
 
 ## Riferimenti

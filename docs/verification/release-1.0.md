@@ -1,5 +1,9 @@
 # Verifica della candidata BikeCraft 1.0.0
 
+The archived Self-hosted gate below used the release driver from the recorded
+historical checkout. In those commands, `LEGACY_SELFHOST_RELEASE` points to
+that checkout's release driver.
+
 ## Portable evidence summary
 
 The recorded gates exercised commit `57def1bf9a5498e1d70857488e8b03c7c1dd58d9`.
@@ -51,7 +55,7 @@ Gli smoke sono stati eseguiti in serie concorrenti. Il totale cumulativo somma s
 
 `scripts/verify-cad-local.sh a06290a09a9d5becd5e419c91b6ee2d6c1d69b97 --full` è terminato in 2.254,71 s, con 2.626 passati, 95 saltati e 0 falliti. I 55 moduli CAD contano 744 passati e 5 saltati. SolidCraft CLI e server MCP headless hanno riportato 0.48.1, commit MCP `e5bc9288aab2f6f1d8661afc6d9702d75a6e171e`.
 
-Il delta della guida comprende `README.md`, `docs/deploy/{licenses,online-1.0-readiness,online,static-demo}.md`, `docs/specs/{solidcraft-web-export,studio-ux}.md`, `scripts/build_static_bundle.py`, `scripts/{static_guide,static_language,studio_language}_smoke.cjs`, `src/bikecraft/studio.py` per le rotte degli asset, l’HTML, il CSS e i cataloghi di Studio, gli asset di guida e privacy, `static_demo/{adapter.js,demo.css}` e `tests/{test_guide_bundle,test_privacy_bundle}.py`. Core Rust, geometria e implementazione CAD coincidono con `a06290a0`. L’elenco dei 53 path dal gate CAD comprende la guida e tutte le correzioni dei runner. Come concordato, il CAD completo resta attestato su quel commit. Il gate generale e gli smoke di generazione 3D verificano l’integrazione con la guida.
+Il delta della guida comprende `README.md`, `docs/deploy/{licenses,online-1.0-readiness,online,static-demo}.md`, `docs/specs/{solidcraft-web-export,studio-ux}.md`, `scripts/build_static_bundle.py`, `scripts/{static_guide,static_language,studio_language}_smoke.cjs`, `src/bikecraft/studio.py` per le rotte degli asset, l’HTML, il CSS e i cataloghi di Studio, gli asset di guida e privacy, `the retired Online adapter{adapter.js,demo.css}` e `tests/{test_guide_bundle,test_privacy_bundle}.py`. Core Rust, geometria e implementazione CAD coincidono con `a06290a0`. L’elenco dei 53 path dal gate CAD comprende la guida e tutte le correzioni dei runner. Come concordato, il CAD completo resta attestato su quel commit. Il gate generale e gli smoke di generazione 3D verificano l’integrazione con la guida.
 
 Dopo l’unione sono stati corretti quattro runner. In Chromium il pulsante riceveva Invio e apriva la pagina tradotta. `scripts/studio_language_smoke.cjs` attendeva anche la fine del comando di tastiera prima di chiudere la scheda, provocando lo stesso timeout nelle due edizioni. Il test ora verifica la guida e chiude la scheda prima di concludere il controllo di attivazione.
 
@@ -72,7 +76,7 @@ evidence="$EVID/${sha:0:8}"
 (cd "$gate/online" && "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$sha")
 (cd "$gate/online" && "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$sha" --privacy-final)
 BIKECRAFT_RELEASE_TARGET_DIR="$gate/package-target" "$BIKECRAFT_PACKAGE_PY" \
-  scripts/release_selfhost.py --no-publish --expect-commit "$sha" --linux arm64 amd64 \
+  "$LEGACY_SELFHOST_RELEASE" --no-publish --expect-commit "$sha" --linux arm64 amd64 \
   --source-cache "$gate/source-cache" --evidence "$evidence/pacchetti"
 scripts/verify-cad-local.sh a06290a09a9d5becd5e419c91b6ee2d6c1d69b97 --full
 ```
@@ -112,7 +116,7 @@ Il gate di rilascio ha completato installazione e sessione Studio da archivio su
 | Riavvio del volume Compose | — | 6,07 s | 6,86 s |
 | Avvio da volume Compose ripristinato | — | 6,06 s | 6,47 s |
 
-Il gate ha impiegato 271,76 s contro 810,62 s su `ee5bb08`. Il wheel Mac è stato costruito in 61,00 s, contro 158,35 s. La build Linux riusa la cache BuildKit popolata dalle esecuzioni precedenti. I tre primi avvii hanno richiesto 24,32, 6,32 e 7,06 s rispetto a 66,69, 23,27 e 9,27 s. L’installazione amd64 in emulazione ha richiesto 23,79 s rispetto a 30,79 s. Il tar delle fonti è stato assemblato in 7,99 s. Cache e carico dell’host differivano fra le sessioni. [Dati del riferimento](../deploy/selfhost-1.0-readiness.md)
+Il gate ha impiegato 271,76 s contro 810,62 s su `ee5bb08`. Il wheel Mac è stato costruito in 61,00 s, contro 158,35 s. La build Linux riusa la cache BuildKit popolata dalle esecuzioni precedenti. I tre primi avvii hanno richiesto 24,32, 6,32 e 7,06 s rispetto a 66,69, 23,27 e 9,27 s. L’installazione amd64 in emulazione ha richiesto 23,79 s rispetto a 30,79 s. Il tar delle fonti è stato assemblato in 7,99 s. Cache e carico dell’host differivano fra le sessioni. Dati del riferimento
 
 | Artefatto locale | Byte | Differenza da `ee5bb08` |
 | --- | ---: | ---: |
@@ -224,11 +228,11 @@ Il motore pesa 5.987.179 byte, 90.988 in più rispetto a `dce3f4c`. Il caricamen
 
 ### Gate generale e diagnosi
 
-`./scripts/verify-local.sh --browser-first` si è fermato dopo 483,48 s nello smoke di recupero del worker. Formattazione, Clippy, test e build Rust, WASM e gli smoke browser fino al disegno separato erano passati. Il recupero dopo un 404 e dopo una versione incompatibile è passato. Lo scenario `revisionAndInterruption` si è fermato alla [riga 182 dello smoke](../../scripts/studio_worker_recovery.cjs#L182). La ripetizione isolata sul medesimo SHA ha restituito gli stessi due numeri in 2,86 s.
+`./scripts/verify-local.sh --browser-first` si è fermato dopo 483,48 s nello smoke di recupero del worker. Formattazione, Clippy, test e build Rust, WASM e gli smoke browser fino al disegno separato erano passati. Il recupero dopo un 404 e dopo una versione incompatibile è passato. Lo scenario `revisionAndInterruption` si è fermato alla [riga 182 dello smoke](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_worker_recovery.cjs#L182). La ripetizione isolata sul medesimo SHA ha restituito gli stessi due numeri in 2,86 s.
 
 Il campo di Studio esprime il reach nella posa a terra. Lo smoke prende il valore visibile, aggiunge 2 mm e lo confronta con `controls.reach`, il parametro di costruzione. Nel browser, dopo il rilascio della risposta più recente, il campo mostra **396,1 mm**, `ground_controls.reach` vale **396,1000000000001 mm** e `controls.reach` vale **392,03716213773174 mm**, come il JSON. Il successivo rilascio della risposta superata lascia invariati tutti e tre i valori. Lo smoke predatava il cambio di riferimento e conserva l’asserzione precedente. Il gate rimane rosso. [Contratto delle quote a terra](../specs/ground-metrics.md)
 
-Per localizzare anche le asserzioni successive, una copia diagnostica del runner ha eseguito separatamente gli otto scenari, con le stesse asserzioni. Tre scenari passano. `offlineEditing` confronta il reach di costruzione del JSON (**394,0450041724756 mm**) con quello inserito a terra (**398,1 mm**) alla [riga 266](../../scripts/studio_worker_recovery.cjs#L266). Gli altri tre scenari di riapertura attendono esattamente «Progetto aperto.» alla [riga 341](../../scripts/studio_worker_recovery.cjs#L341). Alla scadenza la nuova anteprima è già arrivata e il messaggio include la posa e l’inclinazione, rispettivamente −0,1°, +0,4° e −0,7°. Tutte e tre le attese si sono ripetute a 30 s. Non sono timeout isolati sotto carico.
+Per localizzare anche le asserzioni successive, una copia diagnostica del runner ha eseguito separatamente gli otto scenari, con le stesse asserzioni. Tre scenari passano. `offlineEditing` confronta il reach di costruzione del JSON (**394,0450041724756 mm**) con quello inserito a terra (**398,1 mm**) alla [riga 266](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_worker_recovery.cjs#L266). Gli altri tre scenari di riapertura attendono esattamente «Progetto aperto.» alla [riga 341](https://github.com/SebastianMalara/BikeCraft/blob/06291d9b1b360a26029d28c8083b7f934b150130/scripts/studio_worker_recovery.cjs#L341). Alla scadenza la nuova anteprima è già arrivata e il messaggio include la posa e l’inclinazione, rispettivamente −0,1°, +0,4° e −0,7°. Tutte e tre le attese si sono ripetute a 30 s. Non sono timeout isolati sotto carico.
 
 I comandi rimasti dopo l’arresto sono stati eseguiti sullo stesso worktree pulito, nello stesso ordine e con le opzioni del gate ufficiale. Transazioni, condivisione cifrata e archivi condivisi e pubblici sono passati. La parità WASM è passata su **955 casi e 299 anteprime** in 45,08 s. Il marcatore ufficiale `PASSED` è assente.
 
@@ -290,7 +294,7 @@ candidate=dce3f4cb5bbc6e55dfcbafb5195aacbe1adfeab7
 (cd build/review/cad-final && PATH="/Applications/SolidCraft.app/Contents/MacOS:$PATH" BIKECRAFT_SOLIDCRAFT_INTEGRATION=1 ./scripts/verify-cad-local.sh "$candidate" --full)
 "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --expect-commit "$candidate"
 "$BIKECRAFT_PY312" scripts/release_online.py --no-deploy --privacy-final --expect-commit "$candidate"
-/Volumes/Workspace/Repos/BikeCraft-f3babc8d/build/package-env/bin/python scripts/release_selfhost.py --no-publish --expect-commit "$candidate" --source-cache "$PWD/build/review/source-cache" --evidence "$EVID/dce3f4c/pacchetti"
+/Volumes/Workspace/Repos/BikeCraft-f3babc8d/build/package-env/bin/python "$LEGACY_SELFHOST_RELEASE" --no-publish --expect-commit "$candidate" --source-cache "$PWD/build/review/source-cache" --evidence "$EVID/dce3f4c/pacchetti"
 ```
 
 Nel worktree CAD la fixture di parità Rust usa il percorso fisso `target/release/bikecraft-core-cli`. Un collegamento locale in quel percorso punta all’eseguibile Cargo privato generato dal gate. Le tre prove mirate su CSV, capacità e stream binario confermano che viene eseguito lo stesso file. Nei worktree preparati a mano si può anche eseguire `cargo build --release --locked -p bikecraft-core-cli` prima del comando CAD, come previsto dalla fixture.
@@ -353,7 +357,7 @@ Lo smoke Web della Self-hosted genera e scarica il progetto Albarda, controlla i
 
 Reach modificato da 385 a 390 mm, JSON riaperto, SVG esportato, zero errori JS e 161 strumenti MCP su ciascuna installazione. Riavvio e ripristino Linux hanno conservato revisione, STEP e password. Tutti gli undici allegati di `SHA256SUMS` sono passati. Ricalcolati i 409 hash dei sorgenti. L’impronta del tar coincide con la baseline, `0c16e15b95003d3a3223aa021cd78dfd7df50ca2eebea4c6e95de8181110ee8d`. Inventari e avvisi sono stati confrontati in ogni archivio, nel suo wheel, in entrambe le immagini e nel bundle Online. La distribuzione Python di BikeCraft riporta 1.0.0 nei wheel e negli ambienti delle due immagini. Le sei crate, la versione dell’engine, i manifest e gli artefatti riportano 1.0.0.
 
-Verifica supplementare della consegna con `"$BIKECRAFT_PY312" build/review/verify-delivery.py dist/selfhost-1.0.0-dce3f4cb5bbc` in 15,90 s. Rilettura dei download STEP nell’immagine arm64 tramite `docker run --rm -i --network none --platform linux/arm64 -v "$EVID/dce3f4c/pacchetti:/evidence:ro" bikecraft-selfhost:1.0.0-dce3f4cb5bbc-arm64 python - < build/review/verify-step.py` in 3,05 s. Mac 148.942 byte, Linux arm64 148.947, Linux amd64 148.806. OCP ha trasferito le radici e contato nove solidi per ciascun file, come nella [baseline](../deploy/selfhost-1.0-readiness.md).
+Verifica supplementare della consegna con `"$BIKECRAFT_PY312" build/review/verify-delivery.py dist/selfhost-1.0.0-dce3f4cb5bbc` in 15,90 s. Rilettura dei download STEP nell’immagine arm64 tramite `docker run --rm -i --network none --platform linux/arm64 -v "$EVID/dce3f4c/pacchetti:/evidence:ro" bikecraft-selfhost:1.0.0-dce3f4cb5bbc-arm64 python - < build/review/verify-step.py` in 3,05 s. Mac 148.942 byte, Linux arm64 148.947, Linux amd64 148.806. OCP ha trasferito le radici e contato nove solidi per ciascun file, come nella baseline.
 
 ## Caricamento Online
 

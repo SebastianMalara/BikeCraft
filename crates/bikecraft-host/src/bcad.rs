@@ -1,6 +1,6 @@
 //! BikeCAD `.bcad` import: a Java properties XML file read as data, its supported
 //! frame controls applied over a BikeCraft preset. Port of `src/bikecraft/bcad.py`
-//! and `static_demo/host-imports.js` (`importBcad`), with the same checks, the same
+//! and the previous Online Studio (`importBcad`), with the same checks, the same
 //! Italian messages (Studio maps them to its `import.error.*` and
 //! `import.warning.*` texts) and the same document and report.
 

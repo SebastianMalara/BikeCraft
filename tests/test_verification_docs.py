@@ -32,7 +32,7 @@ def test_verification_docs_have_no_private_evidence_links():
     ('[preview](http://127.0.0.1:1234/)', True),
     ('<http://127.0.0.1:1234/>', True),
     ('Open http://127.0.0.1:1234/ in the browser.', True),
-    ('[runner](../../scripts/release_selfhost.py)', False),
+    ('[runner](../../scripts/release_online.py)', False),
     ('The command used `curl http://127.0.0.1:1234/` during testing.', False),
 ])
 def test_verify_private_link_forms(markdown, private):

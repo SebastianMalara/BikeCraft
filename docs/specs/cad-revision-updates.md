@@ -1,5 +1,7 @@
 # Aggiornare una revisione CAD
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 BC-005 aggiunge un percorso per aggiornare il modello nativo di un job già verificato. La nuova revisione conserva una copia privata della sorgente: non sovrascrive il file precedente e non confonde aggiornamento e generazione da zero.
 
 ## Contratto e provenienza

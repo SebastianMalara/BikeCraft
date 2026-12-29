@@ -52,7 +52,7 @@ def test_cad_seating_bounds_checks_fail_for_changed_measurement():
 def test_native_and_reference_share_seating_projection(view):
     import xml.etree.ElementTree as ET
     from bikecraft import native_runtime
-    from bikecraft.studio import reference_preview
+    from bikecraft.reference_preview import reference_preview
     document=seating_document()
     reference=reference_preview(document, view)
     actual=native_runtime.preview(document.model_dump(mode='json'), view)

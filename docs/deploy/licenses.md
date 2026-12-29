@@ -1,5 +1,10 @@
 # Licenze dei materiali distribuiti
 
+The former archive and Docker license inventories below describe historical
+releases. The native desktop distributions carry their own OCCT notices and
+corresponding sources. The Online Worker includes the third-party notices
+and source inventory.
+
 Copyright 2026 **BikeCraft contributors**. Il titolare distribuisce l’intero progetto originale, inclusi nome, logo e interfaccia di BikeCraft, con licenza **MIT OR Apache-2.0**, senza riserve o licenza separata per il marchio.
 
 ## Criteri di lettura
@@ -8,7 +13,7 @@ La colonna licenza vale per **ogni** voce della riga. MIT (inclusa MIT-0), BSD, 
 
 ## Wheel Python
 
-Risoluzione CPython per macOS arm64 e Linux arm64/x86_64, vincolata in `deploy/selfhost/requirements.lock`. Il manifest di rilascio elenca i nomi effettivi dei wheel per ciascun archivio. I testi e gli SBOM presenti nelle directory `*.dist-info` viaggiano nei wheel originali. Hatchling, pytest, toolchain Rust e Playwright sono strumenti del builder.
+L’inventario seguente documenta la risoluzione CPython degli archivi storici per macOS arm64 e Linux arm64/x86_64. I manifest di quelle release elencano i wheel inclusi in ciascun archivio. I testi di licenza e gli SBOM accompagnavano i wheel originali.
 
 | Licenza nei METADATA | Distribuzioni e versioni |
 | --- | --- |
@@ -43,7 +48,7 @@ Risoluzione CPython per macOS arm64 e Linux arm64/x86_64, vincolata in `deploy/s
 
 ## OCP e librerie native effettivamente distribuite
 
-Perimetro misurato sui tre archivi e sulle due immagini del [gate 0.1.0](selfhost-1.0-readiness.md). I SHA-256 dei tre wheel OCP coincidono con gli allegati della [release CadQuery v8.0.1.1.0](https://github.com/CadQuery/ocp-build-system/releases/tag/v8.0.1.1.0). Il file selfhost-runtime-inputs.json si trova nei sorgenti del repository e nel tar dei sorgenti di terzi. Il gate confronta i digest dei wheel di terzi, il pacchetto sorgente e la versione di ogni pacchetto Debian, la versione e il digest del sorgente CPython con [l’inventario verificato](selfhost-runtime-inputs.json). Una differenza richiede un nuovo inventario prima di distribuire la combinazione.
+Il gate storico della versione 0.1.0 misurò tre archivi e due immagini. I SHA-256 dei tre wheel OCP coincidono con gli allegati della [release CadQuery v8.0.1.1.0](https://github.com/CadQuery/ocp-build-system/releases/tag/v8.0.1.1.0). L’inventario storico, conservato nel kit dei sorgenti di quella distribuzione, registrava gli hash dei wheel e dei sorgenti, le versioni dei pacchetti Debian e la versione e l’hash di CPython.
 
 | Componente comune | Versione, sorgente esatto e condizioni |
 | --- | --- |
@@ -52,7 +57,7 @@ Perimetro misurato sui tre archivi e sulle due immagini del [gate 0.1.0](selfhos
 
 ### macOS arm64, CPython 3.12
 
-Tutte le 26 dylib ausiliarie del wheel hanno lo stesso UUID Mach-O dei binari in questi 20 pacchetti osx-arm64 della transazione registrata nel [job di build del produttore](https://github.com/CadQuery/ocp-build-system/actions/runs/37027154604). La riscrittura dei percorsi e della firma del Mach-O modifica i byte del file. Le ricette corrispondono ai metadati degli archivi conda e includono i comandi e le patch. Per FreeType è stata confrontata anche la ricetta originale con la copia nel pacchetto. Il [registro dei sorgenti](selfhost-sources.tsv) riporta URL e SHA-256 di ogni input, incluse sorgenti secondarie e build system LibRaw.
+Tutte le 26 dylib ausiliarie del wheel hanno lo stesso UUID Mach-O dei binari in questi 20 pacchetti osx-arm64 della transazione registrata nel [job di build del produttore](https://github.com/CadQuery/ocp-build-system/actions/runs/37027154604). La riscrittura dei percorsi e della firma del Mach-O modifica i byte del file. Le ricette corrispondono ai metadati degli archivi conda e includono i comandi e le patch. Per FreeType è stata confrontata anche la ricetta originale con la copia nel pacchetto. Il [registro dei sorgenti](third-party-sources.tsv) riporta URL e SHA-256 di ogni input, incluse sorgenti secondarie e build system LibRaw.
 
 | Pacchetto (conda-forge) | Versione e build esatti | Licenza o ramo usato | Sorgente e patch |
 | --- | --- | --- | --- |
@@ -107,7 +112,7 @@ Per libtiff la stringa della libreria identifica 4.0.9. Il workflow estrae il ta
 
 ### Consegna dei sorgenti e sostituzione delle librerie
 
-**Con ogni distribuzione binaria**, il comando di rilascio genera `bikecraft-corresponding-sources-<commit>.tar`. Il tar include i sorgenti identificati dal registro, ricette e patch dei fornitori, i descrittori Debian e i file originali/delta richiamati. I file compressi mantengono i propri nomi sotto directory per componente. Il registro TSV interno consente il controllo con `tail -n +2 selfhost-sources.tsv | awk -F '\t' '{print $1 "  " $2}' | sha256sum -c -` dopo l’estrazione. Il distributore privato deve consegnare il tar insieme ai binari; per GHCR indicare la release GitHub del medesimo commit e rendere i sorgenti disponibili insieme agli archivi e prima di distribuire le immagini. Conservare lo specchio accessibile per i destinatari. Per il codice coperto da FIPL osservare anche §§3.2 e 3.6, inclusi i termini temporali per le modifiche rese disponibili elettronicamente. Un link che indica solo il progetto a monte non sostituisce la consegna di questi sorgenti.
+Le distribuzioni binarie Self-hosted includevano `bikecraft-corresponding-sources-<commit>.tar`, con i sorgenti, le ricette e le patch dei fornitori. Il registro TSV incluso in quel tar riporta i digest dei materiali consegnati. Per i binari storici, il kit corrispondente si trova presso il distributore o nella release GitHub del commit indicato dal manifest. Il registro `third-party-sources.tsv` documenta la provenienza degli input.
 
 Gli avvisi nell’archivio, nel wheel e in `/usr/share/doc/bikecraft/` dell’immagine includono LGPL-2.1, eccezione OCCT, FIPL, avvisi dei componenti e licenze dei pacchetti base. BikeCraft consente la modifica per uso proprio e il reverse engineering per il debugging di tali modifiche. Per l’uso delle librerie LGPL si usa il meccanismo di libreria condivisa della §6(b) e si consegnano i sorgenti delle librerie distribuite (§4). Il destinatario può installare una propria build compatibile per ABI, conservando il nome caricato; i suoi diritti sul codice coperto rimangono quelli della licenza originale. [LGPL-2.1, §§4 e 6](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.en.html)
 
@@ -152,7 +157,7 @@ Prova del 24 novembre: in copie private sono stati cambiati i binari OCCT TKDEST
 | `data/assets/openframe-dl0009-v02/DL0009-as-assembled.step` | MIT, copyright 2025 openframe-cc. Riproduzione consentita con l’adiacente LICENSE.txt, uso sperimentale indicato nel catalogo |
 | `crates/bikecraft-sheet-pdf/assets/DejaVuSans.ttf` e `DejaVuSansMono.ttf` | Bitstream Vera / Arev, modifiche DejaVu in pubblico dominio. Inclusi nei binari e nei WASM. Distribuibili con avvisi, limiti ai nomi modificati e alla vendita del solo font. Testo originale in `src/bikecraft/data/licenses/DejaVuSans.txt` |
 | Font CSS di Studio (Inter, SF Pro Text, Segoe UI, fallback di sistema) | Selezione del font disponibile sul dispositivo. I corrispondenti file font non sono inclusi |
-| Icone di Studio e `src/bikecraft/studio_assets/favicon.svg` | SVG, segni e controlli inclusi nei sorgenti. Nessun pacchetto di icone o icon font esterno identificato. Materiali originali BikeCraft sotto MIT OR Apache-2.0 |
+| Icone di Studio | SVG, segni e controlli inclusi nei sorgenti. Nessun pacchetto di icone o icon font esterno identificato. Materiali originali BikeCraft sotto MIT OR Apache-2.0 |
 
 ### Decisione sulle fonti del catalogo
 

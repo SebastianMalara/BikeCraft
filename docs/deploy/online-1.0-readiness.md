@@ -55,18 +55,18 @@ Il 24 novembre il sito serviva il commit `515c229b915adf15078690bfd555a5e7c3adae
 
 ## Privacy — P0 risolta, testo 1.0 approvato
 
-La configurazione inclusa dichiara `policy.status: "draft"`. Il comando di rilascio consente questa scelta e la riporta. Il 25 novembre 2026 il titolare ha approvato il testo 1.0 per i visitatori, con le note per chi prepara il sito riservate alla bozza. [Configurazione](../../src/bikecraft/studio_assets/privacy-config.json) · [Procedura](privacy.md)
+La configurazione inclusa dichiara `policy.status: "draft"`. Il comando di rilascio consente questa scelta e la riporta. Il 25 novembre 2026 il titolare ha approvato il testo 1.0 per i visitatori, con le note per chi prepara il sito riservate alla bozza. [Configurazione](../../deploy/online/assets/privacy-config.json) · [Procedura](privacy.md)
 
 ### Proposta per BikeCraft Online · 24 novembre 2026
 
-La [proposta JSON](privacy-config.proposta.json) riguarda `bikecraft-online.jebysblog.workers.dev`. Il titolare ha fornito nome ed email per la pubblicazione. Il modello usato nelle build ordinarie resta la [configurazione provvisoria](../../src/bikecraft/studio_assets/privacy-config.json). I valori contrattuali proposti si riferiscono a un account Cloudflare self-serve standard.
+La [proposta JSON](privacy-config.proposta.json) riguarda `bikecraft-online.jebysblog.workers.dev`. Il titolare ha fornito nome ed email per la pubblicazione. Il modello usato nelle build ordinarie resta la [configurazione provvisoria](../../deploy/online/assets/privacy-config.json). I valori contrattuali proposti si riferiscono a un account Cloudflare self-serve standard.
 
 | Campo | Valore proposto | Fonte | Che cosa deve confermare il titolare |
 | --- | --- | --- | --- |
 | `controller.name` | Sebastian Sergio Malara | Dato comunicato dal titolare | Nome già fornito come persona fisica. |
 | `controller.email` | `jebysblog@gmail.com` | Recapito fornito dal titolare per la pubblicazione | Già fornito. |
 | `controller.address` | Omesso, facoltativo | Scelta del titolare e [schema BikeCraft](privacy.md#configurazione-di-titolare-e-provider) | Nessun indirizzo da fornire. |
-| `controller.pec`, `controller.privacy_contact` | `null` per entrambi | [Pagina privacy](../../src/bikecraft/studio_assets/privacy.html#L164) | Indicarli solo se pertinenti. |
+| `controller.pec`, `controller.privacy_contact` | `null` per entrambi | [Pagina privacy](../../deploy/online/assets/privacy.html#L164) | Indicarli solo se pertinenti. |
 | `hosting.provider` | Cloudflare, Inc. | [Self-Serve Subscription Agreement, «Contact Information»](https://www.cloudflare.com/terms/) | Verificare che l’account che ospita BikeCraft ricada nei termini self-serve standard. |
 | `hosting.role` | Responsabile per i dati trattati per conto del titolare, inclusi gli eventuali *Customer Logs*. Titolare autonomo per i trattamenti per finalità proprie descritti nella sua informativa. | [DPA, «Status of the parties»](https://www.cloudflare.com/cloudflare-customer-dpa/) · [Privacy Policy, §§ 2 e 6](https://www.cloudflare.com/privacypolicy/) | Confermare che BikeCraft è pubblicato per conto del titolare indicato. |
 | `hosting.server_location` | Rete globale Cloudflare. Gli asset sono distribuiti e serviti da centri dati vicini ai visitatori. Il trattamento può avvenire anche fuori dal SEE. | [Static Assets, «Caching behavior»](https://developers.cloudflare.com/workers/static-assets/#caching-behavior) · [Trasferimenti internazionali](https://www.cloudflare.com/trust-hub/gdpr/) | Confermare eventuali vincoli territoriali contrattuali. Per i log conservati da Cloudflare, controllare separatamente se l’account dispone di un *Customer Metadata Boundary*. [Localizzazione dei log](https://developers.cloudflare.com/workers/observability/logs/workers-logs/#data-location) |
@@ -91,7 +91,7 @@ Cloudflare riceve comunque l’IP per consegnare i file e tratta dati propri di 
 
 La conclusione si basa sull’architettura e sul controllo del titolare. Un deploy Wrangler 4.168.0 da solo non certifica lo stato remoto: l’upload dei soli asset omette i campi di osservabilità e, nel percorso Versions, l’aggiornamento separato delle impostazioni può fallire con un avviso. [Upload](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.168.0/packages/deploy-helpers/src/deploy/helpers/create-worker-upload-form.ts#L99-L114) · [Aggiornamento impostazioni](https://github.com/cloudflare/workers-sdk/blob/wrangler%404.168.0/packages/deploy-helpers/src/deploy/deploy.ts#L585-L601)
 
-**Persona fisica.** La pagina presenta il nome del titolare e il collegamento alla sua email. Indirizzo, PEC e contatto aggiuntivo compaiono solo se valorizzati. Questa regola vale anche quando l’informativa è definitiva e per tutte e sei le lingue. [Pagina](../../src/bikecraft/studio_assets/privacy.html#L160) · [Visualizzazione e campi obbligatori](../../src/bikecraft/studio_assets/privacy.js)
+**Persona fisica.** La pagina presenta il nome del titolare e il collegamento alla sua email. Indirizzo, PEC e contatto aggiuntivo compaiono solo se valorizzati. Questa regola vale anche quando l’informativa è definitiva e per tutte e sei le lingue. [Pagina](../../deploy/online/assets/privacy.html#L160) · [Visualizzazione e campi obbligatori](../../deploy/online/assets/privacy.js)
 
 Con le date del rilascio la proposta 1.0 ha tutti i campi obbligatori. Al momento della pubblicazione `--privacy-final` imposta lo stato definitivo e scrive in entrambe le date il giorno UTC del rilascio. L’approvazione del titolare è registrata separatamente in `notes`. Per verificare localmente la stessa pagina si usa `--no-deploy --privacy-final`. [Comandi di rilascio](online.md#rilascio)
 

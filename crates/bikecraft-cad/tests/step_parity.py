@@ -11,12 +11,11 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[3]
-PROTOTYPE = ROOT / "prototypes/cadrum-step"
 sys.path.insert(0, str(ROOT / "src"))
-sys.path.insert(0, str(PROTOTYPE))
 
 from bikecraft.step_ocp import build_step
 from compare_step import read
+from measure_ocp import FIXTURES, reference_plan_paths
 
 
 def compare(plan, expected_path, actual_path):
@@ -54,8 +53,8 @@ def main():
     args = parser.parse_args()
     args.output.mkdir(parents=True)
     results = {}
-    fixtures = sorted((PROTOTYPE / "fixtures").glob("*.plan.json"))
-    fitted = ROOT / "crates/bikecraft-host/tests/fixtures/cad/fitted-frame.plan.json"
+    fixtures = reference_plan_paths()
+    fitted = FIXTURES / "fitted-frame.plan.json"
     assert len(fixtures) == 11
     for fixture in [*fixtures, fitted]:
         name = fixture.name.removesuffix(".plan.json")
@@ -70,7 +69,7 @@ def main():
         print(f"{name}: {len(plan['bodies'])} valid solids", flush=True)
 
     assert sum(len(results[p.name.removesuffix(".plan.json")]["bodies"]) for p in fixtures) == 107
-    fixture = PROTOTYPE / "fixtures/advanced-tubing.plan.json"
+    fixture = FIXTURES / "advanced-tubing.plan.json"
     plan = json.loads(fixture.read_text())
     plan["bodies"] = [next(body for body in plan["bodies"] if body["kind"] == "oval_loft")]
     reference, actual = (args.output / f"one{suffix}.step" for suffix in (".ocp", ""))

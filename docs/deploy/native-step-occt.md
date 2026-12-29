@@ -76,8 +76,7 @@ and builds BikeCraft with `step-source`. The cache lives in
 digest, cadrum recipe and patches, Cargo lockfile, compiler, SDK and build
 settings. Keep this directory between builds to reuse the compiled library.
 The native release route requires a C++ toolchain and CMake in addition to
-the app's macOS packaging tools. Online and the existing Self-hosted package
-use their own build paths.
+the app's macOS packaging tools. Online uses its own build path.
 
 To exercise the release compile and the native app's STEP tests without
 assembling the bundle, use the same recipe's verification mode.
@@ -151,9 +150,9 @@ and ensure recipients have equivalent access to the materials at the same
 distribution location if they are offered separately.
 
 Apply this checklist to every distributed native artifact that links OCCT,
-including a self-hosted archive or image. Both measured routes link OCCT
-statically. The current Python Self-hosted release links its own OCP/OCCT
-libraries and is covered by [its corresponding-source recipe](licenses.md).
+including archives and images. Both measured routes link OCCT statically.
+Historical, revision `v1.6.1`: the published Self-hosted releases link their own
+OCP/OCCT libraries, with the corresponding-source recipe in `licenses.md` there.
 
 - Include a prominent notice that the product uses OCCT under LGPL 2.1.
   Include both the LGPL 2.1 text and the Open CASCADE exception with each

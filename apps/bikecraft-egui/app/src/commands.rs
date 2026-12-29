@@ -35,25 +35,12 @@ pub enum When {
     SeveralDocuments,
     /// A project is open and the app runs natively: the command needs the file
     /// system or a local program (STEP, SolidCraft, FreeCAD, a second window).
-    /// Hidden on Online Studio; disabled with a tooltip on packaged Self-hosted
-    /// Studio (which provides STEP through its host panel).
+    /// Hidden on Online Studio.
     Native,
 }
 
-/// The app runs in a browser (Online Studio or packaged Self-hosted Studio).
+/// The app runs in a browser (Online Studio).
 pub const WEB: bool = cfg!(target_family = "wasm");
-
-/// The static Online edition (WASM without the packaged Self-hosted host script).
-pub fn online_edition() -> bool {
-    #[cfg(target_family = "wasm")]
-    {
-        !crate::selfhost::active()
-    }
-    #[cfg(not(target_family = "wasm"))]
-    {
-        false
-    }
-}
 
 /// What a command does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -355,12 +342,12 @@ pub fn workspace_of(env: Env) -> Option<usize> {
 /// The ribbon tabs of a workspace, in table order, omitting tabs whose commands
 /// are all hidden in this edition.
 pub fn tabs(env: Env) -> Vec<&'static str> {
-    tabs_for(env, online_edition(), WEB)
+    tabs_for(env, WEB)
 }
 
-pub(crate) fn tabs_for(env: Env, online: bool, web: bool) -> Vec<&'static str> {
+pub(crate) fn tabs_for(env: Env, web: bool) -> Vec<&'static str> {
     let mut out: Vec<&'static str> = Vec::new();
-    for c in COMMANDS.iter().filter(|c| c.env == env && !c.tab.is_empty() && c.shown_for(online, web)) {
+    for c in COMMANDS.iter().filter(|c| c.env == env && !c.tab.is_empty() && c.shown_for(web)) {
         if !out.contains(&c.tab) {
             out.push(c.tab);
         }
@@ -382,14 +369,14 @@ pub fn groups(env: Env, tab: &str) -> Vec<(&'static str, Vec<&'static Command>)>
 
 impl Command {
     /// Whether the ribbon and the command search offer the command: hidden on
-    /// Online Studio when native-only; shown on packaged Self-hosted Studio;
-    /// natively, Open in shows only for an installed program.
+    /// Online Studio when native-only; natively, Open in shows only for an
+    /// installed program.
     pub fn shown(&self) -> bool {
-        self.shown_for(online_edition(), WEB)
+        self.shown_for(WEB)
     }
 
-    pub(crate) fn shown_for(&self, online: bool, web: bool) -> bool {
-        if online && self.when == When::Native {
+    pub(crate) fn shown_for(&self, web: bool) -> bool {
+        if web && self.when == When::Native {
             return false;
         }
         use crate::forms::genera::Program;
@@ -501,10 +488,10 @@ fn was(label: &str, old: &str, q: &str) -> bool {
 /// Command search (S): commands, ribbon tabs and Settings pages whose label (in the
 /// active language or in English) or id matches `query`, best first, at most `limit`.
 pub fn search(query: &str, lang: Lang, limit: usize) -> Vec<Hit> {
-    search_for(query, lang, limit, online_edition(), WEB)
+    search_for(query, lang, limit, WEB)
 }
 
-pub(crate) fn search_for(query: &str, lang: Lang, limit: usize, online: bool, web: bool) -> Vec<Hit> {
+pub(crate) fn search_for(query: &str, lang: Lang, limit: usize, web: bool) -> Vec<Hit> {
     let q = fold(query.trim());
     if q.is_empty() {
         return Vec::new();
@@ -513,7 +500,7 @@ pub(crate) fn search_for(query: &str, lang: Lang, limit: usize, online: bool, we
         [rank(lang.t(key), &q), rank(Lang::En.t(key), &q).map(|r| r + 3), rank(id, &q).map(|r| r + 6)].into_iter().flatten().min()
     };
     let mut hits: Vec<(u8, usize, Hit)> = Vec::new();
-    for (i, c) in COMMANDS.iter().enumerate().filter(|(_, c)| c.shown_for(online, web)) {
+    for (i, c) in COMMANDS.iter().enumerate().filter(|(_, c)| c.shown_for(web)) {
         // A renamed command's old words count one step lower than its name.
         let old = format!("cmdOld.{}", c.id);
         let renamed = [(lang, 1), (Lang::En, 4)].into_iter().find_map(|(l, r)| (l.has(&old) && was(l.t(c.label), l.t(&old), &q)).then_some(r));
@@ -522,7 +509,7 @@ pub(crate) fn search_for(query: &str, lang: Lang, limit: usize, online: bool, we
         }
     }
     for (wi, ws) in WORKSPACES.iter().enumerate() {
-        for (ti, tab) in tabs_for(ws.env, online, web).into_iter().enumerate() {
+        for (ti, tab) in tabs_for(ws.env, web).into_iter().enumerate() {
             if let Some(r) = best(&format!("tab.{tab}"), tab) {
                 hits.push((r, 1000 + wi * 100 + ti, Hit::Tab(wi, ti)));
             }
@@ -642,12 +629,11 @@ mod tests {
     #[test]
     fn online_edition_hides_native_commands_and_opens_3d_on_vista() {
         // Online Studio: native-only commands and the empty Generate tab are hidden.
-        assert_eq!(tabs_for(Env::Model, true, true), ["vista3d", "esporta3d", "aspetto"]);
-        assert_eq!(tabs_for(Env::Disegno, true, true), tabs_for(Env::Disegno, false, true));
-        assert_eq!(tabs_for(Env::Progetto, true, true), tabs_for(Env::Progetto, false, true));
+        assert_eq!(tabs_for(Env::Model, true), ["vista3d", "esporta3d", "aspetto"]);
+        assert_eq!(tabs_for(Env::Disegno, true), tabs_for(Env::Disegno, false));
+        assert_eq!(tabs_for(Env::Progetto, true), tabs_for(Env::Progetto, false));
         for id in ["separate_window", "generate_step", "open_solidcraft", "open_freecad", "export_step"] {
-            assert!(!find(id).unwrap().shown_for(true, true), "Online hides {id}");
-            assert!(find(id).unwrap().shown_for(false, true), "Self-hosted keeps {id}");
+            assert!(!find(id).unwrap().shown_for(true), "Online hides {id}");
         }
         for id in [
             "orbit",
@@ -663,29 +649,28 @@ mod tests {
             "view_seatstay",
             "view_cockpit",
         ] {
-            assert!(find(id).unwrap().shown_for(true, true), "Online keeps {id}");
+            assert!(find(id).unwrap().shown_for(true), "Online keeps {id}");
         }
-        // Packaged Self-hosted Studio and the native executable keep the four 3D tabs.
-        assert_eq!(tabs_for(Env::Model, false, true), ["genera", "vista3d", "esporta3d", "aspetto"]);
-        assert_eq!(tabs_for(Env::Model, false, false), ["genera", "vista3d", "esporta3d", "aspetto"]);
+        // The native executable keeps the four 3D tabs.
+        assert_eq!(tabs_for(Env::Model, false), ["genera", "vista3d", "esporta3d", "aspetto"]);
 
         // Online command search hides native commands and the Genera tab, and indexes remaining tabs consistently.
         for lang in Lang::ALL {
             for query in ["genera", "generate", "step", "freecad", "solidcraft", "separate_window"] {
-                for hit in search_for(query, lang, 50, true, true) {
+                for hit in search_for(query, lang, 50, true) {
                     match hit {
                         Hit::Command(c) => assert_ne!(c.when, When::Native, "Online search({query}, {}) returned {}", lang.code(), c.id),
                         Hit::Tab(wi, ti) => {
-                            let tab = tabs_for(WORKSPACES[wi].env, true, true)[ti];
+                            let tab = tabs_for(WORKSPACES[wi].env, true)[ti];
                             assert_ne!(tab, "genera", "Online search({query}, {}) returned empty Genera tab", lang.code());
                         }
                         Hit::Setting(_) => {}
                     }
                 }
             }
-            let hits = search_for("esporta3d", lang, 20, true, true);
+            let hits = search_for("esporta3d", lang, 20, true);
             assert!(hits.contains(&Hit::Tab(2, 1)), "Online search indexes Esporta at filtered index 1 ({})", lang.code());
-            let hits = search_for("aspetto", lang, 20, true, true);
+            let hits = search_for("aspetto", lang, 20, true);
             assert!(hits.contains(&Hit::Tab(2, 2)), "Online search indexes Aspetto at filtered index 2 ({})", lang.code());
         }
     }

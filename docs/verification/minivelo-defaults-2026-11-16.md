@@ -81,7 +81,7 @@ Evidence under `build/minivelo-defaults/`:
 - `projects.rs` validates each minivelo before returning or listing a preset.
   `src/bikecraft/projects.py` reads the same geometry data and uses the shared
   check before returning or listing those defaults. Unsafe defaults fail closed.
-- `project_wizard.py` and `static_demo/adapter.js` choose the wheel-specific
+- `project_wizard.py` and `the retired Online adapter` choose the wheel-specific
   preset and recheck the final wizard result. Customized geometry in the older
   wizard is checked again before review/confirmation. Invalid values preserve
   the valid draft and current project.

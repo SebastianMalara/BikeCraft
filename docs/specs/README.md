@@ -11,20 +11,20 @@ Questa pagina descrive in dettaglio il primo incremento della libreria 3D, dalle
 | [Componenti da fonti vendor](vendor-components.md) | Quali quote si possono ricavare da ogni fonte e quali modelli sono realisticamente fattibili. |
 | [bikecraft-core Rust e WebAssembly](bikecraft-core.md) | Core nativo, parità Python/Rust, confini e integrazioni successive. |
 | [Adapter nativi CLI, MCP e CAD](core-native-adapters.md) | Preparazione, verifica STEP e limiti del modello di studio. |
-| [Studio WASM e Worker](core-wasm-studio.md) | Compilazione locale, parità browser, misure e limiti di distribuzione. |
+| [Studio WASM e Worker (storico)](core-wasm-studio.md) | Lo Studio JavaScript ritirato, revisione `v1.6.1`. |
 | [Core Rust nativo](core-rust-native.md) | Operazioni implementate, compilazione WASM, comandi di verifica, misure e limiti del confine. |
 | [Trasmissione generica](drivetrain-assembly.md) | Corone/cassetta, pedivelle, rapporti, primitive e limiti verificati. |
 | [Scheda di qualifica CNC](cnc-qualification.md) | Prove esistenti sulla simulazione CNC, ambiente richiesto, limiti e checklist dei casi non provati; nessun output produttivo. |
 | [Norme per sterzo e toe clearance](standards-scope.md) | Edizioni, ambito per tipo di bicicletta, cosa manca e quale accesso serve; nessuna soglia né conformità. |
-| [UX dello Studio](studio-ux.md) | Viste, operazioni di ispezione e comportamento durante la modifica del progetto. |
+| [UX dello Studio JavaScript (storico)](studio-ux.md) | Registro dell'interfaccia ritirata, revisione `v1.6.1`. |
 | [Geometria cargo longtail](cargo-longtail.md) | Piano posteriore dichiarato, ruote miste 559/406, interasse e distanza ruota-piano; distingue la longtail dal long john e non aggiunge membri strutturali. |
 | [Accettazione delle topologie speciali](special-topology-connectivity.md) | Matrice per topologia con fixture, prove, canali, copertura costruttiva e gap; distingue grafo standalone da `nominal_graph` nativo e criteri #20 espliciti da idee future. |
 | [Grafo nominale generale](general-graph.md) | Documento additivo di membri, giunzioni e datum senza ruoli telaio fissi; validazione, CLI/MCP e limiti nominali. |
-| [Backend STEP diretto con OCP](step-ocp.md) | Export STEP facoltativo senza FreeCAD né SolidCraft, usato da Genera 3D e dagli studi in Studio: tubi di rivoluzione, curvi e ovali, scatola MC, piastre e cassone, con verifica indipendente e rifiuto esplicito delle geometrie non rappresentabili. |
+| [Backend STEP diretto con OCP](step-ocp.md) | Export STEP facoltativo da Python e riga di comando, senza FreeCAD né SolidCraft: tubi di rivoluzione, curvi e ovali, scatola MC, piastre e cassone, con verifica indipendente e rifiuto esplicito delle geometrie non rappresentabili. |
 
 ## Base da cui partire
 
-BikeCraft sa già risolvere la geometria del telaio, rappresentare la gomma in 2D, ritagliare i tubi dal catalogo e compilare il telaio in una sessione SolidCraft isolata. `component_place` restituisce la trasformazione tra due datum; l’applicazione della trasformazione ai componenti di un assieme è il collegamento da costruire. Il catalogo attuale distingue dati pubblicati e disponibilità di geometria. [Studio](../../src/bikecraft/studio.py) · [Build](../../src/bikecraft/solidcraft.py) · [Datum](../INTERFACES.md) · [Catalogo](../CATALOGO.md)
+BikeCraft sa già risolvere la geometria del telaio, rappresentare la gomma in 2D, ritagliare i tubi dal catalogo e compilare il telaio in una sessione SolidCraft isolata. `component_place` restituisce la trasformazione tra due datum; l’applicazione della trasformazione ai componenti di un assieme è il collegamento da costruire. Il catalogo attuale distingue dati pubblicati e disponibilità di geometria. [egui Studio](../../apps/bikecraft-egui/README.md) · [Build](../../src/bikecraft/solidcraft.py) · [Datum](../INTERFACES.md) · [Catalogo](../CATALOGO.md)
 
 Alternative driving dimensions, reusable components and auxiliary views support repeatable design and inspection workflows.
 

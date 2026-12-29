@@ -15,7 +15,7 @@ struct Measurement {
 fn cases() -> impl Iterator<Item = (String, Plan, Vec<Measurement>)> {
     let reference: BTreeMap<String, Vec<Measurement>> =
         serde_json::from_str(include_str!("ocp_preview_reference.json")).unwrap();
-    let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../prototypes/cadrum-step/fixtures");
+    let files = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bikecraft-host/tests/fixtures/cad");
     assert_eq!(reference.len(), 11);
     reference
         .into_iter()

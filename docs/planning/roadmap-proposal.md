@@ -1,4 +1,4 @@
-> **Superseded:** See [ROADMAP.md](ROADMAP.md) for the current BikeCraft roadmap (updated 13 December 2026).
+> **Superseded.** See the [current roadmap](ROADMAP.md) for Q237, which retired Self-hosted and cancelled the static-folder download.
 
 # BikeCraft roadmap after 1.6.0
 

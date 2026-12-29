@@ -1051,6 +1051,29 @@ pub fn action(app: &mut BikeCraftApp, cmd: &str, key: &str) -> Result<Applied, S
 #[cfg(test)]
 mod tests {
     #[test]
+    fn frame_field_limits_are_the_engines_and_the_open_ends_are_refused() {
+        use bikecraft_core::models::FrameSpec;
+        let base = serde_json::to_value(FrameSpec::default()).unwrap();
+        let refusal = |key: &str, value: f64| {
+            let mut spec = base.clone();
+            spec[key] = value.into();
+            serde_json::from_value::<FrameSpec>(spec).unwrap().validate().err().and_then(|e| e.refusal)
+        };
+        for key in [
+            "reach", "stack", "head_angle", "seat_angle", "head_length", "seat_length", "chainstay", "bb_drop",
+            "rear_old", "bb_width", "bb_od", "head_od", "head_id", "seat_od", "seat_wall", "seat_bend_height",
+        ] {
+            let (Some(min), Some(max)) = super::limits(key) else { panic!("{key} has no field limits") };
+            // The bottom bracket drop allows its ends; every other range is open.
+            let (rule, step) = if key == "bb_drop" { ("closed", 0.001) } else { ("open", 0.0) };
+            for value in [min - step, max + step] {
+                let said = refusal(key, value).unwrap_or_else(|| panic!("{key} = {value} was accepted"));
+                assert_eq!((said.rule, said.nums), (rule, [Some(min), Some(max)]), "{key} = {value}");
+            }
+        }
+    }
+
+    #[test]
     fn a_percent_limit_is_spaced_as_each_language_writes_it() {
         use super::{Lang, Unit, Units, limit_text};
         for lang in Lang::ALL {

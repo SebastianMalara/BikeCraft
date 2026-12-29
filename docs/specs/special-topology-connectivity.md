@@ -1,5 +1,7 @@
 # Accettazione delle topologie speciali
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 Questa pagina aggiorna la matrice di accettazione di
 [#20](https://github.com/SebastianMalara/BikeCraft/issues/20) alla base
 `7a4bb17`. Distingue:

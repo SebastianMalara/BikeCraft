@@ -144,3 +144,25 @@ def test_bar_kind_switch_preserves_both_sets_and_old_defaults():
 def test_invalid_drop_parameters_rejected(changes):
     with pytest.raises(ValueError):
         FrontEndSpec.model_validate({**FrontEndSpec().model_dump(), **changes})
+
+
+def test_front_end_cli_roundtrip(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from bikecraft.assembly import load_project
+    source = tmp_path / 'frame.json'
+    source.write_text(create_project("gravel").model_dump_json())
+    env = {**os.environ, 'PYTHONPATH': str(Path('src').resolve())}
+    result = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'front-end', str(source),
+                             '--changes', '{"stem_length_mm":105,"handlebar_kind":"drop"}'], env=env, check=True, capture_output=True, text=True)
+    assembly = load_project(json.loads(result.stdout))
+    assert assembly.front_end.stem_length_mm == 105
+    assert resolve_assembly(assembly)['front_end']['datums']['handlebar_center']
+    assert assembly.front_end.handlebar_kind == 'drop'
+    assembled = tmp_path / 'assembly.json'
+    assembled.write_text(result.stdout)
+    drawing = subprocess.run([sys.executable, '-m', 'bikecraft.cli', 'draw', str(assembled),
+                              '--view', 'cockpit'], env=env, check=True, capture_output=True, text=True)
+    assert drawing.stdout.startswith('<svg')
+    assert 'data-component="handlebar"' in drawing.stdout

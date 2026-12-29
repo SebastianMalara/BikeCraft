@@ -6,17 +6,16 @@
 // measurement of `updateMeasurement` for three pairs of extremes.
 //
 // Usage (from the repository root):
-//   node apps/bikecraft-egui/app/tests/fixtures/mesh/studio-golden.mjs \
+//   node apps/bikecraft-egui/app/tests/fixtures/mesh/studio-golden.mjs /path/to/old/studio/assets \
 //     apps/bikecraft-egui/app/tests/fixtures/mesh/albarda-custom-m.obj \
 //     apps/bikecraft-egui/app/tests/fixtures/mesh/albarda-custom-m.studio.json
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
-import {fileURLToPath, pathToFileURL} from "node:url";
+import {pathToFileURL} from "node:url";
 
-const [objPath, outPath] = process.argv.slice(2);
-const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../../../..");
-const assets = path.join(repo, "src/bikecraft/studio_assets");
+const [assetDirectory, objPath, outPath] = process.argv.slice(2);
+const assets = path.resolve(assetDirectory);
 
 // parseCadMesh imports Studio's i18n module for the dialog; take only the parser.
 const preview = fs.readFileSync(path.join(assets, "cad-preview.js"), "utf8");

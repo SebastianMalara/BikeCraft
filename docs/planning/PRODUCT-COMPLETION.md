@@ -2,9 +2,9 @@
 
 ## Candidata 1.0.0 · 24 novembre 2026
 
-Le due edizioni condividono Studio con 18 schede, schemi quotati e modifica sul disegno. Online esegue il motore nel browser. Self-hosted aggiunge CLI, MCP e CAD. La candidata è in revisione locale prima della pubblicazione.
+La candidata del 24 novembre prevedeva Studio Online e Self-hosted con 18 schede, schemi quotati e modifica sul disegno. La sezione Edizioni riporta il perimetro aggiornato.
 
-- [#122 · Passaggio cavi](https://github.com/SebastianMalara/BikeCraft/issues/122) è la chiusura prevista con il rilascio. Studio conserva passaggio interno, esterno e clip nel progetto. La prova dedicata è `scripts/studio_cable_routing_smoke.cjs`.
+- [#122 · Passaggio cavi](https://github.com/SebastianMalara/BikeCraft/issues/122) è la chiusura prevista con il rilascio. Studio conserva passaggio interno, esterno e clip nel progetto. Le prove del modello sono in [test_cable_routing.py](../../tests/test_cable_routing.py).
 - [#22 · Analisi avanzate e postprocessor CNC](https://github.com/SebastianMalara/BikeCraft/issues/22) resta fuori dal perimetro 1.0.
 
 ## Cronologia del lavoro precedente
@@ -13,7 +13,7 @@ Close issues when their implementation and acceptance checks are complete.
 
 ## Edizioni di BikeCraft 1.0
 
-Il 24 novembre 2026 è stata ritirata l’edizione desktop. BikeCraft 1.0 mantiene due edizioni: [Online](../deploy/online.md), con Studio e WebAssembly nel browser, e [Self-hosted](../deploy/self-hosting.md), con host Python, core Rust, CLI, MCP e CAD, da archivio o Docker Compose.
+BikeCraft Studio è disponibile in [edizione Online](../deploy/online.md), con WebAssembly nel browser, e in [edizione nativa](../../apps/bikecraft-egui/README.md), con export STEP. La distribuzione Self-hosted via archivio e Docker è stata ritirata. CLI e MCP restano disponibili per l’automazione locale.
 
 ## Stato verificato all’avvio
 

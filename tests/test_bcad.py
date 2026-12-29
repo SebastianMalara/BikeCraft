@@ -1,6 +1,5 @@
 import hashlib
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -129,16 +128,7 @@ STACK_WARNING = ('Lo stack non si può ricavare da questo file: si usa quello de
 PRESET_FORK = (370, 45)
 
 
-def test_studio_names_every_bcad_sentence_in_its_own_words():
-    assets = Path(__file__).parents[1] / 'src/bikecraft/studio_assets'
-    studio = (assets / 'studio.js').read_text(encoding='utf-8')
-    known = json.loads(re.search(r'const importWarnings = (\{.*?\});\n', studio).group(1))
-    for sentence, key in ((FORK_WARNING, 'fork'), (SAG_WARNING, 'sag'),
-                          (FRONT_CENTRE_WARNING, 'frontCenter'), (STACK_WARNING, 'stack')):
-        assert known.get(sentence) == f'import.warning.{key}'
-        for name in ('messages.js', 'messages-de.js', 'messages-es.js', 'messages-fr.js', 'messages-pt.js'):
-            assert f'"import.warning.{key}": ' in (assets / name).read_text(encoding='utf-8')
-    assert '"front_center_straight"' in re.search(r'const importFieldKeys = .*', studio).group(0)
+def test_app_names_every_bcad_sentence_in_its_own_words():
     root = Path(__file__).parents[1]
     rust = (root / 'crates/bikecraft-host/src/bcad.rs').read_text(encoding='utf-8')
     for language in ('it', 'en', 'de', 'es', 'fr', 'pt'):
