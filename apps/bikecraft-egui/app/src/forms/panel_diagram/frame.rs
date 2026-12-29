@@ -415,7 +415,7 @@ mod tests {
             let drawing = svg(Lang::It, &spec, std::slice::from_ref(&slot), active, false);
             let xml = usvg::roxmltree::Document::parse(&drawing).expect("preset drawing is valid SVG");
             let host = xml.descendants().find(|node| node.attribute("data-d") == Some("A")).unwrap();
-            assert_eq!(host.attribute("data-drawing-annotations"), active.map(|_| "1"));
+            assert_eq!(host.attribute("data-drawing-annotations"), active.map(|_| "true"));
         }
     }
 }
