@@ -1,0 +1,13 @@
+{
+  "python_tool": "brake_post_mount_thread_check",
+  "arguments": {
+    "configuration": "sram_rear_post_mount",
+    "boss_1": {
+      "depth_mm": -1.0,
+      "uncertainty_mm": 0.1,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": null,
+  "expected_error": "depth_mm must be a finite number between 0 and 1000 mm"
+}

@@ -1,8 +1,12 @@
-use std::io::{self, BufRead, Write};
+use std::{
+    borrow::Cow,
+    io::{self, BufRead, Write},
+};
 
+use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::{engine::Engine, registry::Registry};
+use crate::{catalog::MAX_SUPPLIED_BASE64_BYTES, engine::Engine, registry::Registry};
 
 const PROTOCOLS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
@@ -15,6 +19,7 @@ enum State {
 }
 
 pub const MAX_FRAME_BYTES: usize = 4 * 1024 * 1024;
+const MAX_VERIFICATION_FRAME_BYTES: usize = MAX_FRAME_BYTES + MAX_SUPPLIED_BASE64_BYTES;
 const RETAINED_LINE_CAPACITY: usize = 64 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -69,7 +74,13 @@ fn read_bounded_line(
 pub fn serve(engine: &Engine, registry: &Registry) -> io::Result<()> {
     let mut input = io::stdin().lock();
     let mut output = io::stdout().lock();
-    serve_io(&mut input, &mut output, engine, registry, MAX_FRAME_BYTES)
+    serve_io(
+        &mut input,
+        &mut output,
+        engine,
+        registry,
+        MAX_VERIFICATION_FRAME_BYTES,
+    )
 }
 
 fn serve_io(
@@ -102,9 +113,51 @@ fn error(id: &Value, code: i32, message: &str) -> Value {
     json!({"jsonrpc":"2.0", "id":id, "error":{"code":code, "message":message}})
 }
 
+fn verification_frame(line: &[u8]) -> bool {
+    // Skip unrelated JSON fields before allocating a full request over the normal limit.
+    #[derive(Deserialize)]
+    struct Request<'a> {
+        #[serde(borrow)]
+        method: Cow<'a, str>,
+        #[serde(borrow)]
+        params: Params<'a>,
+    }
+    #[derive(Deserialize)]
+    struct Params<'a> {
+        #[serde(borrow)]
+        name: Cow<'a, str>,
+        #[serde(borrow)]
+        arguments: ByteArguments<'a>,
+    }
+    #[derive(Deserialize)]
+    struct ByteArguments<'a> {
+        #[serde(borrow)]
+        content_base64: Cow<'a, str>,
+    }
+    serde_json::from_slice::<Request<'_>>(line).is_ok_and(|request| {
+        request.method == "tools/call"
+            && matches!(
+                request.params.name.as_ref(),
+                "catalog_source_verify" | "component_asset_verify"
+            )
+            && line
+                .len()
+                .saturating_sub(request.params.arguments.content_base64.len())
+                <= MAX_FRAME_BYTES
+    })
+}
+
 fn handle(line: &[u8], state: &mut State, engine: &Engine, registry: &Registry) -> Option<Value> {
+    let oversized = line.len() > MAX_FRAME_BYTES;
+    if oversized && !verification_frame(line) {
+        return Some(error(&Value::Null, -32600, "Frame exceeds maximum size"));
+    }
     let Ok(request) = serde_json::from_slice::<Value>(line) else {
-        return Some(error(&Value::Null, -32700, "Parse error"));
+        return Some(if oversized {
+            error(&Value::Null, -32600, "Frame exceeds maximum size")
+        } else {
+            error(&Value::Null, -32700, "Parse error")
+        });
     };
     let id = request.get("id").unwrap_or(&Value::Null);
     let valid_id = id.is_string() || id.is_i64() || id.is_u64();
@@ -150,7 +203,7 @@ fn handle(line: &[u8], state: &mut State, engine: &Engine, registry: &Registry) 
                 "protocolVersion": version,
                 "capabilities": {"tools": {"listChanged": false}},
                 "serverInfo": {"name": "BikeCraft", "version": env!("CARGO_PKG_VERSION")},
-                "instructions": "Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification.",
+                "instructions": "Bicycle geometry in mm/degrees. Read provenance and limitations. Catalog dimensions are not manufacturing certification. Run `bikecraft-cli skill bikecraft-mcp` for the embedded agent guide.",
             })
         }
         "initialize" => return Some(error(id, -32600, "Already initialized")),
@@ -172,9 +225,15 @@ fn handle(line: &[u8], state: &mut State, engine: &Engine, registry: &Registry) 
             if !arguments.is_object() {
                 return Some(error(id, -32602, "Tool arguments must be an object"));
             }
-            match registry.call(engine, name, arguments) {
-                Ok(value) => {
-                    json!({"content":[{"type":"text","text":value.to_string()}], "isError":false})
+            match registry.invoke_mcp(engine, name, arguments) {
+                Ok(result) => {
+                    let mut response = json!({
+                        "content":[{"type":"text","text":result.value.to_string()}], "isError":false
+                    });
+                    if result.structured {
+                        response["structuredContent"] = result.value;
+                    }
+                    response
                 }
                 Err(message) => json!({"content":[{"type":"text","text":message}], "isError":true}),
             }
@@ -185,9 +244,115 @@ fn handle(line: &[u8], state: &mut State, engine: &Engine, registry: &Registry) 
 }
 
 #[cfg(test)]
+#[path = "../tests/provider/mod.rs"]
+mod provider_tests;
+
+#[cfg(test)]
+#[path = "../tests/core_tools/mod.rs"]
+mod core_tools_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use std::io::BufReader;
+
+    #[cfg(not(feature = "step"))]
+    #[test]
+    fn cad_tools_explain_when_step_support_is_disabled() {
+        let engine = Engine::load(None).unwrap();
+        let registry = Registry::load().unwrap();
+        let listed = registry.list();
+        let spec: Value =
+            serde_json::from_str(include_str!("../../../examples/albarda-m.json")).unwrap();
+        let assembly: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/assembly_flat.json"
+        )).unwrap();
+        for (name, arguments) in [
+            ("project_cad_plan", json!({"document":{}})),
+            ("project_cad_step", json!({"document":{}})),
+            ("frame_build", json!({"spec":spec})),
+            ("document_build", json!({"document":{"assembly_version":1}})),
+            ("tandem_build", json!({"document":{}})),
+            ("bakfiets_build", json!({"document":{}})),
+            ("power_unit_build", json!({"document":{}})),
+            ("assembly_build", json!({"document":assembly})),
+            ("beam_document_build", json!({"study":{}})),
+            ("build_job_start", json!({"document":{}})),
+            ("build_job_status", json!({"job_id":"0"})),
+            ("build_job_bodies", json!({"job_id":"0"})),
+            (
+                "build_job_body_step",
+                json!({"job_id":"0","body":"top_tube"}),
+            ),
+            ("build_job_cancel", json!({"job_id":"0"})),
+            ("build_job_retry", json!({"job_id":"0"})),
+            ("tandem_document_build", json!({"study":{}})),
+            ("bakfiets_document_build", json!({"study":{}})),
+            (
+                "tube_interior_check",
+                json!({"bundle":"b","role":"top_tube"}),
+            ),
+            (
+                "tube_interior_check_stations",
+                json!({"bundle":"b","role":"top_tube","fractions":[0.5]}),
+            ),
+            (
+                "project_task_mount_catalog_reference",
+                json!({"document":{},"component_id":"openframe-dl0009-v02"}),
+            ),
+        ] {
+            assert!(listed
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == name));
+            let request = json!({"jsonrpc":"2.0","id":1,"method":"tools/call",
+                "params":{"name":name,"arguments":arguments}});
+            let reply = handle(
+                &serde_json::to_vec(&request).unwrap(),
+                &mut State::Ready,
+                &engine,
+                &registry,
+            )
+            .unwrap();
+            assert_eq!(reply["result"]["isError"], true);
+            assert!(
+                reply["result"]["content"][0]["text"]
+                    .as_str()
+                    .unwrap()
+                    .contains("no CAD/STEP support"),
+                "{name}: {reply}"
+            );
+        }
+    }
+
+    #[test]
+    fn verification_bytes_can_exceed_the_regular_frame_budget() {
+        let engine = Engine::load(None).unwrap();
+        let registry = Registry::load().unwrap();
+        let content = "A".repeat(MAX_FRAME_BYTES);
+        let byte_count = content.len() / 4 * 3;
+        let sha256 = bikecraft_host::json::sha256_hex(&vec![0; byte_count]);
+        let catalog = json!({
+            "schema_version":1,"units":{"length":"mm","angle":"deg","mass":"g"},
+            "sources":[{"id":"fixture","title":"Fixture","reviewed_on":"2026-01-01","sha256":sha256}],
+            "tubes":[],"components":[],"curation":{}
+        });
+        let request = json!({
+            "jsonrpc":"2.0","id":1,"method":"tools/call",
+            "params":{"name":"catalog_source_verify","arguments":{
+                "source_id":"fixture","catalog":catalog,"content_base64":content
+            }}
+        });
+        let line = serde_json::to_vec(&request).unwrap();
+        assert!(line.len() > MAX_FRAME_BYTES);
+        let reply = handle(&line, &mut State::Ready, &engine, &registry).unwrap();
+        assert_eq!(reply["result"]["isError"], false, "{reply}");
+        let result: Value =
+            serde_json::from_str(reply["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(result["bytes"], byte_count);
+        assert_eq!(result["sha256"], sha256);
+    }
 
     #[test]
     fn advertised_schema_rejects_an_extra_serialized_kinematics_key() {

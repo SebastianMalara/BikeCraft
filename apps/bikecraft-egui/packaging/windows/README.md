@@ -1,7 +1,9 @@
 # BikeCraft for Windows x64
 
 Build from a clean Linux checkout with Rust 1.100.0, MinGW-w64 (POSIX GCC,
-G++ and binutils), curl, GNU tar and zip. NSIS 3 with the amd64 Unicode stub
+G++ and binutils), curl, GNU tar, zip and unzip. With Wine on PATH,
+the build runs a CLI smoke test using Python 3 with pytest. Set
+`BIKECRAFT_PACKAGE_PYTHON` to select that Python interpreter. NSIS 3 with the amd64 Unicode stub
 adds the current-user installer. For tools extracted from Debian or Ubuntu
 packages into a private prefix, put the prefix's usr/bin on PATH, expose the
 gcc and g++ commands without their -posix suffix, and set TOOLCHAIN_DOCS

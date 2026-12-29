@@ -1,0 +1,37 @@
+{
+  "arguments": {
+    "content_base64": "SVNPLTEwMzAzLTIxO0hFQURFUjsvKkZJTEVfU0NIRU1BKCgnQVAyNDInKSk7RU5EU0VDO0RBVEE7IzE9KExFTkdUSF9VTklUKClOQU1FRF9VTklUKCopU0lfVU5JVCguTUlMTEkuLC5NRVRSRS4pKTsjMj0oR0VPTUVUUklDX1JFUFJFU0VOVEFUSU9OX0NPTlRFWFQoMylHTE9CQUxfVU5JVF9BU1NJR05FRF9DT05URVhUKCgjMSkpUkVQUkVTRU5UQVRJT05fQ09OVEVYVCgnJywnJykpO0VORFNFQztFTkQtSVNPLTEwMzAzLTIxOw==",
+    "metadata": {
+      "sha256": "ff3f64e3062425442d798589ba6b59c1bec98b504dc6e7df2909ce9209a661e5",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "fixture",
+      "attribution": "BikeCraft generic test fixture",
+      "datum": {
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "x_axis": [
+          1,
+          0,
+          0
+        ],
+        "y_axis": [
+          0,
+          1,
+          0
+        ],
+        "z_axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Unterminated STEP comment"
+}

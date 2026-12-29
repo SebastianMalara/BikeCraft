@@ -1,0 +1,140 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/straight-seatless-frame.json"
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "graph": {
+      "graph_version": 1,
+      "kind": "graph",
+      "name": "Studio aperto a telaio ramificato",
+      "datums": [
+        {
+          "id": "frame-origin",
+          "origin_mm": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "joints": [],
+      "members": [
+        {
+          "id": "bb-shell",
+          "start": {
+            "datum": "frame-origin",
+            "offset_mm": [
+              0.0,
+              -34.0,
+              0.0
+            ]
+          },
+          "end": {
+            "datum": "frame-origin",
+            "offset_mm": [
+              0.0,
+              34.0,
+              0.0
+            ]
+          },
+          "diameter_mm": 40.0,
+          "wall_mm": 2.0
+        },
+        {
+          "id": "head-tube",
+          "start": {
+            "datum": "frame-origin",
+            "offset_mm": [
+              417.68226972850437,
+              0.0,
+              471.37116411431487
+            ]
+          },
+          "end": {
+            "datum": "frame-origin",
+            "offset_mm": [
+              382.0,
+              0.0,
+              575.0
+            ]
+          },
+          "diameter_mm": 52.0,
+          "wall_mm": 4.0
+        },
+        {
+          "id": "montante-ramo",
+          "start": {
+            "member": "bb-shell",
+            "fraction": 0.5
+          },
+          "end": {
+            "member": "trave-principale",
+            "fraction": 0.45
+          },
+          "diameter_mm": 25.4,
+          "wall_mm": 1.0
+        },
+        {
+          "id": "trave-principale",
+          "start": {
+            "member": "bb-shell",
+            "fraction": 0.2
+          },
+          "end": {
+            "member": "head-tube",
+            "fraction": 0.8
+          },
+          "diameter_mm": 31.8,
+          "wall_mm": 1.0
+        }
+      ]
+    },
+    "conversion": {
+      "represented": [
+        {
+          "graph_id": "bb-shell",
+          "source": "bb_shell"
+        },
+        {
+          "graph_id": "head-tube",
+          "source": "head_tube"
+        },
+        {
+          "graph_id": "montante-ramo",
+          "source": "extra_tube:montante-ramo"
+        },
+        {
+          "graph_id": "trave-principale",
+          "source": "extra_tube:trave-principale"
+        }
+      ],
+      "excluded": [
+        {
+          "id": "chain_left",
+          "reason": "undeclared simplified rear-stay proxy, not a declared member"
+        },
+        {
+          "id": "chain_drive",
+          "reason": "undeclared simplified rear-stay proxy, not a declared member"
+        },
+        {
+          "id": "seat_left",
+          "reason": "undeclared simplified rear-stay proxy, not a declared member"
+        },
+        {
+          "id": "seat_drive",
+          "reason": "undeclared simplified rear-stay proxy, not a declared member"
+        }
+      ],
+      "status": "nominal_connected",
+      "limitations": [
+        "Nominal graph: no weld, joint shaping, contact, strength or fabrication is asserted.",
+        "Members are straight circular tubes of uniform wall; the bottom bracket shell and head tube are reduced to their outer diameter and bore.",
+        "Fork, wheels, rear triangle and every other assembly part are outside the converted subset."
+      ]
+    }
+  }
+}

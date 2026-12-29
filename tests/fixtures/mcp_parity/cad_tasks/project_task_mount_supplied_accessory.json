@@ -1,0 +1,58 @@
+{
+  "python_tool": "project_task_mount_supplied_accessory",
+  "rust_tool": "project_task_mount_supplied_accessory",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "cage_corridor_separated",
+        "inputs",
+        "document_json"
+      ]
+    },
+    "kind": "cage",
+    "parameters": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "cage_corridor_separated",
+        "inputs",
+        "parameters"
+      ]
+    },
+    "target": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "cage_corridor_separated",
+        "inputs",
+        "target"
+      ]
+    },
+    "step_base64": {
+      "$base64_file": "crates/bikecraft-host/tests/fixtures/cad_tasks/cage.step"
+    },
+    "corridor_check": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "cage_corridor_separated",
+        "inputs",
+        "corridor_check"
+      ]
+    },
+    "fastener_check": {
+      "$file": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+      "$path": [
+        "cases",
+        "cage_corridor_separated",
+        "inputs",
+        "fastener_check"
+      ]
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+  "case": "cage_corridor_separated"
+}

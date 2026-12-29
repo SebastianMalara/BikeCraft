@@ -1,0 +1,827 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    }
+  },
+  "expected": {
+    "document": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Gravel",
+          "reach": 395.0,
+          "stack": 590.0,
+          "head_angle": 71.0,
+          "head_length": 150.0,
+          "seat_angle": 73.0,
+          "seat_length": 490.0,
+          "chainstay": 435.0,
+          "bb_drop": 75.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 40.0,
+          "bb_bore": null,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 28.6,
+          "seat_wall": 0.8,
+          "seat_bend_height": 130.0,
+          "seat_bend_offset": 0.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 400.0,
+          "fork_offset": 50.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 42.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 42.0,
+          "rear_tire_width": 42.0,
+          "top_tube": {
+            "code": "ZONL12670",
+            "trim_start": 15.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "ZONA12750",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "source_id": "user-project"
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "name": {
+            "basis": "assumed",
+            "reference": null,
+            "note": ""
+          },
+          "reach": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_drop": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_old": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay_layout": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_id": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Created as a new project."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "front_end": {
+        "steerer_diameter_mm": 28.6,
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "upper_headset_stack_mm": 10.0,
+        "spacer_stack_mm": 20.0,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8,
+        "handlebar_clamp_diameter_mm": 31.8,
+        "handlebar_kind": "drop",
+        "drop_width_mm": 420.0,
+        "drop_reach_mm": 75.0,
+        "drop_depth_mm": 120.0,
+        "drop_flare_deg": 12.0,
+        "drop_tail_mm": 70.0,
+        "handlebar_width_mm": 720.0,
+        "handlebar_sweep_deg": 9.0,
+        "handlebar_rise_mm": 20.0,
+        "fork_blade_diameter_mm": 22.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null
+      },
+      "seating": null,
+      "drivetrain": null,
+      "brakes": {
+        "front": {
+          "rotor_diameter_mm": 160.0,
+          "rotor_thickness_mm": 1.8,
+          "track_width_mm": 14.0,
+          "rotor_inset_mm": 13.0,
+          "caliper_angle_deg": null,
+          "mount_family": "flat_mount",
+          "mount_radius_mm": 65.0,
+          "mount_inset_mm": 8.0,
+          "adapter": true
+        },
+        "rear": {
+          "rotor_diameter_mm": 160.0,
+          "rotor_thickness_mm": 1.8,
+          "track_width_mm": 14.0,
+          "rotor_inset_mm": 13.0,
+          "caliper_angle_deg": null,
+          "mount_family": "flat_mount",
+          "mount_radius_mm": 65.0,
+          "mount_inset_mm": 8.0,
+          "adapter": false
+        }
+      },
+      "mass_properties": null
+    },
+    "brakes": {
+      "sides": {
+        "front": {
+          "rotor_center_mm": [
+            624.2238255264106,
+            37.0,
+            77.86334682159607
+          ],
+          "mount_center_mm": [
+            595.5455355444535,
+            42.0,
+            136.1947764604347
+          ],
+          "bolt_centers_mm": [
+            [
+              610.9876916885843,
+              42.0,
+              104.78554511644467
+            ],
+            [
+              580.1033794003228,
+              42.0,
+              167.60400780442473
+            ]
+          ],
+          "bolt_spacing_mm": 70.0,
+          "pattern_source": "SRAM GEN.0000000005232 Rev V, pp. 6–7",
+          "fit": "not_evaluated",
+          "mount_host": "fork_left",
+          "mount_axis": [
+            -0.44120446126087787,
+            0.0,
+            0.8974066098282866
+          ],
+          "host_center_mm": [
+            595.5455355444535,
+            50.0,
+            136.1947764604347
+          ],
+          "caliper_angle_deg": 176.1807557814583,
+          "placement": "automatic"
+        },
+        "rear": {
+          "rotor_center_mm": [
+            -428.485705712571,
+            58.0,
+            75.0
+          ],
+          "mount_center_mm": [
+            -364.45910600839375,
+            63.0,
+            63.793103448275865
+          ],
+          "bolt_centers_mm": [
+            [
+              -381.2045243925632,
+              63.0,
+              66.72413793103449
+            ],
+            [
+              -347.7136876242243,
+              63.0,
+              60.862068965517246
+            ]
+          ],
+          "bolt_spacing_mm": 34.0,
+          "pattern_source": "SRAM GEN.0000000005232 Rev V, pp. 6–7",
+          "fit": "not_evaluated",
+          "mount_host": "chain_left",
+          "mount_axis": [
+            0.9850246108334966,
+            0.0,
+            -0.1724137931034483
+          ],
+          "host_center_mm": [
+            -364.45910600839375,
+            0.0,
+            63.793103448275865
+          ],
+          "caliper_angle_deg": 50.07180815771352,
+          "placement": "automatic"
+        }
+      },
+      "primitives": [
+        {
+          "id": "front_rotor",
+          "kind": "annulus",
+          "center_mm": [
+            624.2238255264106,
+            37.0,
+            77.86334682159607
+          ],
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "outer_radius_mm": 80.0,
+          "inner_radius_mm": 66.0,
+          "thickness_mm": 1.8
+        },
+        {
+          "id": "front_caliper_outboard",
+          "kind": "oriented_box",
+          "center_mm": [
+            547.3948308019436,
+            41.9,
+            82.99224237793418
+          ],
+          "x_axis": [
+            -0.9977791522658049,
+            0.0,
+            0.06660903319919619
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.06660903319919619,
+            0.0,
+            -0.9977791522658049
+          ],
+          "dimensions_mm": [
+            16.0,
+            6.0,
+            34.0
+          ]
+        },
+        {
+          "id": "front_caliper_inboard",
+          "kind": "oriented_box",
+          "center_mm": [
+            547.3948308019436,
+            32.1,
+            82.99224237793418
+          ],
+          "x_axis": [
+            -0.9977791522658049,
+            0.0,
+            0.06660903319919619
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.06660903319919619,
+            0.0,
+            -0.9977791522658049
+          ],
+          "dimensions_mm": [
+            16.0,
+            6.0,
+            34.0
+          ]
+        },
+        {
+          "id": "front_caliper_bridge",
+          "kind": "oriented_box",
+          "center_mm": [
+            539.4125975838172,
+            37.0,
+            83.52511464352774
+          ],
+          "x_axis": [
+            -0.9977791522658049,
+            0.0,
+            0.06660903319919619
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.06660903319919619,
+            0.0,
+            -0.9977791522658049
+          ],
+          "dimensions_mm": [
+            6.0,
+            3.8,
+            34.0
+          ]
+        },
+        {
+          "id": "front_mount",
+          "kind": "oriented_box",
+          "center_mm": [
+            595.5455355444535,
+            42.0,
+            136.1947764604347
+          ],
+          "x_axis": [
+            0.8974066098282866,
+            0.0,
+            0.44120446126087787
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.44120446126087787,
+            0.0,
+            0.8974066098282866
+          ],
+          "dimensions_mm": [
+            8.0,
+            6.0,
+            82.0
+          ]
+        },
+        {
+          "id": "front_caliper_ear_0",
+          "kind": "oriented_box",
+          "center_mm": [
+            578.7249980128695,
+            41.95,
+            86.9044396813288
+          ],
+          "x_axis": [
+            -0.8746472680914611,
+            0.0,
+            -0.4847598956392164
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.4847598956392164,
+            0.0,
+            -0.8746472680914611
+          ],
+          "dimensions_mm": [
+            79.77303937875227,
+            6.100000000000001,
+            6.0
+          ]
+        },
+        {
+          "id": "front_caliper_ear_1",
+          "kind": "oriented_box",
+          "center_mm": [
+            564.2153683335275,
+            41.95,
+            132.2825791570401
+          ],
+          "x_axis": [
+            -0.41022227637236025,
+            0.0,
+            -0.9119855722366879
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.9119855722366879,
+            0.0,
+            -0.41022227637236025
+          ],
+          "dimensions_mm": [
+            83.46049876810477,
+            6.100000000000001,
+            6.0
+          ]
+        },
+        {
+          "id": "front_adapter",
+          "kind": "oriented_box",
+          "center_mm": [
+            588.3662826658273,
+            42.0,
+            132.66514077034768
+          ],
+          "x_axis": [
+            0.8974066098282866,
+            0.0,
+            0.44120446126087787
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.44120446126087787,
+            0.0,
+            0.8974066098282866
+          ],
+          "dimensions_mm": [
+            8.0,
+            6.100000000000001,
+            82.0
+          ]
+        },
+        {
+          "id": "rear_rotor",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            58.0,
+            75.0
+          ],
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "outer_radius_mm": 80.0,
+          "inner_radius_mm": 66.0,
+          "thickness_mm": 1.8
+        },
+        {
+          "id": "rear_caliper_outboard",
+          "kind": "oriented_box",
+          "center_mm": [
+            -379.06502438661903,
+            62.9,
+            134.04740686328824
+          ],
+          "x_axis": [
+            0.6418270302071687,
+            0.0,
+            0.7668494397829643
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.7668494397829643,
+            0.0,
+            0.6418270302071687
+          ],
+          "dimensions_mm": [
+            16.0,
+            6.0,
+            34.0
+          ]
+        },
+        {
+          "id": "rear_caliper_inboard",
+          "kind": "oriented_box",
+          "center_mm": [
+            -379.06502438661903,
+            53.1,
+            134.04740686328824
+          ],
+          "x_axis": [
+            0.6418270302071687,
+            0.0,
+            0.7668494397829643
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.7668494397829643,
+            0.0,
+            0.6418270302071687
+          ],
+          "dimensions_mm": [
+            16.0,
+            6.0,
+            34.0
+          ]
+        },
+        {
+          "id": "rear_caliper_bridge",
+          "kind": "oriented_box",
+          "center_mm": [
+            -373.9304081449617,
+            58.0,
+            140.18220238155197
+          ],
+          "x_axis": [
+            0.6418270302071687,
+            0.0,
+            0.7668494397829643
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.7668494397829643,
+            0.0,
+            0.6418270302071687
+          ],
+          "dimensions_mm": [
+            6.0,
+            3.8,
+            34.0
+          ]
+        },
+        {
+          "id": "rear_mount",
+          "kind": "oriented_box",
+          "center_mm": [
+            -364.45910600839375,
+            63.0,
+            63.793103448275865
+          ],
+          "x_axis": [
+            -0.1724137931034483,
+            0.0,
+            -0.9850246108334966
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            0.9850246108334966,
+            0.0,
+            -0.1724137931034483
+          ],
+          "dimensions_mm": [
+            8.0,
+            6.0,
+            46.0
+          ]
+        },
+        {
+          "id": "rear_caliper_ear_0",
+          "kind": "oriented_box",
+          "center_mm": [
+            -385.50272046807186,
+            62.95,
+            104.87856160861156
+          ],
+          "x_axis": [
+            -0.11194454432700249,
+            0.0,
+            0.9937144554626443
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.9937144554626443,
+            0.0,
+            -0.11194454432700249
+          ],
+          "dimensions_mm": [
+            82.79152389871089,
+            6.100000000000001,
+            6.0
+          ]
+        },
+        {
+          "id": "rear_caliper_ear_1",
+          "kind": "oriented_box",
+          "center_mm": [
+            -358.0214099269409,
+            62.95,
+            92.96194870295257
+          ],
+          "x_axis": [
+            -0.3057377468953322,
+            0.0,
+            0.9521157650849846
+          ],
+          "y_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "z_axis": [
+            -0.9521157650849846,
+            0.0,
+            -0.3057377468953322
+          ],
+          "dimensions_mm": [
+            73.42852269559914,
+            6.100000000000001,
+            6.0
+          ]
+        }
+      ]
+    }
+  }
+}

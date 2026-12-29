@@ -1,0 +1,344 @@
+{
+  "arguments": {
+    "study": {
+      "$file": "examples/bakfiets-tie-interface-steered-study.json"
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "configuration": {
+      "front_offset_x_mm": 820.0,
+      "front_offset_z_mm": -183.6,
+      "front_head_angle_deg": 79.0,
+      "front_head_length_mm": 120.0,
+      "fork_length_mm": 315.0,
+      "fork_offset_mm": 37.0,
+      "front_tire_radius_mm": 250.0,
+      "handlebar_arm_mm": 65.0,
+      "fork_arm_mm": 88.0,
+      "bucket_offset_x_mm": 85.0,
+      "bucket_offset_z_mm": -125.0,
+      "bucket_length_mm": 670.0,
+      "bucket_width_mm": 520.0,
+      "bucket_height_mm": 340.0
+    },
+    "handlebar_deg": 25.0,
+    "state": "solved",
+    "pose": {
+      "fork_deg": 16.921618874669587,
+      "fork_pin_mm": [
+        1212.5393015423676,
+        84.18993686746316,
+        282.8838661856538
+      ],
+      "front_axle_mm": [
+        1334.408420043067,
+        10.769338337749613,
+        -24.32615993503083
+      ],
+      "wheel_forward": [
+        0.9582801582164481,
+        0.2857155475697331,
+        -0.008109515743063537
+      ],
+      "wheel_up": [
+        -0.008109515743063537,
+        0.055537476462057256,
+        0.9984236698229061
+      ]
+    },
+    "input_pin_mm": [
+      391.70869763238824,
+      58.91000615738225,
+      462.4277460258521
+    ],
+    "tie_rod_length_mm": 840.6176062871867,
+    "frame_connectivity": {
+      "basis": "shared_nominal_centerline_datum",
+      "anchors_mm": {
+        "middle_bottom": [
+          417.68226972850437,
+          0.0,
+          471.37116411431487
+        ],
+        "middle_top": [
+          382.0,
+          0.0,
+          575.0
+        ],
+        "front_bottom": [
+          1237.6822697285043,
+          0.0,
+          287.77116411431484
+        ],
+        "front_top": [
+          1214.7851902833188,
+          0.0,
+          405.56642612803455
+        ]
+      },
+      "members": {
+        "Head_tube_PROXY": [
+          "middle_bottom",
+          "middle_top"
+        ],
+        "bakfiets_front_head": [
+          "front_bottom",
+          "front_top"
+        ],
+        "bakfiets_upper_boom": [
+          "middle_top",
+          "front_top"
+        ],
+        "bakfiets_lower_boom": [
+          "middle_bottom",
+          "front_bottom"
+        ]
+      },
+      "base_frame": {
+        "schema_version": 1,
+        "members": [
+          {
+            "id": "bb_shell",
+            "cad_body": "BB_shell_PROXY",
+            "basis": "study_proxy"
+          },
+          {
+            "id": "chain_drive",
+            "cad_body": "Drive_chainstay_PROXY",
+            "basis": "simplified_rear_stay_proxy"
+          },
+          {
+            "id": "chain_left",
+            "cad_body": "Left_chainstay_PROXY",
+            "basis": "simplified_rear_stay_proxy"
+          },
+          {
+            "id": "down_tube",
+            "cad_body": "down_tube",
+            "basis": "catalog_tube"
+          },
+          {
+            "id": "extra_tube_traverso-basso",
+            "cad_body": "extra_tube_traverso_basso",
+            "basis": "declared_extra_tube"
+          },
+          {
+            "id": "head_tube",
+            "cad_body": "Head_tube_PROXY",
+            "basis": "study_proxy"
+          },
+          {
+            "id": "seat_drive",
+            "cad_body": "Drive_seatstay_PROXY",
+            "basis": "simplified_rear_stay_proxy"
+          },
+          {
+            "id": "seat_left",
+            "cad_body": "Left_seatstay_PROXY",
+            "basis": "simplified_rear_stay_proxy"
+          },
+          {
+            "id": "seat_tube",
+            "cad_body": "Bent_seat_tube_PROXY",
+            "basis": "study_proxy"
+          }
+        ],
+        "connections": [
+          {
+            "a": "bb_shell",
+            "b": "chain_drive",
+            "basis": "nominal_proxy_mount"
+          },
+          {
+            "a": "bb_shell",
+            "b": "chain_left",
+            "basis": "nominal_proxy_mount"
+          },
+          {
+            "a": "bb_shell",
+            "b": "down_tube",
+            "basis": "nominal_frame_junction"
+          },
+          {
+            "a": "bb_shell",
+            "b": "seat_tube",
+            "basis": "nominal_frame_junction"
+          },
+          {
+            "a": "down_tube",
+            "b": "extra_tube_traverso-basso",
+            "basis": "declared_attachment"
+          },
+          {
+            "a": "down_tube",
+            "b": "head_tube",
+            "basis": "nominal_frame_junction"
+          },
+          {
+            "a": "extra_tube_traverso-basso",
+            "b": "seat_tube",
+            "basis": "declared_attachment"
+          },
+          {
+            "a": "seat_drive",
+            "b": "seat_tube",
+            "basis": "nominal_proxy_mount"
+          },
+          {
+            "a": "seat_left",
+            "b": "seat_tube",
+            "basis": "nominal_proxy_mount"
+          }
+        ],
+        "anchors": [
+          {
+            "member": "chain_drive",
+            "endpoint": "rear",
+            "host": "rear_axle",
+            "host_kind": "abstract_datum",
+            "fraction": null
+          },
+          {
+            "member": "chain_left",
+            "endpoint": "rear",
+            "host": "rear_axle",
+            "host_kind": "abstract_datum",
+            "fraction": null
+          },
+          {
+            "member": "extra_tube_traverso-basso",
+            "endpoint": "end",
+            "host": "down_tube",
+            "host_kind": "modeled_member",
+            "fraction": 0.72
+          },
+          {
+            "member": "extra_tube_traverso-basso",
+            "endpoint": "start",
+            "host": "seat_tube",
+            "host_kind": "modeled_member",
+            "fraction": 0.48
+          },
+          {
+            "member": "seat_drive",
+            "endpoint": "rear",
+            "host": "rear_axle",
+            "host_kind": "abstract_datum",
+            "fraction": null
+          },
+          {
+            "member": "seat_left",
+            "endpoint": "rear",
+            "host": "rear_axle",
+            "host_kind": "abstract_datum",
+            "fraction": null
+          }
+        ],
+        "abstract_datums": [
+          "bb",
+          "seat_top",
+          "rear_axle",
+          "front_axle",
+          "top_head_joint",
+          "down_head_joint",
+          "top_seat_joint",
+          "rear_dropout_reference_left",
+          "rear_dropout_reference_drive"
+        ],
+        "non_material_proxies": [],
+        "components": [
+          [
+            "bb_shell",
+            "chain_drive",
+            "chain_left",
+            "down_tube",
+            "extra_tube_traverso-basso",
+            "head_tube",
+            "seat_drive",
+            "seat_left",
+            "seat_tube"
+          ]
+        ],
+        "status": "nominal_connected",
+        "scope": "Nominal declared frame-member links only; abstract datums do not connect material. Proxy stays are simplified. Missing nominal links do not prove physical separation. No physical contact, joining, fabrication or strength is verified. Wheels, fork and non-frame assembly components are excluded."
+      },
+      "base_frame_shared_cad_bodies": [
+        "Head_tube_PROXY"
+      ]
+    },
+    "neutral": {
+      "middle_bottom_mm": [
+        417.68226972850437,
+        0.0,
+        471.37116411431487
+      ],
+      "middle_top_mm": [
+        382.0,
+        0.0,
+        575.0
+      ],
+      "front_bottom_mm": [
+        1237.6822697285043,
+        0.0,
+        287.77116411431484
+      ],
+      "front_top_mm": [
+        1214.7851902833188,
+        0.0,
+        405.56642612803455
+      ],
+      "fork_crown_mm": [
+        1239.9719776730228,
+        0.0,
+        275.99163791294285
+      ],
+      "front_axle_mm": [
+        1335.9809459184914,
+        0.0,
+        -24.020491869238768
+      ],
+      "rear_axle_mm": [
+        -411.3088863615762,
+        0.0,
+        85.0
+      ],
+      "rear_tire_radius_mm": 359.0,
+      "seat_top_mm": [
+        -137.81867790849958,
+        0.0,
+        480.63084796915945
+      ],
+      "bb_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "input_pin_mm": [
+        417.68226972850437,
+        65.0,
+        471.37116411431487
+      ],
+      "fork_pin_mm": [
+        1237.6822697285043,
+        88.0,
+        287.77116411431484
+      ],
+      "bucket_min_mm": [
+        502.68226972850437,
+        -260.0,
+        346.37116411431487
+      ],
+      "bucket_max_mm": [
+        1172.6822697285043,
+        260.0,
+        686.3711641143149
+      ],
+      "ground_pitch_deg": 0.0006719533133436508,
+      "ground_z_mm": -274.00482375327226,
+      "wheelbase_ground_mm": 1747.2911107301834,
+      "bb_height_mm": 274.00482375327226,
+      "trail_mm": 10.905516378721813
+    }
+  }
+}

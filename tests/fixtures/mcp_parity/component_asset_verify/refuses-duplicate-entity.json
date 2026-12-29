@@ -1,0 +1,37 @@
+{
+  "arguments": {
+    "content_base64": "SVNPLTEwMzAzLTIxO0hFQURFUjtGSUxFX1NDSEVNQSgoJ0FQMjQyJykpO0VORFNFQztEQVRBOyMxPShMRU5HVEhfVU5JVCgpTkFNRURfVU5JVCgqKVNJX1VOSVQoLk1JTExJLiwuTUVUUkUuKSk7IzE9UFJPRFVDVCgnZmFrZScsJycsJycsKCkpOyMyPShHRU9NRVRSSUNfUkVQUkVTRU5UQVRJT05fQ09OVEVYVCgzKUdMT0JBTF9VTklUX0FTU0lHTkVEX0NPTlRFWFQoKCMxKSlSRVBSRVNFTlRBVElPTl9DT05URVhUKCcnLCcnKSk7RU5EU0VDO0VORC1JU08tMTAzMDMtMjE7",
+    "metadata": {
+      "sha256": "bf55e1a3c7ef599d3f14624594f7777c0bc64bc6ef21f46eb9618feb9e6816f8",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "fixture",
+      "attribution": "BikeCraft generic test fixture",
+      "datum": {
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "x_axis": [
+          1,
+          0,
+          0
+        ],
+        "y_axis": [
+          0,
+          1,
+          0
+        ],
+        "z_axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "STEP contains duplicate entity identifiers"
+}

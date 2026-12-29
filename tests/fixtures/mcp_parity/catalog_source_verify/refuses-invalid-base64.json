@@ -1,0 +1,12 @@
+{
+  "arguments": {
+    "source_id": "fixture",
+    "content_base64": "#invalid",
+    "catalog": {
+      "$file": "tests/fixtures/mcp_parity/inputs/source-digest-catalog.json"
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Supplied content must be valid base64"
+}

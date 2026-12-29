@@ -1,0 +1,16 @@
+{
+  "python_tool": "brake_front_flat_thru_slots",
+  "arguments": {
+    "datums": {
+      "lower_slot": {
+        "overall_width": {
+          "value_mm": 8.0,
+          "uncertainty_mm": 0.1,
+          "evidence": " "
+        }
+      }
+    }
+  },
+  "expected": null,
+  "expected_error": "evidence must be a non-empty description of at most 500 characters"
+}

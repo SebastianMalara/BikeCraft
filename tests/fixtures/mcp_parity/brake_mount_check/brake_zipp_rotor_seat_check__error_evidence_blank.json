@@ -1,0 +1,12 @@
+{
+  "python_tool": "brake_zipp_rotor_seat_check",
+  "arguments": {
+    "configuration": "zipp_rear_iso_6_bolt",
+    "hub_standard": "12x135_thru_axle",
+    "offset_mm": 19.0,
+    "uncertainty_mm": 0.1,
+    "evidence": ""
+  },
+  "expected": null,
+  "expected_error": "evidence must be a non-empty description of at most 500 characters"
+}

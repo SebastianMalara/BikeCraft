@@ -1,0 +1,11 @@
+{
+  "python_tool": "brake_is_fork_hole_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "upper_bore": {
+      "uncertainty_mm": 0.1
+    }
+  },
+  "expected": null,
+  "expected_error": "uncertainty_mm requires value_mm"
+}

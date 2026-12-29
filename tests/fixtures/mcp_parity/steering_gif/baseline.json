@@ -1,0 +1,117 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "from_deg": -10,
+    "to_deg": 10,
+    "frame_count": 2,
+    "width_px": 160
+  },
+  "expected": {
+    "revision": "db6dde12ed6a6a9dcfa28f6da2497e564923dd832ba23d938a72398433b897f7",
+    "camera": "plan_xy",
+    "view_box": [
+      -38.132783453,
+      -142.907035582,
+      1035.912716347,
+      253.81407116399998
+    ],
+    "analysis": "front",
+    "samples": [
+      {
+        "angle_deg": -10.0,
+        "front_axle_mm": [
+          623.505597939808,
+          -8.68240888334653,
+          77.61604123090251
+        ],
+        "clearances": {
+          "tire_to_down_tube": {
+            "lower_mm": 39.7506749961024,
+            "upper_mm": 41.169262045663594,
+            "status": "separated",
+            "witness_mm": [
+              337.60584291798864,
+              1.4342888749431308,
+              348.1708125823526
+            ],
+            "within_tolerance": false
+          },
+          "crown_to_down_tube": {
+            "lower_mm": 5.6720226461023975,
+            "upper_mm": 6.8314381737290395,
+            "status": "separated",
+            "witness_mm": [
+              430.7354074344713,
+              -0.6659198347950301,
+              451.3677763280208
+            ],
+            "within_tolerance": false
+          },
+          "crown_to_tire": {
+            "lower_mm": 30.758746435156677,
+            "upper_mm": 31.885880841550012,
+            "status": "separated",
+            "witness_mm": [
+              452.10096286706806,
+              -11.798875491245807,
+              422.41338606874166
+            ],
+            "within_tolerance": false
+          }
+        }
+      },
+      {
+        "angle_deg": 10.0,
+        "front_axle_mm": [
+          623.505597939808,
+          8.68240888334653,
+          77.61604123090251
+        ],
+        "clearances": {
+          "tire_to_down_tube": {
+            "lower_mm": 39.7683564761024,
+            "upper_mm": 41.16769289894349,
+            "status": "separated",
+            "witness_mm": [
+              337.5757452355884,
+              -1.741636491002381,
+              348.19785681391767
+            ],
+            "within_tolerance": false
+          },
+          "crown_to_down_tube": {
+            "lower_mm": 5.7334422061023975,
+            "upper_mm": 6.880225366330889,
+            "status": "separated",
+            "witness_mm": [
+              430.63006554607045,
+              1.7416364910023738,
+              451.46243113849863
+            ],
+            "within_tolerance": false
+          },
+          "crown_to_tire": {
+            "lower_mm": 30.758746435156677,
+            "upper_mm": 31.885880841550012,
+            "status": "separated",
+            "witness_mm": [
+              455.9491092171396,
+              -11.282556219977819,
+              423.73840911705116
+            ],
+            "within_tolerance": false
+          }
+        }
+      }
+    ],
+    "content_base64": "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",
+    "content_type": "image/gif",
+    "filename": "sterzo-bikecraft.gif",
+    "width_px": 160,
+    "height_px": 39,
+    "frame_count": 2
+  }
+}

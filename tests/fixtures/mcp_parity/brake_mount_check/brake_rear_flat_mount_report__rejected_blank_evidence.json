@@ -1,0 +1,114 @@
+{
+  "python_tool": "brake_rear_flat_mount_report",
+  "arguments": {
+    "request": {
+      "rotor_diameter_mm": 160,
+      "hub_spacing_mm": 142,
+      "nominal_thickness_mm": 10,
+      "evidence": "",
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "dropout_face": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "outward_normal": [
+          0,
+          1,
+          0
+        ]
+      },
+      "forward_face": {
+        "point_mm": [
+          0,
+          0,
+          21
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "rear_face": {
+        "point_mm": [
+          0,
+          0,
+          21.1
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "forward_slot": {
+        "point_mm": [
+          17,
+          7.05,
+          0
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "rear_slot": {
+        "point_mm": [
+          -17,
+          7.1,
+          0
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "forward_washer_seat": {
+        "point_mm": [
+          0,
+          0,
+          10.9
+        ],
+        "outward_normal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "rear_washer_seat": {
+        "point_mm": [
+          0,
+          0,
+          11.4
+        ],
+        "outward_normal": [
+          0,
+          0,
+          -1
+        ]
+      },
+      "height_uncertainty_mm": 0.05,
+      "lateral_uncertainty_mm": 0.05,
+      "spacing_uncertainty_mm": 0.1,
+      "forward_thickness_uncertainty_mm": 0.1,
+      "rear_thickness_uncertainty_mm": 0.1
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

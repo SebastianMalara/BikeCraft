@@ -1,0 +1,1134 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    }
+  },
+  "expected": {
+    "document": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Gravel",
+          "reach": 395.0,
+          "stack": 590.0,
+          "head_angle": 71.0,
+          "head_length": 150.0,
+          "seat_angle": 73.0,
+          "seat_length": 490.0,
+          "chainstay": 435.0,
+          "bb_drop": 75.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 40.0,
+          "bb_bore": null,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 28.6,
+          "seat_wall": 0.8,
+          "seat_bend_height": 130.0,
+          "seat_bend_offset": 0.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 400.0,
+          "fork_offset": 50.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 42.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 42.0,
+          "rear_tire_width": 42.0,
+          "top_tube": {
+            "code": "ZONL12670",
+            "trim_start": 15.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "ZONA12750",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "source_id": "user-project"
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "name": {
+            "basis": "assumed",
+            "reference": null,
+            "note": ""
+          },
+          "reach": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_drop": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_old": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay_layout": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_id": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Created as a new project."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "front_end": {
+        "steerer_diameter_mm": 28.6,
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "upper_headset_stack_mm": 10.0,
+        "spacer_stack_mm": 20.0,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8,
+        "handlebar_clamp_diameter_mm": 31.8,
+        "handlebar_kind": "drop",
+        "drop_width_mm": 420.0,
+        "drop_reach_mm": 75.0,
+        "drop_depth_mm": 120.0,
+        "drop_flare_deg": 12.0,
+        "drop_tail_mm": 70.0,
+        "handlebar_width_mm": 720.0,
+        "handlebar_sweep_deg": 9.0,
+        "handlebar_rise_mm": 20.0,
+        "fork_blade_diameter_mm": 22.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null
+      },
+      "seating": null,
+      "drivetrain": {
+        "crank_length_mm": 170.0,
+        "q_factor_mm": 150.0,
+        "crank_arm_width_mm": 25.0,
+        "crank_arm_thickness_mm": 15.0,
+        "spindle_diameter_mm": 24.0,
+        "crank_phase_deg": 0.0,
+        "chain_pitch_mm": 12.7,
+        "chainrings": [
+          {
+            "teeth": 40,
+            "chainline_mm": 47.5,
+            "thickness_mm": 3.0
+          },
+          {
+            "teeth": 24,
+            "chainline_mm": 42.5,
+            "thickness_mm": 3.0
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 11,
+            "chainline_mm": 58.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 13,
+            "chainline_mm": 54.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 15,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 17,
+            "chainline_mm": 46.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 19,
+            "chainline_mm": 42.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 21,
+            "chainline_mm": 38.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 24,
+            "chainline_mm": 34.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 28,
+            "chainline_mm": 30.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 32,
+            "chainline_mm": 26.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 36,
+            "chainline_mm": 22.0,
+            "thickness_mm": 2.0
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 4,
+        "cadence_rpm": 90.0,
+        "pedal_length_mm": 90.0,
+        "pedal_width_mm": 90.0,
+        "pedal_thickness_mm": 18.0
+      },
+      "mass_properties": null
+    },
+    "drivetrain": {
+      "parameters": {
+        "crank_length_mm": 170.0,
+        "q_factor_mm": 150.0,
+        "crank_arm_width_mm": 25.0,
+        "crank_arm_thickness_mm": 15.0,
+        "spindle_diameter_mm": 24.0,
+        "crank_phase_deg": 0.0,
+        "chain_pitch_mm": 12.7,
+        "chainrings": [
+          {
+            "teeth": 40,
+            "chainline_mm": 47.5,
+            "thickness_mm": 3.0
+          },
+          {
+            "teeth": 24,
+            "chainline_mm": 42.5,
+            "thickness_mm": 3.0
+          }
+        ],
+        "cassette": [
+          {
+            "teeth": 11,
+            "chainline_mm": 58.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 13,
+            "chainline_mm": 54.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 15,
+            "chainline_mm": 50.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 17,
+            "chainline_mm": 46.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 19,
+            "chainline_mm": 42.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 21,
+            "chainline_mm": 38.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 24,
+            "chainline_mm": 34.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 28,
+            "chainline_mm": 30.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 32,
+            "chainline_mm": 26.0,
+            "thickness_mm": 2.0
+          },
+          {
+            "teeth": 36,
+            "chainline_mm": 22.0,
+            "thickness_mm": 2.0
+          }
+        ],
+        "selected_chainring": 0,
+        "selected_cog": 4,
+        "cadence_rpm": 90.0,
+        "pedal_length_mm": 90.0,
+        "pedal_width_mm": 90.0,
+        "pedal_thickness_mm": 18.0
+      },
+      "datums": {
+        "bb_origin": [
+          0,
+          0,
+          0
+        ],
+        "spindle_axis": [
+          0,
+          1,
+          0
+        ],
+        "rear_axle": [
+          -428.485705712571,
+          0.0,
+          75.0
+        ],
+        "chainring_centers": [
+          [
+            0.0,
+            -47.5,
+            0.0
+          ],
+          [
+            0.0,
+            -42.5,
+            0.0
+          ]
+        ],
+        "cog_centers": [
+          [
+            -428.485705712571,
+            -58.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -54.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -50.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -46.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -42.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -38.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -34.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -30.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -26.0,
+            75.0
+          ],
+          [
+            -428.485705712571,
+            -22.0,
+            75.0
+          ]
+        ],
+        "pedal_mount_left": [
+          -170.0,
+          75.0,
+          -0.0
+        ],
+        "pedal_mount_right": [
+          170.0,
+          -75.0,
+          0.0
+        ]
+      },
+      "primitives": [
+        {
+          "id": "spindle",
+          "kind": "cylinder",
+          "start_mm": [
+            0.0,
+            -67.5,
+            0.0
+          ],
+          "end_mm": [
+            0.0,
+            67.5,
+            0.0
+          ],
+          "diameter_mm": 24.0
+        },
+        {
+          "id": "chainring_0",
+          "kind": "annulus",
+          "center_mm": [
+            0.0,
+            -47.5,
+            0.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 80.93389225420808,
+          "inner_radius_mm": 44.51364073981445,
+          "thickness_mm": 3.0
+        },
+        {
+          "id": "chainring_1",
+          "kind": "annulus",
+          "center_mm": [
+            0.0,
+            -42.5,
+            0.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 48.64923960468147,
+          "inner_radius_mm": 26.75708178257481,
+          "thickness_mm": 3.0
+        },
+        {
+          "id": "cog_0",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -58.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 22.53910613381482,
+          "inner_radius_mm": 12.396508373598152,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_1",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -54.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 26.533992327263395,
+          "inner_radius_mm": 14.593695779994869,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_2",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -50.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 30.54181308912523,
+          "inner_radius_mm": 16.79799719901888,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_3",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -46.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 34.55791381362397,
+          "inner_radius_mm": 19.006852597493186,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_4",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -42.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 38.57963976318655,
+          "inner_radius_mm": 21.218801869752603,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_5",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -38.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 42.60536398778333,
+          "inner_radius_mm": 23.43295019328083,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_6",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -34.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 48.64923960468147,
+          "inner_radius_mm": 26.75708178257481,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_7",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -30.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 56.714417116916216,
+          "inner_radius_mm": 31.192929414303922,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_8",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -26.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 64.78458745735237,
+          "inner_radius_mm": 35.631523101543806,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "cog_9",
+          "kind": "annulus",
+          "center_mm": [
+            -428.485705712571,
+            -22.0,
+            75.0
+          ],
+          "axis": [
+            0,
+            1,
+            0
+          ],
+          "outer_radius_mm": 72.85807911000359,
+          "inner_radius_mm": 40.071943510501974,
+          "thickness_mm": 2.0
+        },
+        {
+          "id": "crank_left",
+          "kind": "oriented_box",
+          "center_mm": [
+            -85.0,
+            67.5,
+            -0.0
+          ],
+          "x_axis": [
+            -1.0,
+            0.0,
+            -0.0
+          ],
+          "y_axis": [
+            0,
+            1,
+            0
+          ],
+          "z_axis": [
+            0.0,
+            0.0,
+            -1.0
+          ],
+          "dimensions_mm": [
+            170.0,
+            15.0,
+            25.0
+          ]
+        },
+        {
+          "id": "pedal_left",
+          "kind": "oriented_box",
+          "center_mm": [
+            -170.0,
+            120.0,
+            -0.0
+          ],
+          "x_axis": [
+            1,
+            0,
+            0
+          ],
+          "y_axis": [
+            0,
+            1,
+            0
+          ],
+          "z_axis": [
+            0,
+            0,
+            1
+          ],
+          "dimensions_mm": [
+            90.0,
+            90.0,
+            18.0
+          ]
+        },
+        {
+          "id": "crank_right",
+          "kind": "oriented_box",
+          "center_mm": [
+            85.0,
+            -67.5,
+            0.0
+          ],
+          "x_axis": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "y_axis": [
+            0,
+            1,
+            0
+          ],
+          "z_axis": [
+            -0.0,
+            0.0,
+            1.0
+          ],
+          "dimensions_mm": [
+            170.0,
+            15.0,
+            25.0
+          ]
+        },
+        {
+          "id": "pedal_right",
+          "kind": "oriented_box",
+          "center_mm": [
+            170.0,
+            -120.0,
+            0.0
+          ],
+          "x_axis": [
+            1,
+            0,
+            0
+          ],
+          "y_axis": [
+            0,
+            1,
+            0
+          ],
+          "z_axis": [
+            0,
+            0,
+            1
+          ],
+          "dimensions_mm": [
+            90.0,
+            90.0,
+            18.0
+          ]
+        }
+      ],
+      "metrics": {
+        "selected": {
+          "chainring_index": 0,
+          "cog_index": 4,
+          "ratio": 2.1052631578947367,
+          "rollout_mm": 4669.39876512504,
+          "gear_inches": 58.516369664318276,
+          "gain_ratio": 4.371517027863777,
+          "speed_kph": 25.214753331675215
+        },
+        "combinations": [
+          {
+            "chainring_index": 0,
+            "cog_index": 0,
+            "ratio": 3.6363636363636362,
+            "rollout_mm": 8065.325139761432,
+            "gear_inches": 101.07372942018611,
+            "gain_ratio": 7.550802139037433,
+            "speed_kph": 43.55275575471173
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 1,
+            "ratio": 3.076923076923077,
+            "rollout_mm": 6824.5058874904435,
+            "gear_inches": 85.52392489400364,
+            "gain_ratio": 6.389140271493214,
+            "speed_kph": 36.852331792448396
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 2,
+            "ratio": 2.6666666666666665,
+            "rollout_mm": 5914.571769158383,
+            "gear_inches": 74.12073490813648,
+            "gain_ratio": 5.537254901960784,
+            "speed_kph": 31.938687553455267
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 3,
+            "ratio": 2.3529411764705883,
+            "rollout_mm": 5218.739796316221,
+            "gear_inches": 65.40064844835572,
+            "gain_ratio": 4.885813148788928,
+            "speed_kph": 28.181194900107595
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 4,
+            "ratio": 2.1052631578947367,
+            "rollout_mm": 4669.39876512504,
+            "gear_inches": 58.516369664318276,
+            "gain_ratio": 4.371517027863777,
+            "speed_kph": 25.214753331675215
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 5,
+            "ratio": 1.9047619047619047,
+            "rollout_mm": 4224.694120827417,
+            "gear_inches": 52.943382077240344,
+            "gain_ratio": 3.955182072829132,
+            "speed_kph": 22.81334825246805
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 6,
+            "ratio": 1.6666666666666667,
+            "rollout_mm": 3696.60735572399,
+            "gear_inches": 46.325459317585306,
+            "gain_ratio": 3.460784313725491,
+            "speed_kph": 19.961679720909547
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 7,
+            "ratio": 1.4285714285714286,
+            "rollout_mm": 3168.520590620563,
+            "gear_inches": 39.70753655793026,
+            "gain_ratio": 2.966386554621849,
+            "speed_kph": 17.11001118935104
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 8,
+            "ratio": 1.25,
+            "rollout_mm": 2772.4555167929925,
+            "gear_inches": 34.74409448818898,
+            "gain_ratio": 2.5955882352941178,
+            "speed_kph": 14.97125979068216
+          },
+          {
+            "chainring_index": 0,
+            "cog_index": 9,
+            "ratio": 1.1111111111111112,
+            "rollout_mm": 2464.4049038159933,
+            "gear_inches": 30.88363954505687,
+            "gain_ratio": 2.3071895424836604,
+            "speed_kph": 13.307786480606364
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 0,
+            "ratio": 2.1818181818181817,
+            "rollout_mm": 4839.195083856859,
+            "gear_inches": 60.64423765211166,
+            "gain_ratio": 4.53048128342246,
+            "speed_kph": 26.13165345282704
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 1,
+            "ratio": 1.8461538461538463,
+            "rollout_mm": 4094.703532494266,
+            "gear_inches": 51.31435493640218,
+            "gain_ratio": 3.833484162895928,
+            "speed_kph": 22.111399075469034
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 2,
+            "ratio": 1.6,
+            "rollout_mm": 3548.7430614950304,
+            "gear_inches": 44.472440944881896,
+            "gain_ratio": 3.322352941176471,
+            "speed_kph": 19.163212532073164
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 3,
+            "ratio": 1.411764705882353,
+            "rollout_mm": 3131.243877789733,
+            "gear_inches": 39.24038906901343,
+            "gain_ratio": 2.931487889273357,
+            "speed_kph": 16.908716940064558
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 4,
+            "ratio": 1.263157894736842,
+            "rollout_mm": 2801.639259075024,
+            "gear_inches": 35.109821798590964,
+            "gain_ratio": 2.6229102167182665,
+            "speed_kph": 15.12885199900513
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 5,
+            "ratio": 1.1428571428571428,
+            "rollout_mm": 2534.81647249645,
+            "gear_inches": 31.766029246344207,
+            "gain_ratio": 2.373109243697479,
+            "speed_kph": 13.68800895148083
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 6,
+            "ratio": 1.0,
+            "rollout_mm": 2217.964413434394,
+            "gear_inches": 27.79527559055118,
+            "gain_ratio": 2.0764705882352943,
+            "speed_kph": 11.977007832545727
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 7,
+            "ratio": 0.8571428571428571,
+            "rollout_mm": 1901.1123543723374,
+            "gear_inches": 23.824521934758152,
+            "gain_ratio": 1.7798319327731094,
+            "speed_kph": 10.26600671361062
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 8,
+            "ratio": 0.75,
+            "rollout_mm": 1663.4733100757953,
+            "gear_inches": 20.846456692913385,
+            "gain_ratio": 1.5573529411764708,
+            "speed_kph": 8.982755874409296
+          },
+          {
+            "chainring_index": 1,
+            "cog_index": 9,
+            "ratio": 0.6666666666666666,
+            "rollout_mm": 1478.6429422895958,
+            "gear_inches": 18.53018372703412,
+            "gain_ratio": 1.384313725490196,
+            "speed_kph": 7.984671888363817
+          }
+        ],
+        "chainring_pitch_radii_mm": [
+          80.93389225420808,
+          48.64923960468147
+        ],
+        "cog_pitch_radii_mm": [
+          22.53910613381482,
+          26.533992327263395,
+          30.54181308912523,
+          34.55791381362397,
+          38.57963976318655,
+          42.60536398778333,
+          48.64923960468147,
+          56.714417116916216,
+          64.78458745735237,
+          72.85807911000359
+        ],
+        "front_chainline_mean_mm": 45.0,
+        "rear_chainline_mean_mm": 40.0,
+        "front_chainline_selected_mm": 47.5,
+        "rear_chainline_selected_mm": 42.0,
+        "chainline_offset_mm": 5.5,
+        "ideal_loop_length_mm": null,
+        "sizing": {
+          "mode": "derailleur",
+          "chainring_index": 0,
+          "cog_index": 9,
+          "front_teeth": 40,
+          "rear_teeth": 36,
+          "center_distance_mm": 435.00000000000006,
+          "chainline_offset_mm": 25.5,
+          "travel": {
+            "kind": "fixed",
+            "min_mm": 435.00000000000006,
+            "max_mm": 435.00000000000006
+          },
+          "status": "estimate",
+          "pitch_mm": 12.7,
+          "estimated_pitches": 106.6333920356179,
+          "minimum_links": 108,
+          "extra_pairs": 1,
+          "links": 110,
+          "length_mm": 1397.0
+        }
+      },
+      "warnings": [
+        "Generic drivetrain envelopes are study geometry, not manufacturer or compatibility data.",
+        "Ideal loop is a coplanar two-sprocket geometric estimate, not chain sizing, derailleur routing or belt specification.",
+        "Sprocket annuli show pitch circles, not toothed outer envelopes; spindle bearing fit is unknown."
+      ]
+    }
+  }
+}

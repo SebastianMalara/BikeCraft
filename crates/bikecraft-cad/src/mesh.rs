@@ -72,6 +72,18 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
     if plan.version != 1 || plan.units != "mm" {
         return Err("The preview requires a version 1 body plan in millimetres".into());
     }
+    #[cfg_attr(target_family = "wasm", allow(unused_mut))]
+    let (mut limitations, mut omitted) = (plan.limitations.clone(), plan.omitted.clone());
+    // The preview draws a cut bridge whole: say so, in the mesh and the OBJ header.
+    #[cfg(not(target_family = "wasm"))]
+    if plan
+        .bodies
+        .iter()
+        .any(|body| matches!(body.shape, crate::Shape::Bored { .. }))
+    {
+        omitted.push("bridge_brake_holes".into());
+        limitations.push("The preview draws a bridge without its brake hole and nut recess; the STEP export cuts them.".into());
+    }
     Ok(PreviewMesh {
         version: 1,
         units: plan.units.clone(),
@@ -80,8 +92,8 @@ pub fn tessellate(plan: &Plan) -> Result<PreviewMesh, String> {
             .iter()
             .map(tessellate_body)
             .collect::<Result<_, _>>()?,
-        limitations: plan.limitations.clone(),
-        omitted: plan.omitted.clone(),
+        limitations,
+        omitted,
         markers: Vec::new(),
     })
 }

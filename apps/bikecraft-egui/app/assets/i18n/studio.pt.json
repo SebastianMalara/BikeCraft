@@ -588,6 +588,7 @@
   "cables.tube.top_tube": "Tubo superior",
   "cables.updated": "Percursos dos cabos atualizados.",
   "cad.dropout_plates": "Placas das ponteiras (esquerda e direita)",
+  "cad.bridge_brake_holes": "Furos de travão e rebaixos para porcas nas pontes",
   "cad.omitted": "Fora do modelo: {sections}.",
   "cad.sliding_dropouts": "Placas das ponteiras deslizantes (esquerda e direita)",
   "cadPreview.measure.a": "Primeiro vértice",

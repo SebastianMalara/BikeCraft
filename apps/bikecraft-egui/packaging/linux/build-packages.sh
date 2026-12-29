@@ -72,14 +72,18 @@ export OCCT_ROOT="$archive_dir/$fingerprint"
 # Keep checkout, registry and toolchain paths out of the executable (not in the OCCT key).
 CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
     cargo build --locked --release --features linux-package --target "$target" -p bikecraft-egui --bin bikecraft-linux
+CARGO_ENCODED_RUSTFLAGS="$(sh "$repo/scripts/rust-remap-flags.sh")" \
+    cargo build --manifest-path "$repo/Cargo.toml" --locked --release \
+        -p bikecraft-cli --bin bikecraft-cli --features step-source --target "$target" --target-dir "$CARGO_TARGET_DIR/cli"
 check_checkout
 
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
 package="$stage/BikeCraft.AppDir"
 binary="$package/usr/bin/bikecraft"
-icon_path=usr/share/icons/hicolor/256x256/apps/bikecraft.png
+cli="$package/usr/bin/bikecraft-cli"
 install -Dm755 "$CARGO_TARGET_DIR/$target/release/bikecraft-linux" "$binary"
-strip --strip-unneeded "$binary"
+install -Dm755 "$CARGO_TARGET_DIR/cli/$target/release/bikecraft-cli" "$cli"
+strip --strip-unneeded "$binary" "$cli"
 sh "$here/../icon/build-icons.sh" hicolor "$package/usr/share/icons/hicolor"
 install -Dm644 "$here/bikecraft.desktop" "$package/usr/share/applications/bikecraft.desktop"
 install -Dm644 "$here/bikecraft.xml" "$package/usr/share/mime/packages/bikecraft.xml"
@@ -97,9 +101,9 @@ cp "$inputs" "$here/RELINK.md" "$kit/"
 tar -czf "$kit/OCCT-source.tar.gz" -C "$OCCT_ROOT" "${source_tree##*/}"
 git -C "$repo" archive --format=tar "$revision" | tar -xf - -C "$stage/project"
 (
-    cd "$stage/project/apps/bikecraft-egui"
+    cd "$stage/project"
     mkdir -p .cargo
-    cargo vendor --locked --versioned-dirs vendor/registry > .cargo/config.toml
+    cargo vendor --locked --sync apps/bikecraft-egui/Cargo.toml --versioned-dirs vendor/registry > .cargo/config.toml
 )
 tar -czf "$kit/BikeCraft-source.tar.gz" -C "$stage/project" .
 printf '%s\n' "$revision" > "$kit/BikeCraft-revision.txt"
@@ -114,7 +118,7 @@ cp "$repo/LICENSE-MIT" "$doc/copyright"
 # Let dpkg derive minimum versions for the linked system libraries.
 mkdir -p "$stage/debian" "$package/DEBIAN"
 printf 'Source: bikecraft\n\nPackage: bikecraft\nArchitecture: amd64\n' > "$stage/debian/control"
-depends=$(cd "$stage" && dpkg-shlibdeps -O -e "$binary")
+depends=$(cd "$stage" && dpkg-shlibdeps -O -e "$binary" -e "$cli")
 depends=${depends#shlibs:Depends=}
 cat > "$package/DEBIAN/control" <<CONTROL
 Package: bikecraft
@@ -144,6 +148,20 @@ ln -s bikecraft.png "$package/.DirIcon"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$appimagetool" --no-appstream \
     --runtime-file "$runtime" --mksquashfs-opt -processors --mksquashfs-opt "$CARGO_BUILD_JOBS" \
     "$package" "$stage/$appimage"
+
+check_package() {
+    BIKECRAFT_PACKAGE_ROOT="$1" BIKECRAFT_PACKAGE_VERSION="$2" "${BIKECRAFT_PACKAGE_PYTHON:-python3}" \
+        -m pytest -q -p no:cacheprovider "$repo/tests/test_egui_release_gate.py::test_packaged_cli_mcp"
+}
+mkdir -p "$stage/check-deb" "$stage/check-appimage"
+dpkg-deb -x "$stage/$deb" "$stage/check-deb"
+check_package "$stage/check-deb" "$(dpkg-deb -f "$stage/$deb" Version)"
+(
+    cd "$stage/check-appimage"
+    "$stage/$appimage" --appimage-extract >/dev/null
+    test "$(readlink squashfs-root/AppRun)" = usr/bin/bikecraft
+    check_package "$PWD/squashfs-root" "$version"
+)
 
 mv "$stage/$deb" "$stage/$appimage" "$output/"
 ls -lh "$output/$deb" "$output/$appimage"

@@ -455,8 +455,6 @@ pub const DOWNLOAD_VALIDATION: &str = "download_validation";
 pub const DOWNLOAD_MASS: &str = "download_mass";
 pub const DOWNLOAD_BOM: &str = "download_bom";
 
-/// STEP needs cadrum and OCCT, which only the native build links.
-const STEP: bool = cfg!(not(target_family = "wasm"));
 /// The settings flag (#265) the 3D view and every 3D export share: the core's
 /// `cope_tube_ends`. Off unless set, as the plain export default (#292).
 pub const COPE: &str = "cope_tube_ends";
@@ -593,48 +591,17 @@ impl Opener {
 
 // ----- the build job --------------------------------------------------------------------
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Stage {
-    #[default]
-    Plan,
-    Mesh,
-    Step,
-    Bodies,
-}
+// The pipeline lives in the host (`bikecraft_host::cad_build`), shared with the CLI's build tools.
+use bikecraft_host::cad_preview::{Failure, STEP};
+pub use bikecraft_host::cad_preview::{Build as Output, Stage};
 
-impl Stage {
-    fn key(self) -> &'static str {
-        match self {
-            Self::Plan => "genera.stage.plan",
-            Self::Mesh => "genera.stage.mesh",
-            Self::Step => "genera.stage.step",
-            Self::Bodies => "genera.stage.bodies",
-        }
+fn stage_key(stage: Stage) -> &'static str {
+    match stage {
+        Stage::Plan => "genera.stage.plan",
+        Stage::Mesh => "genera.stage.mesh",
+        Stage::Step => "genera.stage.step",
+        Stage::Bodies => "genera.stage.bodies",
     }
-}
-
-/// What a finished build produced (Studio's `record.download` and `body_downloads`).
-#[derive(Debug)]
-pub struct Output {
-    /// The plan's body names, in plan order.
-    pub bodies: Vec<String>,
-    pub mesh: Arc<bikecraft_core::cad::PreviewMesh>,
-    /// `project.cad_step`'s text and validation report (native).
-    pub step: Option<String>,
-    pub report: Option<Value>,
-    /// One STEP per body, in plan order (native).
-    pub body_steps: Vec<(String, String)>,
-    /// The core's engine metadata of the build.
-    pub metadata: Value,
-}
-
-#[derive(Debug)]
-enum Failure {
-    Cancelled,
-    Failed(String),
-    /// `project.cad_step` refused the geometry (Studio's `step.unsupported`).
-    #[cfg(not(target_family = "wasm"))]
-    Step(String),
 }
 
 #[derive(Default)]
@@ -770,7 +737,6 @@ pub fn state(app: &BikeCraftApp) -> State {
     with_entry(app, |entry| match &entry.job {
         Some(Job { ended: Some(Failure::Cancelled), .. }) => State::Cancelled,
         Some(Job { ended: Some(Failure::Failed(message)), .. }) => State::Failed(message.clone()),
-        #[cfg(not(target_family = "wasm"))]
         Some(Job { ended: Some(Failure::Step(reason)), .. }) => State::Failed(app.lang().f("step.unsupported", &[("reason", reason)])),
         Some(job) => {
             let progress = job.shared.progress.lock().unwrap();
@@ -894,67 +860,18 @@ pub fn cancel(app: &BikeCraftApp) {
     });
 }
 
-/// One core operation, as Studio's worker sends it; the result and the engine metadata.
-fn operation(resources: &bikecraft_core::Resources, op: &str, payload: Value) -> Result<(Value, Value), Failure> {
-    let mut response = bikecraft_core::execute(&json!({"contract_version": 1, "operation": op, "payload": payload}), resources);
-    if response["ok"] != true {
-        let error = &response["errors"][0];
-        let message = error["message"].as_str().or(error["code"].as_str()).unwrap_or("error").to_string();
-        return Err(Failure::Failed(message));
-    }
-    let result = response["result"].take();
-    let metadata = json!({
-        "contract_version": response["contract_version"],
-        "engine": response["engine"],
-        "generator_versions": response["generator_versions"],
-    });
-    Ok((result, metadata))
-}
-
 #[cfg(not(target_family = "wasm"))]
 fn work(payload: &Value, resources: &bikecraft_core::Resources, shared: &Shared) -> Result<Output, Failure> {
-    let step = |stage: Stage, done: usize, total: usize, body: &str| {
+    bikecraft_host::cad_build::build(payload, resources, &mut |stage, done, total, body| {
         if shared.cancel.load(Ordering::SeqCst) {
-            return Err(Failure::Cancelled);
+            return false;
         }
         let mut progress = shared.progress.lock().unwrap();
         (progress.stage, progress.done, progress.total, progress.body) = (stage, done, total, body.to_string());
         drop(progress);
         wake();
-        Ok(())
-    };
-    step(Stage::Plan, 0, 2, "")?;
-    let (plan, metadata) = operation(resources, "project.cad_plan", payload.clone())?;
-    let bodies: Vec<String> =
-        plan["bodies"].as_array().into_iter().flatten().filter_map(|b| b["name"].as_str().map(str::to_owned)).collect();
-    let total = if STEP { 3 + bodies.len() } else { 2 };
-    step(Stage::Mesh, 1, total, "")?;
-    let (mesh, _) = operation(resources, "project.cad_mesh", payload.clone())?;
-    let mesh = Arc::new(serde_json::from_value(mesh).map_err(|e| Failure::Failed(e.to_string()))?);
-    let mut output = Output { bodies, mesh, step: None, report: None, body_steps: Vec::new(), metadata };
-    if STEP {
-        step(Stage::Step, 2, total, "")?;
-        let (mut export, _) = operation(resources, "project.cad_step", payload.clone()).map_err(step_failure)?;
-        output.step = export["step"].as_str().map(str::to_owned);
-        output.report = Some(export["report"].take());
-        for (i, name) in output.bodies.clone().iter().enumerate() {
-            step(Stage::Bodies, 3 + i, total, name)?;
-            let mut body = payload.clone();
-            body["body_name"] = json!(name);
-            let (one, _) = operation(resources, "project.cad_step", body).map_err(step_failure)?;
-            output.body_steps.push((name.clone(), one["step"].as_str().unwrap_or_default().to_owned()));
-        }
-    }
-    step(Stage::Bodies, total, total, "")?;
-    Ok(output)
-}
-
-#[cfg(not(target_family = "wasm"))]
-fn step_failure(failure: Failure) -> Failure {
-    match failure {
-        Failure::Failed(reason) => Failure::Step(reason),
-        other => other,
-    }
+        true
+    })
 }
 
 /// The STEP file name Open in writes: the project's file name and the revision digest.
@@ -1024,7 +941,7 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
     // as a pending edit), so the build's state is the row's label.
     form.push(Field::new("genera.statusRow", status, Kind::Info, ""));
     if let State::Running { stage, done, total, body, .. } = &state {
-        let stage = if body.is_empty() { c.t(stage.key()) } else { format!("{} · {body}", c.t(stage.key())) };
+        let stage = if body.is_empty() { c.t(stage_key(*stage)) } else { format!("{} · {body}", c.t(stage_key(*stage))) };
         let text = c.lang.f("genera.progress", &[("stage", &stage), ("done", &done.to_string()), ("total", &total.to_string())]);
         form.notes.push(text);
     }
@@ -1042,7 +959,13 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
         };
         let label = format!("{} {} · {bodies}", c.t("genera.revision"), b.digest);
         let mut revision = Field::new("genera.revisionRow", label, Kind::Info, "");
-        revision.hint = super::modello::omitted_note(c.lang, &b.output.mesh.omitted);
+        // A STEP build can include cuts the preview mesh cannot draw.
+        let step_omitted = b.output.report.as_ref().map(|report| {
+            report["omitted"].as_array().into_iter().flatten()
+                .filter_map(|id| id.as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        });
+        revision.hint = super::modello::omitted_note(c.lang, step_omitted.as_deref().unwrap_or(&b.output.mesh.omitted));
         form.push(revision);
         form.notes.push(c.t(if b.current { "build.currentResults" } else { "build.staleResults" }));
     }
@@ -1248,13 +1171,9 @@ fn obj(mesh: &bikecraft_core::cad::PreviewMesh) -> Result<Vec<u8>, String> {
 fn mass(app: &BikeCraftApp) -> Result<(Value, Vec<Value>, Value), String> {
     let lang = app.lang();
     let document = &app.doc().document;
-    let (attached, metadata) =
-        operation(app.engine.resources(), "assembly.mass_properties", json!({"document": document})).map_err(|failure| match failure {
-            Failure::Failed(message) => message,
-            #[cfg(not(target_family = "wasm"))]
-            Failure::Step(message) => message,
-            Failure::Cancelled => String::new(),
-        })?;
+    let (attached, metadata) = bikecraft_host::run_with_metadata(
+        "assembly.mass_properties", json!({"document": document}), app.engine.resources(),
+    ).map_err(|error| error.message)?;
     let scene = &app.doc().drawing.scene;
     let (report, evidence) = if scene["mass_properties"].is_null() {
         let preview = bikecraft_presentation::preview_in_language(

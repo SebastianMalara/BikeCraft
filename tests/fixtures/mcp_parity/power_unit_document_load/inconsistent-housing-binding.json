@@ -1,0 +1,26 @@
+{
+  "arguments": {
+    "study": {
+      "kind": "power_unit",
+      "study_document_version": 1,
+      "document": {
+        "$file": "examples/power-unit-study-document.json",
+        "$path": [
+          "document"
+        ]
+      },
+      "configuration": {
+        "$file": "examples/power-unit-study-document.json",
+        "$path": [
+          "configuration"
+        ]
+      },
+      "housing_preset": {
+        "$file": "tests/fixtures/mcp_parity/inputs/study-housing-preset.json"
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Housing dimensions differ from the preset; remove the binding or reapply the preset"
+}

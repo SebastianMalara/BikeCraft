@@ -1,0 +1,56 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "slot": "stem",
+    "id": "parity-stem",
+    "name": "Test stem"
+  },
+  "expected": {
+    "preset": {
+      "library_version": 1,
+      "id": "parity-stem",
+      "revision": 1,
+      "name": "Test stem",
+      "family": "stem",
+      "generator_version": "front_end-0.2.0",
+      "geometry_level": "envelope",
+      "parameters": {
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8
+      },
+      "evidence": {
+        "/parameters/stem_steerer_clamp_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Extracted from project; not independently verified."
+        },
+        "/parameters/stem_clamp_height_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Extracted from project; not independently verified."
+        },
+        "/parameters/stem_length_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Extracted from project; not independently verified."
+        },
+        "/parameters/stem_angle_deg": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Extracted from project; not independently verified."
+        },
+        "/parameters/stem_bar_clamp_diameter_mm": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Extracted from project; not independently verified."
+        }
+      }
+    }
+  }
+}

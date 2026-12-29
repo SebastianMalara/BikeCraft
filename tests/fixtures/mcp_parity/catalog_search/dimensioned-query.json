@@ -1,0 +1,359 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "query": "SHIMANO",
+    "geometry_quality": "dimensioned"
+  },
+  "expected": {
+    "records": [
+      {
+        "id": "shimano-rt-6b750-200",
+        "kind": "brake_rotor",
+        "brand": "Shimano",
+        "name": "RT-6B750 200 mm",
+        "source_ids": [
+          "shimano-rt-6b750"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "rotor_diameter": 200,
+          "rotor_thickness": 2.2
+        },
+        "interfaces": {
+          "rotor_mount": "6-bolt"
+        },
+        "field_sources": {
+          "dimensions_mm.rotor_diameter": [
+            "shimano-rt-6b750"
+          ],
+          "dimensions_mm.rotor_thickness": [
+            "shimano-rt-6b750"
+          ],
+          "interfaces.rotor_mount": [
+            "shimano-rt-6b750"
+          ]
+        },
+        "compatibility_conditions": [
+          "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+        ],
+        "notes": [
+          "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+        ]
+      },
+      {
+        "id": "shimano-rt-6b750-220",
+        "kind": "brake_rotor",
+        "brand": "Shimano",
+        "name": "RT-6B750 220 mm",
+        "source_ids": [
+          "shimano-rt-6b750"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "rotor_diameter": 220,
+          "rotor_thickness": 2.2
+        },
+        "interfaces": {
+          "rotor_mount": "6-bolt"
+        },
+        "field_sources": {
+          "dimensions_mm.rotor_diameter": [
+            "shimano-rt-6b750"
+          ],
+          "dimensions_mm.rotor_thickness": [
+            "shimano-rt-6b750"
+          ],
+          "interfaces.rotor_mount": [
+            "shimano-rt-6b750"
+          ]
+        },
+        "compatibility_conditions": [
+          "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+        ],
+        "notes": [
+          "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+        ]
+      },
+      {
+        "id": "shimano-rt-cl750-200",
+        "kind": "brake_rotor",
+        "brand": "Shimano",
+        "name": "RT-CL750 200 mm",
+        "source_ids": [
+          "shimano-rt-cl750"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "rotor_diameter": 200,
+          "rotor_thickness": 2.2
+        },
+        "interfaces": {
+          "rotor_mount": "CENTER LOCK"
+        },
+        "field_sources": {
+          "dimensions_mm.rotor_diameter": [
+            "shimano-rt-cl750"
+          ],
+          "dimensions_mm.rotor_thickness": [
+            "shimano-rt-cl750"
+          ],
+          "interfaces.rotor_mount": [
+            "shimano-rt-cl750"
+          ]
+        },
+        "compatibility_conditions": [
+          "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+        ],
+        "notes": [
+          "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+        ]
+      },
+      {
+        "id": "shimano-rt-cl750-220",
+        "kind": "brake_rotor",
+        "brand": "Shimano",
+        "name": "RT-CL750 220 mm",
+        "source_ids": [
+          "shimano-rt-cl750"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "rotor_diameter": 220,
+          "rotor_thickness": 2.2
+        },
+        "interfaces": {
+          "rotor_mount": "CENTER LOCK"
+        },
+        "field_sources": {
+          "dimensions_mm.rotor_diameter": [
+            "shimano-rt-cl750"
+          ],
+          "dimensions_mm.rotor_thickness": [
+            "shimano-rt-cl750"
+          ],
+          "interfaces.rotor_mount": [
+            "shimano-rt-cl750"
+          ]
+        },
+        "compatibility_conditions": [
+          "Check the selected caliper, frame or fork, mount and rotor thickness against their respective manufacturer documentation."
+        ],
+        "notes": [
+          "Diameter and 2.2 mm thickness are nominal manufacturer specifications. Track width, complete shape, fit and behavior are not established by this record."
+        ]
+      },
+      {
+        "id": "shimano-br-r9200",
+        "kind": "rim_brake_caliper",
+        "brand": "Shimano",
+        "name": "BR-R9200",
+        "source_ids": [
+          "shimano-road-caliper-specs"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "brake_reach": 51,
+          "rim_width_min": 20.8,
+          "rim_width_max": 28
+        },
+        "field_sources": {
+          "dimensions_mm.brake_reach": [
+            "shimano-road-caliper-specs"
+          ],
+          "dimensions_mm.rim_width_min": [
+            "shimano-road-caliper-specs"
+          ],
+          "dimensions_mm.rim_width_max": [
+            "shimano-road-caliper-specs"
+          ]
+        },
+        "compatibility_conditions": [
+          "Verify the frame or fork, rims, tires, brake shoes, levers and installation against the manufacturer documentation."
+        ],
+        "notes": [
+          "Reach and rim width range are manufacturer specifications; exact shape and fit are not established. Shimano Specifications 2025–2026 v3.3 (16 January 2026) lists the same values."
+        ]
+      },
+      {
+        "id": "shimano-br-r8100",
+        "kind": "rim_brake_caliper",
+        "brand": "Shimano",
+        "name": "BR-R8100",
+        "source_ids": [
+          "shimano-road-caliper-specs"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "brake_reach": 51,
+          "rim_width_min": 20.8,
+          "rim_width_max": 28
+        },
+        "field_sources": {
+          "dimensions_mm.brake_reach": [
+            "shimano-road-caliper-specs"
+          ],
+          "dimensions_mm.rim_width_min": [
+            "shimano-road-caliper-specs"
+          ],
+          "dimensions_mm.rim_width_max": [
+            "shimano-road-caliper-specs"
+          ]
+        },
+        "compatibility_conditions": [
+          "Verify the frame or fork, rims, tires, brake shoes, levers and installation against the manufacturer documentation."
+        ],
+        "notes": [
+          "Reach and rim width range are manufacturer specifications; exact shape and fit are not established. Shimano Specifications 2025–2026 v3.3 (16 January 2026) lists the same values."
+        ]
+      },
+      {
+        "id": "shimano-fc-rx820-2",
+        "kind": "crankset",
+        "brand": "Shimano",
+        "name": "GRX FC-RX820-2",
+        "source_ids": [
+          "shimano-spec-handbook-2024-2025-v032-grx-crank",
+          "shimano-fc-rx820-2-product"
+        ],
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "dimensions_mm": {
+          "chainline": 47,
+          "q_factor": 151,
+          "chainring_pcd_listed_first": 110,
+          "chainring_pcd_listed_second": 80
+        },
+        "interfaces": {
+          "drivetrain_configuration": "2x12",
+          "chainring_combination": "48-31T",
+          "crank_arm_lengths": "170 / 172.5 / 175 mm",
+          "spider_gear_arms": "4"
+        },
+        "field_sources": {
+          "dimensions_mm.chainline": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ],
+          "dimensions_mm.q_factor": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ],
+          "dimensions_mm.chainring_pcd_listed_first": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ],
+          "dimensions_mm.chainring_pcd_listed_second": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ],
+          "interfaces.drivetrain_configuration": [
+            "shimano-fc-rx820-2-product"
+          ],
+          "interfaces.chainring_combination": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ],
+          "interfaces.crank_arm_lengths": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ],
+          "interfaces.spider_gear_arms": [
+            "shimano-spec-handbook-2024-2025-v032-grx-crank"
+          ]
+        },
+        "notes": [
+          "Shimano's GRX table states chain line 47 mm, Q-factor 151 mm and P.C.D. 110/80 mm for FC-RX820-2. The two PCD values retain the printed order; the table does not identify which belongs to each chainring. Four spider/gear arms are listed separately; their positions and bolt pattern are not specified.",
+          "The source lists 48-31T and the 170, 172.5 and 175 mm crank arm lengths as options. No particular length or SKU is selected. The published double-crank chainline is not treated as a measurement of each individual chainring.",
+          "No full envelope, mounting fit, bolt positions or compatibility is established by these dimensions."
+        ],
+        "compatibility_conditions": [
+          "Consult Shimano's current documentation for the exact configuration, bottom bracket, chain, mounting and installation."
+        ]
+      },
+      {
+        "id": "shimano-hb-tc500-12",
+        "kind": "hub",
+        "brand": "Shimano",
+        "name": "HB-TC500-12 12 × 100 mm",
+        "model": "HB-TC500-12",
+        "variant": "12 × 100 mm",
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "source_ids": [
+          "component-134-shimano-hb-tc500-12"
+        ],
+        "dimensions_mm": {
+          "hub_spacing": 100,
+          "axle_diameter": 12
+        },
+        "interfaces": {
+          "position": "front",
+          "rotor_mount": "CENTER LOCK",
+          "axle_standard": "12 mm E-THRU"
+        },
+        "field_sources": {
+          "dimensions_mm.hub_spacing": [
+            "component-134-shimano-hb-tc500-12"
+          ],
+          "dimensions_mm.axle_diameter": [
+            "component-134-shimano-hb-tc500-12"
+          ],
+          "interfaces.position": [
+            "component-134-shimano-hb-tc500-12"
+          ],
+          "interfaces.rotor_mount": [
+            "component-134-shimano-hb-tc500-12"
+          ],
+          "interfaces.axle_standard": [
+            "component-134-shimano-hb-tc500-12"
+          ]
+        }
+      },
+      {
+        "id": "shimano-fh-tc500-hl",
+        "kind": "hub",
+        "brand": "Shimano",
+        "name": "FH-TC500-HL 12 × 142 mm",
+        "model": "FH-TC500-HL",
+        "variant": "12 × 142 mm",
+        "geometry_status": "published_dimensions_only",
+        "geometry_quality": "dimensioned",
+        "source_ids": [
+          "component-134-shimano-fh-tc500-hl"
+        ],
+        "dimensions_mm": {
+          "hub_spacing": 142,
+          "axle_diameter": 12
+        },
+        "interfaces": {
+          "position": "rear",
+          "rotor_mount": "CENTER LOCK",
+          "axle_standard": "12 mm E-THRU"
+        },
+        "field_sources": {
+          "dimensions_mm.hub_spacing": [
+            "component-134-shimano-fh-tc500-hl"
+          ],
+          "dimensions_mm.axle_diameter": [
+            "component-134-shimano-fh-tc500-hl"
+          ],
+          "interfaces.position": [
+            "component-134-shimano-fh-tc500-hl"
+          ],
+          "interfaces.rotor_mount": [
+            "component-134-shimano-fh-tc500-hl"
+          ],
+          "interfaces.axle_standard": [
+            "component-134-shimano-fh-tc500-hl"
+          ]
+        }
+      }
+    ],
+    "units": {
+      "length": "mm",
+      "angle": "deg",
+      "mass": "g"
+    },
+    "compatibility": "not_evaluated"
+  }
+}

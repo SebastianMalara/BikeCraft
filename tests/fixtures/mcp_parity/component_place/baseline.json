@@ -1,0 +1,144 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "request": {
+      "source": {
+        "name": "asset",
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "basis": "proxy"
+      },
+      "target": {
+        "name": "head_bottom",
+        "origin_mm": [
+          425.9320386611831,
+          0.0,
+          421.11733416517507
+        ],
+        "x_axis": [
+          0.9563047559630354,
+          -0.0,
+          0.29237170472273677
+        ],
+        "z_axis": [
+          -0.29237170472273677,
+          0.0,
+          0.9563047559630354
+        ],
+        "basis": "derived",
+        "source_ids": [
+          "user-project"
+        ],
+        "note": ""
+      }
+    }
+  },
+  "expected": {
+    "schema_version": 1,
+    "transform": {
+      "rotation": [
+        [
+          0.9563047559630354,
+          0.0,
+          -0.29237170472273677
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.29237170472273677,
+          0.0,
+          0.9563047559630354
+        ]
+      ],
+      "translation_mm": [
+        425.9320386611831,
+        0.0,
+        421.11733416517507
+      ]
+    },
+    "matrix4x4": [
+      [
+        0.9563047559630354,
+        0.0,
+        -0.29237170472273677,
+        425.9320386611831
+      ],
+      [
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.29237170472273677,
+        0.0,
+        0.9563047559630354,
+        421.11733416517507
+      ],
+      [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "source_datum": {
+      "name": "asset",
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "x_axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "z_axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "basis": "proxy",
+      "source_ids": [],
+      "note": ""
+    },
+    "target_datum": {
+      "name": "head_bottom",
+      "origin_mm": [
+        425.9320386611831,
+        0.0,
+        421.11733416517507
+      ],
+      "x_axis": [
+        0.9563047559630354,
+        -0.0,
+        0.29237170472273677
+      ],
+      "z_axis": [
+        -0.29237170472273677,
+        0.0,
+        0.9563047559630354
+      ],
+      "basis": "derived",
+      "source_ids": [
+        "user-project"
+      ],
+      "note": ""
+    },
+    "facing": "same",
+    "roll_deg": 0.0,
+    "offset_mm": 0.0,
+    "origin_residual_mm": 0.0,
+    "compatibility": "not_evaluated",
+    "warnings": [
+      "Rigid placement only: dimensions, standards, interference and asset provenance are not validated."
+    ]
+  }
+}

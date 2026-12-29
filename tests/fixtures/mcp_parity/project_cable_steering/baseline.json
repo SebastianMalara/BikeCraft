@@ -1,0 +1,90 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/routed-cables-document.json"
+    },
+    "configuration": {
+      "moving_waypoints": {
+        "front": [
+          1
+        ]
+      },
+      "from_deg": -10,
+      "to_deg": 10,
+      "step_deg": 10
+    }
+  },
+  "expected": {
+    "axis_origin_mm": [
+      395.0,
+      0.0,
+      590.0
+    ],
+    "axis": [
+      -0.32556815445715676,
+      0.0,
+      0.9455185755993167
+    ],
+    "step_deg": 10.0,
+    "coverage": "sampled_poses_only",
+    "routes": [
+      {
+        "id": "front",
+        "diameter_mm": 4.0,
+        "moving_waypoints": [
+          1
+        ],
+        "feasible_pose_count": 3,
+        "failed_pose_count": 0,
+        "sampled_envelope_mm": {
+          "min": [
+            378.0,
+            -32.0,
+            398.0
+          ],
+          "max": [
+            402.0,
+            4.516967389851395,
+            622.0
+          ]
+        },
+        "continuous_outer_envelope_mm": {
+          "min": [
+            377.99999841141596,
+            -32.00000158858402,
+            397.99999841141596
+          ],
+          "max": [
+            402.00000158858404,
+            4.516968978435412,
+            622.000001588584
+          ]
+        },
+        "poses": [
+          {
+            "angle_deg": -10.0,
+            "status": "feasible",
+            "length_mm": 222.52076912126788,
+            "available_radius_mm": null,
+            "sharp_waypoints": []
+          },
+          {
+            "angle_deg": 0.0,
+            "status": "feasible",
+            "length_mm": 222.93496809607953,
+            "available_radius_mm": null,
+            "sharp_waypoints": []
+          },
+          {
+            "angle_deg": 10.0,
+            "status": "feasible",
+            "length_mm": 223.1984067530563,
+            "available_radius_mm": null,
+            "sharp_waypoints": []
+          }
+        ]
+      }
+    ]
+  }
+}

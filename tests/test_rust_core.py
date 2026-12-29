@@ -2,7 +2,7 @@
 
 Opt in with BIKECRAFT_RUST_INTEGRATION=1 after `cargo build --release`.
 The native host stays alive across requests; an invalid request must not kill it.
-CSV parsing remains a Python host responsibility and is explicitly tested as such.
+CSV parsing runs in the native host, with the Python host as its parity reference.
 """
 import copy
 import json
@@ -48,16 +48,17 @@ def native_witness_engine(monkeypatch, native):
 
 
 def test_real_vertical_csv_import_reference_values(native):
-    # CSV parsing is intentionally outside the pure core. Its normalized result
-    # enters Rust for solving, retaining imported evidence and units.
+    # The host import retains the reference conversion and evidence, and
+    # returns a native document that the solver can use directly.
     csv_text = (witnesses.FIXTURES/'vertical_geometry.csv').read_text()
     payload = {'csv_text':csv_text, 'preset':witnesses.fixture('vertical_geometry_preset'), 'rows':[0]}
     request = witnesses.request('import.csv', payload)
     host_result = python_execute(request)
     assert host_result['ok']
     native_result = native(request)
-    assert not native_result['ok'] and native_result['errors'][0]['code'] == 'host_operation'
-    document = host_result['result']['results'][0]['document']
+    assert native_result['ok'], native_result
+    assert_parity(native_result['result'], host_result['result'])
+    document = native_result['result']['results'][0]['document']
     assert document['evidence']['seat_angle']['basis'] == 'imported'
     solved = native(witnesses.request('frame.solve', {'document':document}))
     assert solved['ok'], solved
@@ -205,6 +206,11 @@ def test_native_capabilities_cover_domain_matrix_and_benchmark(tmp_path, native)
     capabilities = json.loads(subprocess.check_output([str(binary),'--capabilities'],text=True))
     matrix = json.loads((ROOT/'docs/specs/core-operations-v1.json').read_text())
     domain = {row['id'] for row in matrix['operations'] if row['boundary'] != 'host-compatibility'}
+    # The MCP migration added these domain operations after the original witness matrix.
+    domain.update({
+        'frame.to_graph', 'study.document.create', 'study.document.load',
+        'study.document.solve', 'study.document.apply_preset',
+    })
     # The optional native STEP exporter can validate a request without a document.
     # Check its dispatch independently of the advertised list.
     step = native(witnesses.request('project.cad_step', {}))['errors'][0]

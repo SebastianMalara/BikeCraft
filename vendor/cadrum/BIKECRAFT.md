@@ -12,3 +12,18 @@ upgrade, refresh the upstream source and check every target's digest against
 the new release. Keep checksum verification and the isolated verified cache,
 and keep the complete patched source tree for native release packaging and
 relinking. See the [native STEP build guide](../../docs/deploy/native-step-occt.md).
+
+BikeCraft addition to the upstream source: `Solid::distance` (`shape_distance`
+in `src/ffi.*`, OCCT `BRepExtrema_DistShapeShape`), the exact minimum distance
+the clearance checks of `bikecraft-host::cad_tasks` report. Keep it on upgrade.
+
+BikeCraft addition: `Solid::is_closed` (`shape_is_closed_solid`): every shell
+closed and `BRepCheck_Analyzer` valid. The STEP reader's orphan-face recovery
+wraps an open sewn shell in a solid, so the supplied-STEP and section checks of
+`bikecraft-host::cad_tasks` use this instead of the solid count. Keep it on upgrade.
+
+BikeCraft addition: `Solid::volume_by_spans` (`shape_volume_by_spans`, OCCT
+`BRepGProp::VolumePropertiesGK` with spans on B-spline faces). `Solid::volume`
+uses a fixed Gauss order and is up to 20 % low on a loft through many sections
+(a saddle of 193 ellipses); the native STEP validation measures such a solid
+with this. Keep it on upgrade.

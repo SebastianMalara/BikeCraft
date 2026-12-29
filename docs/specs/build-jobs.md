@@ -59,3 +59,7 @@ each component ID or group on `component-bom`, `draw` or `sheet`. Groups are
 `bikecraft sheet project.json --component front_wheel --component stem --scale 12`.
 The corresponding MCP drawing tools accept `components` and
 `component_bom` returns the filtered inventory as CSV.
+
+### Rust MCP jobs
+
+The Rust MCP server runs the same tools with a native STEP worker, `bikecraft-cli cad-worker`, and the shared build of `bikecraft-host`. It keeps the job states, idempotency keys, cancellation, retry, interrupted-worker detection and hash checks described above. It does not keep a SolidCraft native model, so `source_job_id` is retired there. Its folder layout and limits are in [MCP](../MCP.md#persistent-cad-jobs).

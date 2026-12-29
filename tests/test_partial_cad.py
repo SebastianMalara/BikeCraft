@@ -1,6 +1,7 @@
-"""Partial regular frame CAD must disclose the same exclusions in every export."""
+"""Partial frame CAD discloses the exclusions of each exporter."""
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 
@@ -31,15 +32,28 @@ def test_partial_plan_matches_the_solved_stays_and_recovers_fixed_plates():
     for document in (doc, doc['frame']):
         plan = make_freecad_plan(document)
         rust = native_runtime.run('project.cad_plan', {'document': document})
-        assert rust['omitted'] == plan['omitted'] == OMITTED
+        # Native Rust builds the two sleeves that the Python exporters leave out.
+        assert plan['omitted'] == OMITTED
+        assert rust['omitted'] == ['sliding_dropouts']
         bodies = {b['name']: b for b in plan['bodies']}
-        assert set(bodies) == {b['name'] for b in rust['bodies']}
+        rust_bodies = {body['name']: body for body in rust['bodies']}
+        assert set(rust_bodies) == set(bodies) | set(OMITTED[1:])
         assert not any(name.startswith('rear_dropout_') or 'yoke' in name for name in bodies)
         assert 'seat_tube' in bodies
         op = 'assembly.solve' if document is doc else 'frame.solve'
         solved = native_runtime.run(op, {'document': document, 'space': 'ground'})
-        rear = solved.get('geometry', solved)['rear_triangle']
+        resolved = solved.get('geometry', solved)
+        rear = resolved['rear_triangle']
         assert bodies['rear_chain_left']['end'] == rear['stays']['chain_left']['segments'][-1]['end_mm']
+        for name in OMITTED[1:]:
+            sleeve = rust_bodies[name]
+            assert sleeve['kind'] == 'revolution'
+            profile = sleeve['profile']
+            volume = math.pi / 3 * abs(math.fsum(
+                (s0 * r1 - s1 * r0) * (r0 + r1)
+                for (s0, r0), (s1, r1) in zip(profile, profile[1:] + profile[:1], strict=True)
+            ))
+            assert volume == pytest.approx(resolved[name]['volume_mm3'], rel=1e-3, abs=0)
     g = doc['frame']['geometry']
     del g['seat_sleeve'], g['seat_sleeve_lower']
     g['rear_triangle']['dropouts'].update(mode='fixed', slider_min_mm=0, slider_max_mm=0, slider_position_mm=0)

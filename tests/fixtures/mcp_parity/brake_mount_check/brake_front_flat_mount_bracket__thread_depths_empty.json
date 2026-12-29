@@ -1,0 +1,194 @@
+{
+  "python_tool": "brake_front_flat_mount_bracket",
+  "arguments": {
+    "rotor_pair": "140/160",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0,
+          0,
+          11
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0,
+          0,
+          11.2
+        ],
+        "outward_normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          23.5,
+          0,
+          5
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate",
+      "complete_thread_depth": {}
+    }
+  },
+  "expected": {
+    "check": "sram_front_flat_mount_bracket",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 Road Components Frame Fit Specifications",
+      "document": "GEN.0000000007844",
+      "revision": "J",
+      "year": 2026,
+      "page": 83,
+      "figure": "Flat Mount Fork with Front Bracket Specification",
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/road/2024-road-frame-fit-specifications.pdf#page=83",
+      "pdf_sha256": "1a3b44a34032a82c6810bf60acc847e1814964a483197335f211b151d32da00a"
+    },
+    "rotor_pair": "140/160",
+    "datums": {
+      "axle": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "upper_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          11.0
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lower_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          11.2
+        ],
+        "outward_normal": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "lower_bore": {
+        "point_mm": [
+          23.5,
+          0.0,
+          5.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "complete_thread_depth": {
+        "upper_bore": null,
+        "lower_bore": null
+      },
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    },
+    "dimension_a": {
+      "upper_face": {
+        "nominal_mm": 11,
+        "published_tolerance_mm": null,
+        "measured_mm": 11.0,
+        "deviation_mm": 0.0,
+        "interval_mm": [
+          10.95,
+          11.05
+        ],
+        "reason": null
+      },
+      "lower_face": {
+        "nominal_mm": 11,
+        "published_tolerance_mm": null,
+        "measured_mm": 11.2,
+        "deviation_mm": 0.2,
+        "interval_mm": [
+          11.15,
+          11.25
+        ],
+        "reason": null
+      }
+    },
+    "dimension_b": {
+      "nominal_mm": 23.5,
+      "published_tolerance_mm": null,
+      "measured_mm": 23.5,
+      "deviation_mm": 0.0,
+      "interval_mm": [
+        23.45,
+        23.55
+      ],
+      "reason": null
+    },
+    "status": "measured",
+    "scope": "Front bracket fork only. A is signed toward the bracket. B is the magnitude projected along the mounting faces in side view, to the declared lower bore. A and B are nominal comparisons. GD&T, bore identity on physical parts, threads, rotor position, compatibility and installation safety are outside this check. The separate complete_thread_depth section compares declared depths only.",
+    "complete_thread_depth": {
+      "published_thread_designation": "M5×0.8–6H",
+      "published_minimum_mm": 10.0,
+      "bores": {
+        "upper_bore": {
+          "measurement": {
+            "depth_mm": null,
+            "uncertainty_mm": null,
+            "evidence": null,
+            "interval_mm": null
+          },
+          "status": "unknown"
+        },
+        "lower_bore": {
+          "measurement": {
+            "depth_mm": null,
+            "uncertainty_mm": null,
+            "evidence": null,
+            "interval_mm": null
+          },
+          "status": "unknown"
+        }
+      },
+      "status": "unknown",
+      "datum": "Axial span of continuous complete internal thread in each fork mounting bore, excluding chamfer and incomplete thread runout.",
+      "scope": "Comparison of declared depth intervals only. Drilled or smooth CAD bore depth, thread designation and quality, bolt engagement, torque, compatibility and installation safety are outside this measurement."
+    }
+  }
+}

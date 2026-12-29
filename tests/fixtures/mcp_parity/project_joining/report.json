@@ -1,0 +1,516 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-m.json"
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "document": {
+      "schema_version": 1,
+      "units": {
+        "length": "mm",
+        "angle": "deg"
+      },
+      "conventions": {
+        "coordinates": "bb_origin_x_forward_y_left_z_up",
+        "seat_angle_reference": "bb_to_seat_top_chord"
+      },
+      "geometry": {
+        "name": "Albarda 3 M - reference",
+        "reach": 382.0,
+        "stack": 600.0,
+        "head_angle": 69.5,
+        "head_length": 155.0,
+        "seat_angle": 74.0,
+        "seat_length": 500.0,
+        "chainstay": 420.0,
+        "bb_drop": 85.0,
+        "rear_old": 142.0,
+        "bb_width": 68.0,
+        "bb_od": 40.0,
+        "bb_bore": null,
+        "chainstay_layout": "legacy_yoke",
+        "head_od": 52.0,
+        "head_id": 44.0,
+        "seat_od": 28.6,
+        "seat_wall": 0.8,
+        "seat_bend_height": 130.0,
+        "seat_bend_offset": 18.0,
+        "seat_joint_inset": 40.0,
+        "top_joint_inset": 25.0,
+        "down_joint_inset": 35.0,
+        "fork_length": 410.0,
+        "fork_offset": 53.0,
+        "lower_headset_stack": 12.0,
+        "front_bsd": 622.0,
+        "front_tire_height": 55.88,
+        "rear_bsd": 622.0,
+        "rear_tire_height": 48.0,
+        "rear_tire_width": null,
+        "top_tube": {
+          "code": "ZONL12670",
+          "trim_start": 15.0,
+          "reverse": false
+        },
+        "down_tube": {
+          "code": "ZONA12750",
+          "trim_start": 10.0,
+          "reverse": false
+        },
+        "source_id": "nordest-albarda3"
+      },
+      "constraints": {
+        "mode": "reach_stack",
+        "locked_fields": [],
+        "frame_locked": false,
+        "rear_mode": "chainstay",
+        "bb_mode": "bb_drop"
+      },
+      "evidence": {
+        "name": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "reach": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "stack": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "head_angle": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "head_length": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_angle": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_length": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "chainstay": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "bb_drop": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "rear_old": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "bb_width": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "bb_od": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "bb_bore": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Demonstration default; not a measured dimension."
+        },
+        "chainstay_layout": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Demonstration default; not a measured dimension."
+        },
+        "head_od": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "head_id": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_od": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_wall": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_bend_height": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_bend_offset": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "seat_joint_inset": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Demonstration default; not a measured dimension."
+        },
+        "top_joint_inset": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "down_joint_inset": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "fork_length": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "fork_offset": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "lower_headset_stack": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "front_bsd": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "front_tire_height": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "rear_bsd": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "rear_tire_height": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "rear_tire_width": {
+          "basis": "assumed",
+          "reference": null,
+          "note": "Demonstration default; not a measured dimension."
+        },
+        "top_tube": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "down_tube": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        },
+        "source_id": {
+          "basis": "declared",
+          "reference": null,
+          "note": "Provided value; not independently verified."
+        }
+      },
+      "origin_format": "legacy_v0.1"
+    },
+    "joining": {
+      "default": null,
+      "overrides": {},
+      "joints": [
+        {
+          "id": "seat_bb",
+          "members": [
+            "seat_tube",
+            "bb_shell"
+          ],
+          "materials": [],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": []
+        },
+        {
+          "id": "top_head",
+          "members": [
+            "top_tube",
+            "head_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": []
+        },
+        {
+          "id": "top_seat",
+          "members": [
+            "top_tube",
+            "seat_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": []
+        },
+        {
+          "id": "down_head",
+          "members": [
+            "down_tube",
+            "head_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": []
+        },
+        {
+          "id": "down_bb_seat",
+          "members": [
+            "down_tube",
+            "bb_shell",
+            "seat_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "unset",
+          "method": null,
+          "parameters": {},
+          "diagnostics": []
+        }
+      ],
+      "inactive_overrides": [],
+      "diagnostics": [],
+      "catalog": {
+        "methods": [
+          {
+            "id": "tig",
+            "materials": [
+              "steel",
+              "aluminium",
+              "titanium"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.0,
+                "min": 0.0,
+                "max": 0.5
+              },
+              {
+                "key": "fillet_radius_mm",
+                "default": 2.0,
+                "min": 0.0,
+                "max": 6.0
+              }
+            ],
+            "filler_alloy": true,
+            "lug_material": false,
+            "socket_cut": false
+          },
+          {
+            "id": "fillet_brazed",
+            "materials": [
+              "steel"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.0,
+                "min": 0.0,
+                "max": 0.5
+              },
+              {
+                "key": "fillet_radius_mm",
+                "default": 6.0,
+                "min": 0.0,
+                "max": 15.0
+              }
+            ],
+            "filler_alloy": true,
+            "lug_material": false,
+            "socket_cut": false
+          },
+          {
+            "id": "lugged_brazed",
+            "materials": [
+              "steel"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.05,
+                "min": 0.02,
+                "max": 0.15
+              },
+              {
+                "key": "socket_depth_mm",
+                "default": 20.0,
+                "min": 5.0,
+                "max": 60.0
+              }
+            ],
+            "filler_alloy": true,
+            "lug_material": false,
+            "socket_cut": true
+          },
+          {
+            "id": "bonded",
+            "materials": [
+              "steel",
+              "aluminium",
+              "titanium",
+              "carbon"
+            ],
+            "parameters": [
+              {
+                "key": "adhesive_gap_mm",
+                "default": 0.15,
+                "min": 0.05,
+                "max": 0.5
+              },
+              {
+                "key": "socket_depth_mm",
+                "default": 30.0,
+                "min": 10.0,
+                "max": 80.0
+              }
+            ],
+            "filler_alloy": false,
+            "lug_material": true,
+            "socket_cut": true
+          },
+          {
+            "id": "sleeved",
+            "materials": [
+              "steel",
+              "aluminium",
+              "titanium"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.1,
+                "min": 0.0,
+                "max": 1.0
+              },
+              {
+                "key": "overlap_mm",
+                "default": 40.0,
+                "min": 10.0,
+                "max": 150.0
+              }
+            ],
+            "filler_alloy": false,
+            "lug_material": false,
+            "socket_cut": false
+          }
+        ],
+        "fillers": [
+          {
+            "id": "er70s_2",
+            "classification": "AWS A5.18 ER70S-2",
+            "methods": [
+              "tig"
+            ],
+            "material": "steel"
+          },
+          {
+            "id": "er4043",
+            "classification": "AWS A5.10 ER4043",
+            "methods": [
+              "tig"
+            ],
+            "material": "aluminium"
+          },
+          {
+            "id": "er5356",
+            "classification": "AWS A5.10 ER5356",
+            "methods": [
+              "tig"
+            ],
+            "material": "aluminium"
+          },
+          {
+            "id": "erti_2",
+            "classification": "AWS A5.16 ERTi-2",
+            "methods": [
+              "tig"
+            ],
+            "material": "titanium"
+          },
+          {
+            "id": "brass",
+            "classification": "AWS A5.27 RBCuZn-C",
+            "methods": [
+              "fillet_brazed",
+              "lugged_brazed"
+            ],
+            "material": "steel"
+          },
+          {
+            "id": "nickel_silver",
+            "classification": "AWS A5.27 RBCuZn-D",
+            "methods": [
+              "fillet_brazed"
+            ],
+            "material": "steel"
+          },
+          {
+            "id": "silver_56",
+            "classification": "AWS A5.8 BAg-7",
+            "methods": [
+              "fillet_brazed",
+              "lugged_brazed"
+            ],
+            "material": "steel"
+          }
+        ],
+        "lug_materials": [
+          "aluminium",
+          "carbon"
+        ],
+        "socket_cuts": [
+          "square",
+          "partial"
+        ]
+      }
+    }
+  }
+}

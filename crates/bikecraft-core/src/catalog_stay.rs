@@ -163,7 +163,7 @@ impl CatalogTube {
 }
 
 impl PairAxis {
-    fn validate(&self) -> CoreResult<()> {
+    pub fn validate(&self) -> CoreResult<()> {
         let last = self.bends.last().map_or(0., |b| b.station_mm);
         if !(1..=3).contains(&self.bends.len())
             || self.headings_deg.len() != self.bends.len() + 1

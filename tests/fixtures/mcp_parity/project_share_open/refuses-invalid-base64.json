@@ -1,0 +1,9 @@
+{
+  "mode": "exact",
+  "error": true,
+  "arguments": {
+    "file_base64": "@@@=",
+    "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expected_error": "Usa un file di condivisione codificato in Base64."
+}

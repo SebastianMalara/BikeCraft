@@ -1,0 +1,16 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    }
+  },
+  "expected": {
+    "scope": "nominal_study_model",
+    "findings": [
+      {
+        "kind": "fork_axle_diameter_missing"
+      }
+    ]
+  }
+}

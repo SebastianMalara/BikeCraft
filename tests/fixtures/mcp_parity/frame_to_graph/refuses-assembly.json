@@ -1,0 +1,11 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    }
+  },
+  "mode": "distinct_error",
+  "error": true,
+  "python_error": "BikeCraft tool failed. Check the inputs or local server log and retry.",
+  "rust_error": "Frame cannot be converted to a general graph: only a saved frame document is converted"
+}

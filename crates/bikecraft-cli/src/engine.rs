@@ -13,7 +13,11 @@ pub type ToolResult = Result<Value, &'static str>;
 pub struct Engine {
     pub catalog: Value,
     pub parts_store: crate::parts::Store,
-    resources: Resources,
+    pub(crate) resources: Resources,
+    pub(crate) write_paths: Option<crate::write_paths::WritePaths>,
+    /// `--catalog-file`, absolute, handed on to CAD workers.
+    #[cfg(feature = "step")]
+    pub(crate) catalog_file: Option<std::path::PathBuf>,
     provenance: Value,
 }
 
@@ -47,7 +51,22 @@ impl Engine {
             catalog,
             parts_store: Default::default(),
             resources,
+            write_paths: Default::default(),
+            #[cfg(feature = "step")]
+            catalog_file: path
+                .map(std::path::absolute)
+                .transpose()
+                .map_err(|e| e.to_string())?,
             provenance,
+        })
+    }
+
+    /// The engine and catalog a CAD job is bound to: a retry needs the same.
+    #[cfg(feature = "step")]
+    pub(crate) fn identity(&self) -> Value {
+        json!({
+            "engine": bikecraft_core::engine_metadata(),
+            "catalog_sha256": self.provenance["catalog_sha256"],
         })
     }
 
@@ -69,6 +88,25 @@ impl Engine {
         } else {
             Err(core_rejection(&response))
         }
+    }
+
+    pub(crate) fn run_mapped(
+        &self,
+        operation: &str,
+        payload: impl Into<Value>,
+        public_message: impl FnOnce(&Value) -> Option<&str>,
+    ) -> Result<Value, String> {
+        let mut response = self.execute(&json!({
+            "contract_version": 1,
+            "operation": operation,
+            "payload": payload.into(),
+        }));
+        if response["ok"] == true {
+            return Ok(response["result"].take());
+        }
+        Err(public_message(&response["errors"][0])
+            .unwrap_or_else(|| core_rejection(&response))
+            .to_owned())
     }
 }
 

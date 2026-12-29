@@ -332,42 +332,47 @@ fn body_rows(a: &BikeCraftApp) -> Vec<(String, String)> {
     groups[0].rows.iter().map(|r| (r.label.clone(), r.value.clone())).collect()
 }
 
-/// #205: attached geometry (seating, drivetrain and a frame bag) keeps the
-/// frame, wheels and front end in the 3D preview; the Bodies group and the
-/// View panel name what the preview leaves out. Without a mesh, Bodies says so.
+/// #205: native draws the attachments. When the target leaves them out, the
+/// Bodies group and View panel still list them.
 #[test]
 fn attached_geometry_keeps_the_preview_and_names_what_it_leaves_out() {
-    let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
-    h.step();
     let mut document = example("gravel-mass");
     document["cargo"] = serde_json::json!({"frame_bag": {"width_mm": 64, "gap_mm": 12}});
-    let a = app(&mut h);
-    assert!(a.load(document, None, "example", true));
-    a.screen = Screen::Work;
-    a.workspace = 2;
-    a.close_panel();
-    settle(&mut h);
-    let a = app(&mut h);
+    let mut native = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
+    open_document(&mut native, document.clone());
+    let a = app(&mut native);
     let m = model(a);
-    assert_eq!(m.omitted, ["seating", "drivetrain", "cargo"]);
-    for prefix in ["top_tube", "front_wheel_", "rear_wheel_", "front_end_fork"] {
-        assert!(m.bodies.iter().any(|b| b.id.starts_with(prefix)), "{prefix}");
+    assert!(m.omitted.is_empty());
+    for id in ["seating_saddle", "seating_seatpost_body", "drivetrain_chainring_0", "drivetrain_pedal_left", "cargo_frame_bag"] {
+        assert!(m.bodies.iter().any(|body| body.id == id && body.count >= 3), "{id}");
     }
-    let rows = body_rows(a);
-    assert_eq!(rows.len(), m.bodies.len() + 3);
-    assert_eq!(
-        rows[m.bodies.len()..],
-        [("Seating", "not shown"), ("Drivetrain", "not shown"), ("Cargo", "not shown")].map(|(l, v)| (l.to_string(), v.to_string()))
-    );
-    a.open_command("orbit");
-    settle(&mut h);
-    let text = form_text(app(&mut h));
-    assert!(text.contains("Not shown in the 3D preview or the OBJ file: Seating, Drivetrain, Cargo."), "{text}");
+    assert_eq!(body_rows(a).len(), m.bodies.len());
 
-    let st = &mut app(&mut h).doc_mut().model;
-    st.model = None;
-    st.error = Some("CAD planning requires tubular chainstays".into());
-    assert_eq!(body_rows(app(&mut h)), [("3D preview unavailable".to_string(), String::new())]);
+    bikecraft_core::cad::with_modelled_sections(&[], || {
+        let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
+        open_document(&mut h, document);
+        let a = app(&mut h);
+        let m = model(a);
+        assert_eq!(m.omitted, ["seating", "drivetrain", "cargo"]);
+        for prefix in ["top_tube", "front_wheel_", "rear_wheel_", "front_end_fork"] {
+            assert!(m.bodies.iter().any(|b| b.id.starts_with(prefix)), "{prefix}");
+        }
+        let rows = body_rows(a);
+        assert_eq!(rows.len(), m.bodies.len() + 3);
+        assert_eq!(
+            rows[m.bodies.len()..],
+            [("Seating", "not shown"), ("Drivetrain", "not shown"), ("Cargo", "not shown")].map(|(l, v)| (l.to_string(), v.to_string()))
+        );
+        a.open_command("orbit");
+        settle(&mut h);
+        let text = form_text(app(&mut h));
+        assert!(text.contains("Not shown in the 3D preview or the OBJ file: Seating, Drivetrain, Cargo."), "{text}");
+
+        let st = &mut app(&mut h).doc_mut().model;
+        st.model = None;
+        st.error = Some("CAD planning requires tubular chainstays".into());
+        assert_eq!(body_rows(app(&mut h)), [("3D preview unavailable".to_string(), String::new())]);
+    });
 }
 
 /// #231: frame features are bodies of the preview, not a left-out section;
@@ -583,32 +588,54 @@ fn the_section_panel_and_slider() {
 #[test]
 fn core_errors_show_and_change_nothing() {
     let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
-    let mut document = example("mixte-mounted-assembly-study");
-    // Fixed rear plates now build. An unsupported drilled bridge still fails closed.
-    document["frame"]["geometry"]["rear_triangle"]["bridges"] = serde_json::json!({
-        "chain_bridge":{"axle_to_hole_face_xz_mm":310,"diameter_mm":14,"wall_mm":1,"brake_hole_diameter_mm":6}
-    });
+    let mut document = example(EXAMPLE);
+    document["geometry"]["front_cargo"] = serde_json::json!({"family": "long_john", "variant": "diamond"});
     open_document(&mut h, document);
     let a = app(&mut h);
-    assert!(a.doc().model.error.is_some(), "drilled bridge");
-    let err = a.lang().t("cad.cause.bridge");
+    let err = "Front cargo CAD requires modeled steering linkage pivots";
+    assert_eq!(a.doc().model.error.as_deref(), Some(err));
     assert!(a.doc().model.model.is_none());
     let doc = a.doc().document.clone();
     h.get_by_label(err);
-    h.get_by_label("Open Rear triangle").click();
-    settle(&mut h);
-    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("rear_triangle"));
-    app(&mut h).close_panel();
     for cmd in ["orbit", "section", "measure3d"] {
         let a = app(&mut h);
         a.open_command(cmd);
         settle(&mut h);
         let a = app(&mut h);
-        assert!(a.form().unwrap().notes.iter().any(|n| n == err), "{cmd} shows the localized cause");
+        assert!(a.form().unwrap().notes.iter().any(|n| n == err), "{cmd} shows the core refusal");
         assert_eq!(a.doc().document, doc);
         assert_eq!(a.doc().history.steps().len(), 1);
     }
     assert_eq!(body_rows(app(&mut h)), [("3D preview unavailable".to_string(), String::new())], "Bodies says so");
+}
+
+#[test]
+fn drilled_bridge_preview_keeps_the_body_and_names_the_missing_cut() {
+    let mut h = harness(vec2(1440.0, 900.0), settings(ThemeMode::Light, 1.0), false);
+    let mut document = example("mixte-mounted-assembly-study");
+    document["frame"]["geometry"]["rear_triangle"]["bridges"] = serde_json::json!({
+        "chain_bridge":{"axle_to_hole_face_xz_mm":310,"diameter_mm":14,"wall_mm":1,"brake_hole_diameter_mm":6}
+    });
+    open_document(&mut h, document);
+    let a = app(&mut h);
+    let m = model(a);
+    assert!(a.doc().model.error.is_none());
+    assert_eq!(m.omitted, ["bridge_brake_holes"]);
+    assert!(m.bodies.iter().any(|b| b.id == "rear_chain_bridge" && b.count >= 3));
+    let label = "Bridge brake holes and nut recesses";
+    assert_eq!(body_rows(a).last(), Some(&(label.to_owned(), "not shown".into())));
+    let doc = a.doc().document.clone();
+    let note = "Not in this model: Bridge brake holes and nut recesses.";
+    h.get_by_label(note);
+    h.get_by_label("Open Rear triangle").click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("rear_triangle"));
+    app(&mut h).open_command("orbit");
+    settle(&mut h);
+    let a = app(&mut h);
+    assert!(a.form().unwrap().notes.iter().any(|n| n == note));
+    assert_eq!(a.doc().document, doc);
+    assert_eq!(a.doc().history.steps().len(), 1);
 }
 
 // ----- §3.7 and screenshots ----------------------------------------------------------------------
@@ -766,21 +793,23 @@ fn partial_frame_banner_tracks_edits_in_a_narrow_view() {
     g["rear_triangle"]["dropouts"]["mode"] = serde_json::json!("slider");
     g["seat_sleeve"] = serde_json::json!({"length_mm":60,"wall_mm":1.5,"setback_mm":8,"radial_gap_mm":0.2});
     open_document(&mut h, document);
-    assert_eq!(model(app(&mut h)).omitted, ["sliding_dropouts", "seat_sleeve"]);
-    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e destra), Manicotto superiore.";
+    let m = model(app(&mut h));
+    assert_eq!(m.omitted, ["sliding_dropouts"]);
+    assert!(m.bodies.iter().any(|b| b.id == "seat_sleeve" && b.count >= 3));
+    assert!(m.bodies.iter().all(|b| !b.id.starts_with("rear_dropout_")));
+    let note = "Esclusi dal modello: Piastre dei forcellini scorrevoli (sinistra e destra).";
     h.get_by_label(note);
-    for cmd in ["rear_triangle", "sleeves"] {
-        let panel = bikecraft_egui::commands::find(cmd).unwrap().label(Lang::It);
-        h.get_by_label(&Lang::It.f("cad.open", &[("panel", panel)])).click();
-        settle(&mut h);
-        assert_eq!(app(&mut h).panel().unwrap().cmd, cmd);
-        assert_eq!(app(&mut h).workspace, 2);
-        app(&mut h).close_panel();
-        settle(&mut h);
-    }
+    let panel = bikecraft_egui::commands::find("rear_triangle").unwrap().label(Lang::It);
+    h.get_by_label(&Lang::It.f("cad.open", &[("panel", panel)])).click();
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().cmd, "rear_triangle");
+    assert_eq!(app(&mut h).workspace, 2);
+    app(&mut h).close_panel();
+    settle(&mut h);
     app(&mut h).commit(example(EXAMPLE), "edit", "");
     settle(&mut h);
     assert!(model(app(&mut h)).omitted.is_empty());
+    assert!(model(app(&mut h)).bodies.iter().all(|b| b.id != "seat_sleeve"));
     assert!(h.query_by_label(note).is_none());
 }
 

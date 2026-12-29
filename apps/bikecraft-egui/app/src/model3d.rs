@@ -703,7 +703,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, work: Rect, fit_area: Rect, cov
     let mut targets = Vec::new();
     for omission in &model.omitted {
         let cmd = match omission.as_str() {
-            "sliding_dropouts" | "dropout_plates" => "rear_triangle",
+            "sliding_dropouts" | "dropout_plates" | "bridge_brake_holes" => "rear_triangle",
             "seat_sleeve" | "seat_sleeve_lower" => "sleeves",
             _ => continue,
         };

@@ -1,0 +1,21 @@
+{
+  "arguments": {
+    "csv_text": {
+      "$text_file": "examples/geometry-table-multi.csv"
+    },
+    "column_map": {
+      "Absent": "reach",
+      "Reach": "reach",
+      "Stack": "stack",
+      "HA": "head_angle",
+      "HT": "head_length",
+      "SA": "seat_angle",
+      "ST": "seat_length",
+      "CS": "chainstay",
+      "Drop": "bb_drop"
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Mapped columns absent from CSV"
+}

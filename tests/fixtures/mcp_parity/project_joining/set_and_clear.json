@@ -1,0 +1,658 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/albarda-custom-assembly.json"
+    },
+    "changes": {
+      "default": {
+        "method": "tig",
+        "gap_mm": 0.1
+      },
+      "joints": {
+        "top_head": {
+          "method": "fillet_brazed",
+          "fillet_radius_mm": 8
+        },
+        "down_head": null
+      }
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "document": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Albarda Custom M",
+          "reach": 382.0,
+          "stack": 600.0,
+          "head_angle": 69.5,
+          "head_length": 155.0,
+          "seat_angle": 74.0,
+          "seat_length": 500.0,
+          "chainstay": 426.0,
+          "bb_drop": 88.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 52.0,
+          "bb_bore": 47.0,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 33.2,
+          "seat_wall": 0.8,
+          "seat_bend_height": 120.0,
+          "seat_bend_offset": 18.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 410.0,
+          "fork_offset": 53.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 55.88,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 55.88,
+          "rear_tire_width": 55.88,
+          "top_tube": {
+            "code": "SLFG11600",
+            "trim_start": 20.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "SLFG12670",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "source_id": "nordest-albarda3",
+          "joining": {
+            "default": {
+              "method": "tig",
+              "gap_mm": 0.1
+            },
+            "joints": {
+              "top_head": {
+                "method": "fillet_brazed",
+                "fillet_radius_mm": 8.0
+              }
+            }
+          }
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "bb_drop": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Vincolo del progetto Albarda Custom M."
+          },
+          "chainstay_layout": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Foderi tubolari senza yoke."
+          },
+          "bb_width": {
+            "basis": "declared",
+            "reference": null,
+            "note": "T47-68 come base di progetto."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "seat_bend_height": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Una sola piega circa 120 mm sopra il movimento centrale, come indicato dal proprietario. Quota approssimativa; il tratto superiore resta rettilineo. Non certifica la profondità utile di inserimento del dropper."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Quota di studio. Verificare tubi e componenti reali prima del dimensionamento costruttivo."
+          },
+          "name": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "reach": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "stack": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "head_angle": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "head_length": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "seat_angle": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "seat_length": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "rear_old": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "head_od": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "head_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "top_joint_inset": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "down_joint_inset": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "front_bsd": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "rear_bsd": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          },
+          "joining": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Provided value; not independently verified."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "29×2.2 · studio",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 55.88,
+          "tire_width_mm": 55.88,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 25.0,
+          "rim_width_mm": 30.0,
+          "rim_depth_mm": 20.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 35.0,
+          "axle_diameter_mm": 12.0
+        },
+        "rear": {
+          "tire_label": "29×2.2 · studio",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 55.88,
+          "tire_width_mm": 55.88,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 25.0,
+          "rim_width_mm": 30.0,
+          "rim_depth_mm": 20.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 35.0,
+          "axle_diameter_mm": 12.0
+        }
+      },
+      "front_end": null,
+      "seating": null,
+      "drivetrain": null,
+      "mass_properties": null
+    },
+    "joining": {
+      "default": {
+        "method": "tig",
+        "gap_mm": 0.1
+      },
+      "overrides": {
+        "top_head": {
+          "method": "fillet_brazed",
+          "fillet_radius_mm": 8.0
+        }
+      },
+      "joints": [
+        {
+          "id": "seat_bb",
+          "members": [
+            "seat_tube",
+            "bb_shell"
+          ],
+          "materials": [],
+          "source": "frame",
+          "method": "tig",
+          "parameters": {
+            "filler_alloy": {
+              "value": "er70s_2",
+              "source": "method"
+            },
+            "fillet_radius_mm": {
+              "value": 2.0,
+              "source": "method"
+            },
+            "gap_mm": {
+              "value": 0.1,
+              "source": "frame"
+            }
+          },
+          "diagnostics": []
+        },
+        {
+          "id": "top_head",
+          "members": [
+            "top_tube",
+            "head_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "joint",
+          "method": "fillet_brazed",
+          "parameters": {
+            "filler_alloy": {
+              "value": "brass",
+              "source": "method"
+            },
+            "fillet_radius_mm": {
+              "value": 8.0,
+              "source": "joint"
+            },
+            "gap_mm": {
+              "value": 0.0,
+              "source": "method"
+            }
+          },
+          "diagnostics": []
+        },
+        {
+          "id": "top_seat",
+          "members": [
+            "top_tube",
+            "seat_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "frame",
+          "method": "tig",
+          "parameters": {
+            "filler_alloy": {
+              "value": "er70s_2",
+              "source": "method"
+            },
+            "fillet_radius_mm": {
+              "value": 2.0,
+              "source": "method"
+            },
+            "gap_mm": {
+              "value": 0.1,
+              "source": "frame"
+            }
+          },
+          "diagnostics": []
+        },
+        {
+          "id": "down_head",
+          "members": [
+            "down_tube",
+            "head_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "frame",
+          "method": "tig",
+          "parameters": {
+            "filler_alloy": {
+              "value": "er70s_2",
+              "source": "method"
+            },
+            "fillet_radius_mm": {
+              "value": 2.0,
+              "source": "method"
+            },
+            "gap_mm": {
+              "value": 0.1,
+              "source": "frame"
+            }
+          },
+          "diagnostics": []
+        },
+        {
+          "id": "down_bb_seat",
+          "members": [
+            "down_tube",
+            "bb_shell",
+            "seat_tube"
+          ],
+          "materials": [
+            "steel"
+          ],
+          "source": "frame",
+          "method": "tig",
+          "parameters": {
+            "filler_alloy": {
+              "value": "er70s_2",
+              "source": "method"
+            },
+            "fillet_radius_mm": {
+              "value": 2.0,
+              "source": "method"
+            },
+            "gap_mm": {
+              "value": 0.1,
+              "source": "frame"
+            }
+          },
+          "diagnostics": []
+        }
+      ],
+      "inactive_overrides": [],
+      "diagnostics": [],
+      "catalog": {
+        "methods": [
+          {
+            "id": "tig",
+            "materials": [
+              "steel",
+              "aluminium",
+              "titanium"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.0,
+                "min": 0.0,
+                "max": 0.5
+              },
+              {
+                "key": "fillet_radius_mm",
+                "default": 2.0,
+                "min": 0.0,
+                "max": 6.0
+              }
+            ],
+            "filler_alloy": true,
+            "lug_material": false,
+            "socket_cut": false
+          },
+          {
+            "id": "fillet_brazed",
+            "materials": [
+              "steel"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.0,
+                "min": 0.0,
+                "max": 0.5
+              },
+              {
+                "key": "fillet_radius_mm",
+                "default": 6.0,
+                "min": 0.0,
+                "max": 15.0
+              }
+            ],
+            "filler_alloy": true,
+            "lug_material": false,
+            "socket_cut": false
+          },
+          {
+            "id": "lugged_brazed",
+            "materials": [
+              "steel"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.05,
+                "min": 0.02,
+                "max": 0.15
+              },
+              {
+                "key": "socket_depth_mm",
+                "default": 20.0,
+                "min": 5.0,
+                "max": 60.0
+              }
+            ],
+            "filler_alloy": true,
+            "lug_material": false,
+            "socket_cut": true
+          },
+          {
+            "id": "bonded",
+            "materials": [
+              "steel",
+              "aluminium",
+              "titanium",
+              "carbon"
+            ],
+            "parameters": [
+              {
+                "key": "adhesive_gap_mm",
+                "default": 0.15,
+                "min": 0.05,
+                "max": 0.5
+              },
+              {
+                "key": "socket_depth_mm",
+                "default": 30.0,
+                "min": 10.0,
+                "max": 80.0
+              }
+            ],
+            "filler_alloy": false,
+            "lug_material": true,
+            "socket_cut": true
+          },
+          {
+            "id": "sleeved",
+            "materials": [
+              "steel",
+              "aluminium",
+              "titanium"
+            ],
+            "parameters": [
+              {
+                "key": "gap_mm",
+                "default": 0.1,
+                "min": 0.0,
+                "max": 1.0
+              },
+              {
+                "key": "overlap_mm",
+                "default": 40.0,
+                "min": 10.0,
+                "max": 150.0
+              }
+            ],
+            "filler_alloy": false,
+            "lug_material": false,
+            "socket_cut": false
+          }
+        ],
+        "fillers": [
+          {
+            "id": "er70s_2",
+            "classification": "AWS A5.18 ER70S-2",
+            "methods": [
+              "tig"
+            ],
+            "material": "steel"
+          },
+          {
+            "id": "er4043",
+            "classification": "AWS A5.10 ER4043",
+            "methods": [
+              "tig"
+            ],
+            "material": "aluminium"
+          },
+          {
+            "id": "er5356",
+            "classification": "AWS A5.10 ER5356",
+            "methods": [
+              "tig"
+            ],
+            "material": "aluminium"
+          },
+          {
+            "id": "erti_2",
+            "classification": "AWS A5.16 ERTi-2",
+            "methods": [
+              "tig"
+            ],
+            "material": "titanium"
+          },
+          {
+            "id": "brass",
+            "classification": "AWS A5.27 RBCuZn-C",
+            "methods": [
+              "fillet_brazed",
+              "lugged_brazed"
+            ],
+            "material": "steel"
+          },
+          {
+            "id": "nickel_silver",
+            "classification": "AWS A5.27 RBCuZn-D",
+            "methods": [
+              "fillet_brazed"
+            ],
+            "material": "steel"
+          },
+          {
+            "id": "silver_56",
+            "classification": "AWS A5.8 BAg-7",
+            "methods": [
+              "fillet_brazed",
+              "lugged_brazed"
+            ],
+            "material": "steel"
+          }
+        ],
+        "lug_materials": [
+          "aluminium",
+          "carbon"
+        ],
+        "socket_cuts": [
+          "square",
+          "partial"
+        ]
+      }
+    }
+  }
+}

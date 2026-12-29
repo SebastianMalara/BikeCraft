@@ -1,0 +1,12 @@
+{
+  "python_tool": "brake_is_fork_thickness_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "upper_lug": {
+      "value_mm": 4.0,
+      "side": "left"
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

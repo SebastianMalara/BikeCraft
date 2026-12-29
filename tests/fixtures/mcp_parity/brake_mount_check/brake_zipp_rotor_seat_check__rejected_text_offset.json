@@ -1,0 +1,10 @@
+{
+  "python_tool": "brake_zipp_rotor_seat_check",
+  "arguments": {
+    "configuration": "zipp_rear_iso_6_bolt",
+    "hub_standard": "12x135_thru_axle",
+    "offset_mm": "nine"
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

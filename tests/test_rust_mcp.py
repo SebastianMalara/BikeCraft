@@ -1,16 +1,19 @@
-"""Golden responses from the Python FastMCP and Rust stdio servers."""
+"""Compare responses from the live Python FastMCP and Rust stdio servers."""
 
 import asyncio
+import base64
+import hashlib
 from copy import deepcopy
 from dataclasses import dataclass
 import json
 from inspect import cleandoc
+from math import dist
 import os
 from pathlib import Path
 import subprocess
 import sys
-from contextlib import asynccontextmanager
-from datetime import timedelta
+from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import datetime, timedelta
 
 from jsonschema import Draft202012Validator, ValidationError
 from mcp import ClientSession, StdioServerParameters
@@ -25,7 +28,22 @@ from test_rust_core import assert_parity
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
+PARITY = FIXTURES / "mcp_parity"
+BRAKE_TARGET = "brake_mount_check"
+CAD_TARGET = "cad_build"
+CAD_JOBS = "cad_jobs"
+CAD_TASKS = "cad_tasks"
+MOUNT_TASKS = {
+    "project_task_mount_supplied_yoke", "project_task_mount_supplied_accessory",
+    "project_task_mount_catalog_reference",
+}
 CATALOG = ROOT / "src" / "bikecraft" / "data" / "catalog.json"
+
+RUST_PARTS_TOOLS = {
+    "parts_kinds", "parts_list", "parts_get", "parts_validate",
+    "parts_draft_create", "parts_draft_update", "parts_export",
+    "parts_import_preview", "parts_import", "part_apply",
+}
 
 
 def load(path):
@@ -59,13 +77,15 @@ async def assert_document_stable(clients, document):
         assert serialized(decode_result(result)["document"]) == serialized(document)
 
 
+
+
 @pytest.fixture(scope="module")
 def binaries():
     if os.environ.get("BIKECRAFT_RUST_INTEGRATION") != "1":
         pytest.skip("Set BIKECRAFT_RUST_INTEGRATION=1 after building both Rust binaries")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     extension = ".exe" if os.name == "nt" else ""
-    paths = tuple(target / "release" / (name + extension) for name in ("bikecraft", "bikecraft-core-cli"))
+    paths = tuple(target / "release" / (name + extension) for name in ("bikecraft-cli", "bikecraft-core-cli"))
     assert all(path.is_file() for path in paths), (
         "Run cargo build --release --locked -p bikecraft-cli -p bikecraft-core-cli"
     )
@@ -77,8 +97,8 @@ def python_env(binaries):
 
 
 @asynccontextmanager
-async def session(command, args, env=None):
-    parameters = StdioServerParameters(command=str(command), args=args, env=env, cwd=ROOT)
+async def session(command, args, env=None, cwd=ROOT):
+    parameters = StdioServerParameters(command=str(command), args=args, env=env, cwd=cwd)
     async with stdio_client(parameters) as streams:
         async with ClientSession(*streams, read_timeout_seconds=timedelta(seconds=30)) as client:
             await client.initialize()
@@ -251,11 +271,1038 @@ async def golden_cases(python):
     return cases, extra
 
 
-RUST_PARTS_TOOLS = {
-    "parts_kinds", "parts_list", "parts_get", "parts_validate",
-    "parts_draft_create", "parts_draft_update", "parts_export",
-    "parts_import_preview", "parts_import", "part_apply",
+def resolve_arguments(value):
+    if isinstance(value, dict):
+        if value.keys() == {"$json_string"}:
+            return json.dumps(resolve_arguments(value["$json_string"]))
+        if value.keys() == {"$base64_file"}:
+            return base64.b64encode((ROOT / value["$base64_file"]).read_bytes()).decode("ascii")
+        if value.keys() == {"$text_file"}:
+            return (ROOT / value["$text_file"]).read_text(encoding="utf-8")
+        if value.keys() in ({"$file"}, {"$file", "$path"}):
+            selected = load(ROOT / value["$file"])
+            for key in value.get("$path", []):
+                selected = selected[key]
+            return selected
+        return {key: resolve_arguments(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [resolve_arguments(item) for item in value]
+    return value
+
+
+def assert_shape(actual, expected, path=()):
+    if type(expected) in (float, int):
+        assert type(actual) in (float, int), path
+    else:
+        assert type(actual) is type(expected), path
+    if isinstance(expected, dict):
+        assert actual.keys() == expected.keys(), path
+        for key in expected:
+            assert_shape(actual[key], expected[key], (*path, key))
+    elif isinstance(expected, list):
+        assert len(actual) == len(expected), path
+        for index, value in enumerate(expected):
+            assert_shape(actual[index], value, (*path, index))
+
+
+def assert_bbox(actual, expected, path):
+    for box in (actual, expected):
+        assert isinstance(box, list) and len(box) == 2, path
+        assert all(isinstance(corner, list) and len(corner) == 3 for corner in box), path
+        assert all(type(value) in (float, int) for corner in box for value in corner), path
+        assert all(high >= low for low, high in zip(*box)), path
+    expected_extents = [high - low for low, high in zip(*expected)]
+    actual_extents = [high - low for low, high in zip(*actual)]
+    assert actual_extents == pytest.approx(expected_extents, rel=0.001, abs=0), path
+    corner_tolerance = 0.001 * dist(*expected)
+    assert all(dist(first, second) <= corner_tolerance
+               for first, second in zip(actual, expected)), path
+
+
+def assert_cad_metric(actual, expected, path):
+    if path and path[-1] in {"bbox", "bbox_mm"}:
+        assert_bbox(actual, expected, path)
+    elif isinstance(expected, dict):
+        assert expected, path
+        for key in expected:
+            assert_cad_metric(actual[key], expected[key], (*path, key))
+    elif isinstance(expected, list):
+        assert expected, path
+        for index, value in enumerate(expected):
+            assert_cad_metric(actual[index], value, (*path, index))
+    else:
+        assert type(expected) in (float, int), path
+        assert actual == pytest.approx(expected, rel=0.001, abs=0), path
+
+
+def assert_fixture_parity(actual, expected, fixture):
+    mode = fixture["mode"]
+    assert mode in {"exact", "tolerance", "contract", "distinct_error"}, f"Unknown parity mode {mode!r}"
+    if mode == "distinct_error":
+        assert fixture["error"] is True
+        assert fixture["rust_error"] != fixture["python_error"]
+        assert actual == fixture["rust_error"]
+        assert expected == fixture["python_error"]
+        return
+    assert_shape(actual, expected)
+    if mode == "exact":
+        assert_parity(actual, expected)
+    elif mode == "tolerance":
+        metrics = fixture["metrics"]
+        assert metrics, "Tolerance fixtures must select at least one CAD metric"
+        for path in metrics:
+            actual_metric, expected_metric = actual, expected
+            for key in path:
+                actual_metric, expected_metric = actual_metric[key], expected_metric[key]
+            assert_cad_metric(actual_metric, expected_metric, tuple(path))
+
+
+@pytest.mark.parametrize("mode,actual,expected,passes", [
+    ("exact", {"value": 2.0}, {"value": 2}, True),
+    ("exact", {"value": 2}, {"value": 3}, False),
+    ("contract", {"value": [7, "rust"]}, {"value": [2, "python"]}, True),
+    ("contract", {"value": [1]}, {"value": [True]}, False),
+    ("tolerance", {"value": {"bbox": [[0, 0, 0.0000001], [12.01, 8, 1]], "volume": 1000.9}},
+     {"value": {"bbox": [[0, 0, 0], [12, 8, 1]], "volume": 1000}}, True),
+    ("tolerance", {"value": {"bbox": [[0, 0, 0], [12, 8, 1.002]], "volume": 1000}},
+     {"value": {"bbox": [[0, 0, 0], [12, 8, 1]], "volume": 1000}}, False),
+    ("tolerance", {"value": {"bbox": [[0.02, 0, 0], [12.02, 8, 1]], "volume": 1000}},
+     {"value": {"bbox": [[0, 0, 0], [12, 8, 1]], "volume": 1000}}, False),
+    ("tolerance", {"value": {"bbox": [[0, 0, 0], [12, 8, 1]], "volume": 1001.1}},
+     {"value": {"bbox": [[0, 0, 0], [12, 8, 1]], "volume": 1000}}, False),
+])
+def test_fixture_comparison_modes(mode, actual, expected, passes):
+    fixture = {"mode": mode, "metrics": [["value", "bbox"], ["value", "volume"]]}
+    if passes:
+        assert_fixture_parity(actual, expected, fixture)
+    else:
+        with pytest.raises(AssertionError):
+            assert_fixture_parity(actual, expected, fixture)
+
+
+def python_session(binaries, preset_dir=None):
+    env = python_env(binaries)
+    if preset_dir is not None:
+        env["BIKECRAFT_PRESET_DIR"] = str(preset_dir)
+        env["BIKECRAFT_OUTPUT_DIR"] = str(preset_dir)
+    return session(sys.executable, ["-c", "from bikecraft.server import mcp; mcp.run()"], env)
+
+
+def rust_session(binaries, preset_dir=None):
+    args = ["--catalog-file", str(CATALOG), "mcp"]
+    env = None
+    if preset_dir is not None:
+        args += ["--allow-path", str(preset_dir)]
+        env = {**os.environ, "BIKECRAFT_PRESET_DIR": str(preset_dir),
+               "BIKECRAFT_DATA_DIR": str(preset_dir)}
+    return session(binaries[0], args, env)
+
+
+def preset_save_result(result):
+    saved = fixture_result(result, False)
+    path = Path(saved.pop("path"))
+    assert path.is_absolute()
+    assert path.name == f"{saved['id']}.json"
+    return saved
+
+
+@pytest.mark.asyncio
+async def test_port_ledger_matches_live_tools(binaries):
+    async with python_session(binaries) as python, rust_session(binaries) as rust:
+        python_names = {tool.name for tool in (await python.list_tools()).tools}
+        rust_names = {tool.name for tool in (await rust.list_tools()).tools}
+
+    assert_port_ledger(load(PARITY / "ledger.json"), python_names, rust_names, PARITY)
+
+
+@pytest.mark.asyncio
+async def test_rust_only_tools_have_parity_goldens(binaries):
+    async with python_session(binaries) as python, rust_session(binaries) as rust:
+        python_names = {tool.name for tool in (await python.list_tools()).tools}
+        rust_names = {tool.name for tool in (await rust.list_tools()).tools}
+    golden = load(ROOT / "crates" / "bikecraft-cli" / "tests" / "core_tools" / "golden.json")
+    ledger = load(PARITY / "ledger.json")
+    merged = {entry["target"] for entry in ledger.values()
+              if entry["decision"] == "merge" and entry["status"] == "done"}
+    cad = cad_tools()
+    assert rust_names - python_names - RUST_PARTS_TOOLS == golden.keys() | merged | (cad - python_names)
+
+
+def cad_tools(*targets):
+    """Rust tools verified against SolidCraft fixtures instead of live Python calls."""
+    return {load(path)["rust_tool"] for target in targets or (CAD_TARGET, CAD_JOBS, CAD_TASKS)
+            for path in (PARITY / target).glob("*.json")}
+
+
+def fixture_pairs(root):
+    pairs = set()
+    for path in root.glob("*/*.json"):
+        if path.parent.name == "inputs":
+            continue
+        fixture = load(path)
+        directory = path.parent.name
+        pairs.add((fixture.get("python_tool", directory), fixture.get("rust_tool", directory)))
+    return pairs
+
+
+def assert_port_ledger(ledger, python_names, rust_names, parity_dir):
+    missing = python_names - rust_names - ledger.keys()
+    assert not missing, f"Python-only tools missing from the port ledger: {sorted(missing)}"
+    removed = {name for name, entry in ledger.items() if entry.get("python_removed")}
+    unknown = ledger.keys() - python_names - removed
+    assert not unknown, f"Unknown Python tools in the port ledger: {sorted(unknown)}"
+    assert not removed & python_names, f"Retired tools remain registered in Python: {sorted(removed & python_names)}"
+    pairs = fixture_pairs(parity_dir)
+    for name, entry in ledger.items():
+        assert entry["decision"] in {"port", "merge", "retire"}, name
+        assert entry["status"] in {"pending", "done"}, name
+        assert entry["lane"] in {f"L{lane}" for lane in range(2, 15)}, name
+        if name in removed:
+            assert (entry["decision"], entry["status"]) == ("retire", "done"), name
+        if entry["decision"] == "retire":
+            assert entry["target"] is None, name
+            if entry["status"] == "done":
+                assert name not in rust_names, f"Retired tool is registered in Rust: {name}"
+        else:
+            assert isinstance(entry["target"], str) and entry["target"], name
+            if entry["status"] == "done":
+                target = entry["target"]
+                assert target in rust_names, f"{name} has no Rust target: {target}"
+                assert (name, target) in pairs, f"{name} needs a parity fixture for {target}"
+                if entry["decision"] == "merge":
+                    assert name not in rust_names, f"Merged tool remains registered in Rust: {name}"
+
+
+@pytest.mark.parametrize("decision,target", [("port", "legacy"), ("merge", "replacement")])
+def test_done_ledger_entry_requires_matching_fixture(tmp_path, decision, target):
+    ledger = {"legacy": {"decision": decision, "lane": "L2", "status": "done", "target": target}}
+    with pytest.raises(AssertionError, match="legacy needs a parity fixture"):
+        assert_port_ledger(ledger, {"legacy"}, {target}, tmp_path)
+    fixtures = tmp_path / "legacy"
+    fixtures.mkdir()
+    fixture = fixtures / "case.json"
+    fixture.write_text('{"rust_tool": "unrelated"}', encoding="utf-8")
+    with pytest.raises(AssertionError, match="legacy needs a parity fixture"):
+        assert_port_ledger(ledger, {"legacy"}, {target}, tmp_path)
+    fixture.write_text(json.dumps({"rust_tool": target}), encoding="utf-8")
+    assert_port_ledger(ledger, {"legacy"}, {target}, tmp_path)
+
+
+def test_port_ledger_rejects_unknown_python_tool(tmp_path):
+    ledger = {"typo": {"decision": "port", "lane": "L2", "status": "pending", "target": "typo"}}
+    with pytest.raises(AssertionError, match="Unknown Python tools.*typo"):
+        assert_port_ledger(ledger, set(), set(), tmp_path)
+
+
+def test_port_ledger_checks_removed_tools_stay_retired(tmp_path):
+    ledger = {"legacy": {"decision": "retire", "lane": "L7", "status": "done",
+                         "target": None, "python_removed": True}}
+    assert_port_ledger(ledger, set(), set(), tmp_path)
+    with pytest.raises(AssertionError, match="remain registered in Python.*legacy"):
+        assert_port_ledger(ledger, {"legacy"}, set(), tmp_path)
+    with pytest.raises(AssertionError, match="registered in Rust.*legacy"):
+        assert_port_ledger(ledger, set(), {"legacy"}, tmp_path)
+
+
+def test_rust_catalog_schema_matches_python_validation_keywords():
+    from bikecraft.catalog_schema import Catalog
+
+    def validation_keywords(schema):
+        if not isinstance(schema, dict):
+            return schema
+        result = {}
+        for keyword, value in schema.items():
+            if keyword in {"title", "default", "description"}:
+                continue
+            if keyword in {"$defs", "properties", "patternProperties", "dependentSchemas"}:
+                # These keys name subschemas. Keep field names such as Source.title.
+                value = {name: validation_keywords(item) for name, item in value.items()}
+            elif keyword in {"allOf", "anyOf", "oneOf", "prefixItems"}:
+                value = [validation_keywords(item) for item in value]
+            elif keyword in {"additionalProperties", "contains", "else", "if", "items", "not",
+                             "propertyNames", "then"}:
+                value = validation_keywords(value)
+            result[keyword] = value
+        return result
+
+    schema = load(ROOT / "crates" / "bikecraft-cli" / "src" / "catalog.schema.json")
+    assert schema == validation_keywords(Catalog.model_json_schema())
+
+
+def assert_shared_schema(tool, reference, *, cad_build=False, cad_job=False, cad_task=False):
+    schema = tool.model_dump(exclude={"description"})
+    expected = reference.model_dump(exclude={"description"})
+    # Allow the portable parts fields only when an older Python schema does
+    # not advertise them. Current shared schemas must match their declarations.
+    definitions = schema["inputSchema"].get("$defs", {})
+    python_definitions = expected["inputSchema"].get("$defs", {})
+    if "FrameSpec" in definitions and "parts_used" not in python_definitions.get("FrameSpec", {}).get("properties", {}):
+        assert definitions["FrameSpec"]["properties"].pop("parts_used")["type"] == "object"
+    if "TubeAssignment" in definitions and "revision" not in python_definitions.get("TubeAssignment", {}).get("properties", {}):
+        revision = definitions["TubeAssignment"]["properties"].pop("revision")
+        assert revision["type"] == ["integer", "null"]
+    if cad_build:
+        properties = expected["inputSchema"]["properties"]
+        properties["output_dir"] = {"type": "string", "title": "Output Dir", "minLength": 1}
+        if tool.name in {"frame_build", "document_build", "assembly_build"}:
+            properties["cope_tube_ends"] = {"type": "boolean", "title": "Cope Tube Ends"}
+            properties["miter_joints"]["anyOf"].append({"type": "boolean"})
+        if tool.name == "document_build":
+            properties["document"] = {
+                "anyOf": [properties["document"], {"type": "object", "required": ["assembly_version"]}]
+            }
+    if cad_task and tool.name in MOUNT_TASKS:
+        expected["inputSchema"]["properties"]["output_dir"] = {
+            "type": "string", "title": "Output Dir", "minLength": 1}
+    if cad_job and tool.name == "build_job_start":
+        properties = expected["inputSchema"]["properties"]
+        properties["cope_tube_ends"] = {"type": "boolean", "title": "Cope Tube Ends"}
+        properties["miter_joints"]["anyOf"].append({"type": "boolean"})
+    assert schema == expected, tool.name
+    if not (cad_build or cad_job or cad_task):
+        assert cleandoc(tool.description) == cleandoc(reference.description), tool.name
+
+
+def fixture_result(result, expected_error):
+    assert bool(result.isError) is expected_error, result.content[0].text
+    if expected_error:
+        return "\n".join(item.text for item in result.content if item.type == "text")
+    return decode_result(result)
+
+
+def assert_cad_bodies(bodies, reference, mode):
+    # Python builds the attached sections the Rust plan lists in `omitted`.
+    expected = {name: body for name, body in reference["bodies"].items()
+                if name not in reference.get("python_only", [])}
+    names = reference["names"]
+    mapped = [names.get(body["name"], body["name"]) for body in bodies]
+    assert len(mapped) == len(expected)
+    assert set(mapped) == expected.keys()
+    if mode == "tolerance":
+        for body, name in zip(bodies, mapped):
+            actual = {"volume_mm3": body["reopened_volume_mm3"], "bbox": body["reopened_bounds_mm"]}
+            assert_fixture_parity(actual, expected[name], {"mode": mode, "metrics": [["volume_mm3"], ["bbox"]]})
+    else:
+        assert mode == "contract"
+        assert all(isinstance(body["kind"], str) for body in bodies)
+
+
+# The start of each limitation Python adds for a section.
+SECTION_LIMITATIONS = {
+    "seating": ("Saddle shell is a loft",),
+    "drivetrain": ("Chainrings and cogs are hollow", "Declared chainring bolt heads", "Shoes and cleats",
+                   "The rear derailleur uses", "The front derailleur uses"),
+    "brakes": ("Disc brake track", "Rim brake pads", "Rear brake hardware"),
+    "fenders": ("Fender shells and optional stays",),
+    "pump": ("The frame pump uses",),
+    "rack": ("The rear rack is",),
+    "cargo": ("Cargo uses rigid study",),
 }
+
+
+def assert_python_limitations(result, python):
+    """Python's limitations, in its words and order, without the lines of the sections Rust left out;
+    Rust then names those sections."""
+    ours, omitted = result["limitations"], result["omitted"]
+    common = len(ours) - bool(omitted)
+    left_out = tuple(start for section in omitted for start in SECTION_LIMITATIONS[section])
+    assert ours[:common] == [line for line in python if not line.startswith(left_out)]
+    assert common > 0
+    if omitted:
+        assert ours[common] == f"Attached sections the CAD plan does not model are left out: {', '.join(omitted)}."
+
+
+def assert_python_build_response(result, report, reference):
+    """The Rust build reports what Python's report does, under Python's body names."""
+    assert not reference["names"], "the two builds name their bodies alike"
+    response = reference["response"]
+    assert result["body_count"] + len(reference["python_only"]) == response["body_count"]
+    assert result["warnings"] == response["warnings"]
+    assert_python_limitations(result, response["limitations"])
+    assert result.get("miter_joints") == response.get("miter_joints")
+    # Every body Python builds and Rust leaves out is a body of an omitted section.
+    by_section = reference["python_only_by_section"]
+    assert list(by_section) == result["omitted"]
+    assert sorted(name for names in by_section.values() for name in names) == reference["python_only"]
+    assert all(names and all(name.startswith(section + "_") for name in names)
+               for section, names in by_section.items())
+    # Each solved power-unit box was checked against its solid, as Python's `power_unit_checks`.
+    checks = reference.get("power_unit_checks", [])
+    assert result.get("power_unit_checks", []) == report.get("power_unit_checks", [])
+    assert [row["body"] for row in result.get("power_unit_checks", [])] == [row["body"] for row in checks]
+    for ours, theirs in zip(result.get("power_unit_checks", []), checks):
+        assert ours["passed"] and theirs["passed"]
+        assert ours["expected_volume_mm3"] == pytest.approx(theirs["expected_volume_mm3"], rel=1e-9)
+        for edge in ("min", "max"):
+            assert ours["expected_bbox_mm"][edge] == pytest.approx(theirs["expected_bbox_mm"][edge], abs=1e-6)
+
+
+def read_cad_bundle(result, output):
+    folder = Path(result["directory"])
+    assert result["status"] == "complete"
+    assert folder.parent == output.resolve(strict=True)
+    assert Path(result["step"]) == folder / "frame.step"
+    manifest = load(folder / "manifest.json")
+    artifacts = manifest["artifacts"]
+    expected = {"document.json", "plan.json", "frame.step", "validation.json"}
+    assert {path.name for path in folder.iterdir()} == expected | {"manifest.json"}
+    assert artifacts.keys() == expected
+    assert manifest["kind"] == result["kind"]
+    assert manifest["document_sha256"] == artifacts["document.json"]["sha256"]
+    for name in expected:
+        data = (folder / name).read_bytes()
+        assert artifacts[name] == {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+    assert (folder / "frame.step").read_bytes().startswith(b"ISO-10303-21;")
+    return load(folder / "validation.json")
+
+
+@pytest.mark.asyncio
+async def test_packaged_cad_tools_match_python_solidcraft_fixtures(tmp_path):
+    binary = os.environ.get("BIKECRAFT_CAD_CLI")
+    if not binary:
+        pytest.skip("Set BIKECRAFT_CAD_CLI to the packaged native STEP-enabled CLI")
+    binary = Path(binary).resolve(strict=True)
+    home = tmp_path / "home"
+    output = tmp_path / "output"
+    home.mkdir()
+    output.mkdir()
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "BIKECRAFT_OUTPUT_DIR": str(output)}
+    fixtures = {path.stem: load(path) for path in (PARITY / CAD_TARGET).glob("*.json")}
+    frame = resolve_arguments(fixtures["frame_build"]["arguments"])
+    async with session(binary, ["mcp"], env, cwd=home) as denied:
+        result = await denied.call_tool("frame_build", frame)
+        assert "--allow-path" in fixture_result(result, True)
+        assert not list(output.iterdir())
+    async with session(binary, ["mcp", "--allow-path", str(output)], env, cwd=home) as rust:
+        installed = {tool.name for tool in (await rust.list_tools()).tools}
+        assert {item["rust_tool"] for item in fixtures.values()} <= installed
+        assert not {"frame_plan", "freecad_build", "freecad_step"} & installed
+        outside = tmp_path / "outside"
+        refused = await rust.call_tool("frame_build", frame | {"output_dir": str(outside)})
+        assert "outside the allowed directories" in fixture_result(refused, True)
+        assert not outside.exists()
+        refused = await rust.call_tool("frame_build", frame | {"miter_joints": ["top_head"]})
+        assert "Partial or unsupported miter selection" in fixture_result(refused, True)
+        assert not list(output.iterdir())
+
+        for fixture in (fixtures[key] for key in sorted(fixtures)):
+            name = fixture["rust_tool"]
+            arguments = resolve_arguments(fixture["arguments"])
+            reference = load(ROOT / fixture["reference"])
+            result = fixture_result(await rust.call_tool(name, arguments), False)
+            if name == "project_cad_plan":
+                assert result["profile"] == "frame"
+                assert_cad_bodies(result["bodies"], reference, fixture["mode"])
+                continue
+            if name == "project_cad_step":
+                assert result["step"].startswith("ISO-10303-21;")
+                report = result["report"]
+                single = fixture_result(await rust.call_tool(name, arguments | {"body_name": "top_tube"}), False)
+                assert [body["name"] for body in single["report"]["bodies"]] == ["top_tube"]
+            else:
+                report = read_cad_bundle(result, output)
+                assert result["bodies"] == [body["name"] for body in report["bodies"]]
+                assert result["body_count"] == report["solid_count"]
+                assert result["omitted"] == report.get("omitted", []) == reference.get("omitted", [])
+            assert report["units"] == "mm"
+            assert_cad_bodies(report["bodies"], reference, fixture["mode"])
+            if name in {"power_unit_build", "assembly_build"}:
+                assert_python_build_response(result, report, reference)
+        assert len(list(output.iterdir())) == sum(
+            item["rust_tool"] not in {"project_cad_plan", "project_cad_step"} for item in fixtures.values())
+
+
+# What the Rust response adds to Python's, per tool (docs/MCP.md, "Python's reports").
+RUST_RESPONSE_EXTRAS = {"kind", "bodies", "profile", "omitted", "total_reopened_volume_mm3"}
+# The messages a failed Rust build tool gives, in place of Python's exception text; an input
+# its schema rejects gets Python's own "tool failed" text.
+REJECTIONS = {
+    "BikeCraft tool failed. Check the inputs or local server log and retry.",
+    "The native core rejected the request. Check the input document and tool parameters.",
+    "The geometry could not be resolved. Check the dimensions and component choices.",
+    "Could not publish a validated CAD build. Check the output directory and try again.",
+}
+
+
+@pytest.mark.asyncio
+async def test_packaged_build_tools_match_python_responses_and_errors(tmp_path):
+    binary = os.environ.get("BIKECRAFT_CAD_CLI")
+    if not binary:
+        pytest.skip("Set BIKECRAFT_CAD_CLI to the packaged native STEP-enabled CLI")
+    binary = Path(binary).resolve(strict=True)
+    home = tmp_path / "home"
+    outputs = {"rust": tmp_path / "rust", "python": tmp_path / "python"}
+    home.mkdir()
+    for folder in outputs.values():
+        folder.mkdir()
+    rust_env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home),
+                "BIKECRAFT_OUTPUT_DIR": str(outputs["rust"])}
+    python_env = {**os.environ, "PYTHONPATH": str(ROOT / "src"),
+                  "BIKECRAFT_OUTPUT_DIR": str(outputs["python"]),
+                  "BIKECRAFT_PRESET_DIR": str(outputs["python"] / "presets")}
+    fixtures = {path.stem: load(path) for path in (PARITY / CAD_TARGET).glob("*.json")}
+    power_unit = resolve_arguments(fixtures["power_unit_build"]["arguments"])
+    assembly = {"document": load(ROOT / "examples" / "albarda-custom-assembly.json")}
+    massed = {"document": load(ROOT / "examples" / "gravel-mass.json")}
+    cut = assembly | {"miter_joints": ["top_seat", "top_head", "down_head", "down_bb_seat"]}
+    async with session(sys.executable, ["-c", "from bikecraft.server import mcp; mcp.run()"], python_env) as python:
+        async with session(binary, ["mcp", "--allow-path", str(outputs["rust"])], rust_env, cwd=home) as rust:
+            for tool, arguments in (("power_unit_build", power_unit), ("assembly_build", assembly),
+                                    ("assembly_build", massed)):
+                theirs = fixture_result(await python.call_tool(tool, arguments), False)
+                ours = fixture_result(await rust.call_tool(tool, arguments), False)
+                label = f"{tool} {sorted(arguments)}"
+                assert ours["status"] == theirs["status"] == "complete", label
+                extras = RUST_RESPONSE_EXTRAS | ({"power_unit_checks"} if tool == "power_unit_build" else set())
+                assert set(ours) - set(theirs) == extras, label
+                # Python writes the mass report and bill of materials of an assembly with mass
+                # properties; the Rust tools leave them to `assembly_mass_properties` and `component_bom`.
+                mass = {"mass_report", "bom"} & set(theirs)
+                assert mass in (set(), {"mass_report", "bom"}) and (tool == "assembly_build" or not mass), label
+                assert set(theirs) - set(ours) == {"native"} | mass, label
+                assert ours["warnings"] == theirs["warnings"], label
+                assert ours.get("miter_joints") == theirs.get("miter_joints"), label
+                assert_python_limitations(ours, theirs["limitations"])
+                omitted_bodies = ours["omitted"]
+                if not omitted_bodies:
+                    assert ours["body_count"] == theirs["body_count"], label
+                else:
+                    assert ours["body_count"] < theirs["body_count"], label
+                assert ours["bodies"] == [body["name"] for body in load(Path(ours["directory"]) / "validation.json")["bodies"]]
+                assert set(ours["bodies"]) <= set(
+                    body["name"] for body in load(Path(theirs["directory"]) / "measurements.json")["bodies"]), label
+
+            # Python refuses a selection with a joint it cannot cut completely (this frame has
+            # no complete `top_seat` template); Rust cuts the other three, names the plain end
+            # in `limitations` and lists only the joints it cut.
+            assert fixture_result(await python.call_tool("assembly_build", cut), True)
+            coped = fixture_result(await rust.call_tool("assembly_build", cut), False)
+            assert coped["miter_joints"] == ["top_head", "down_head", "down_bb_seat"]
+            assert any(text.startswith("top_seat: no complete miter template") for text in coped["limitations"])
+
+            # Both servers refuse the same invalid inputs; Rust names no detail of the refusal.
+            bad_battery = power_unit | {"configuration": power_unit["configuration"] | {"battery_mount": "rear_rack"}}
+            bad_assembly = {"document": {"assembly_version": 1}}
+            for tool, arguments in (("power_unit_build", bad_battery), ("assembly_build", bad_assembly),
+                                    ("assembly_build", {"document": assembly["document"] | {"wheels": {}}})):
+                refused_theirs = fixture_result(await python.call_tool(tool, arguments), True)
+                refused_ours = fixture_result(await rust.call_tool(tool, arguments), True)
+                assert refused_theirs, (tool, arguments)
+                assert refused_ours in REJECTIONS, refused_ours
+            # Python builds a partial selection; the Rust tools cut all four ends or none.
+            partial = fixture_result(await rust.call_tool(
+                "assembly_build", assembly | {"miter_joints": ["top_head"]}), True)
+            assert "Partial or unsupported miter selection" in partial
+            assert len(list(outputs["rust"].iterdir())) == 4, "a refused build writes no folder"
+
+
+async def finished_job(server, job_id):
+    for _ in range(18000):
+        job = fixture_result(await server.call_tool("build_job_status", {"job_id": job_id}), False)
+        if job["status"] in {"complete", "failed", "cancelled", "interrupted"}:
+            return job
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"Job {job_id} did not finish")
+
+
+def read_job_bundle(job, output):
+    folder = Path(job["result"]["directory"])
+    assert job["status"] == "complete", job
+    assert folder == output.resolve(strict=True) / "jobs" / job["job_id"] / f"attempt-{job['attempt']:04d}"
+    manifest = folder / "manifest.json"
+    assert job["manifest_sha256"] == hashlib.sha256(manifest.read_bytes()).hexdigest()
+    request = folder.parent / "request.json"
+    assert job["input_sha256"] == hashlib.sha256(request.read_bytes()).hexdigest()
+    bound = load(manifest)
+    assert {key: bound[key] for key in ("job_id", "attempt", "input_sha256", "identity", "kind")} == {
+        key: job[key] for key in ("job_id", "attempt", "input_sha256", "identity", "kind")}
+    return read_cad_bundle(job["result"], folder.parent)
+
+
+@pytest.mark.asyncio
+async def test_packaged_cad_jobs_match_python_solidcraft_fixtures(tmp_path):
+    binary = os.environ.get("BIKECRAFT_CAD_CLI")
+    if not binary:
+        pytest.skip("Set BIKECRAFT_CAD_CLI to the packaged native STEP-enabled CLI")
+    binary = Path(binary).resolve(strict=True)
+    home = tmp_path / "home"
+    output = tmp_path / "output"
+    home.mkdir()
+    output.mkdir()
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "BIKECRAFT_OUTPUT_DIR": str(output)}
+    env.pop("BIKECRAFT_BUILD_TIMEOUT_SECONDS", None)
+    fixtures = {path.stem: load(path) for path in (PARITY / CAD_JOBS).glob("*.json")}
+    async with session(binary, ["mcp", "--allow-path", str(output)], env, cwd=home) as rust:
+        installed = {tool.name for tool in (await rust.list_tools()).tools}
+        assert {fixture["rust_tool"] for fixture in fixtures.values()} <= installed
+        retired = await rust.call_tool("build_job_start", resolve_arguments(
+            fixtures["build_job_start"]["arguments"]) | {"source_job_id": "0" * 32})
+        assert "source_job_id is retired" in fixture_result(retired, True)
+        started = {}
+        for name, fixture in sorted(fixtures.items()):
+            if "job" not in fixture:
+                result = await rust.call_tool(fixture["rust_tool"], resolve_arguments(fixture["arguments"]))
+                started[name] = fixture_result(result, False)["job_id"]
+        jobs = {}
+        for name, job_id in started.items():
+            fixture = fixtures[name]
+            jobs[name] = job = await finished_job(rust, job_id)
+            report = read_job_bundle(job, output)
+            assert job["result"]["bodies"] == [body["name"] for body in report["bodies"]]
+            if "reference" in fixture:
+                assert_cad_bodies(report["bodies"], load(ROOT / fixture["reference"]), fixture["mode"])
+            else:
+                assert report["bodies"] and all(body["reopened_volume_mm3"] > 0 for body in report["bodies"])
+        assert jobs["build_job_start"]["job_id"] == hashlib.sha256(b"parity-frame").hexdigest()[:32]
+
+        for name, fixture in sorted(fixtures.items()):
+            if "job" not in fixture:
+                continue
+            job = jobs[fixture["job"]]
+            arguments = resolve_arguments(fixture["arguments"]) | {"job_id": job["job_id"]}
+            result = fixture_result(await rust.call_tool(fixture["rust_tool"], arguments), False)
+            if name == "build_job_bodies":
+                assert result == {"result": job["result"]["bodies"]}
+            elif name == "build_job_body_step":
+                assert result["filename"] == f"{arguments['body']}.step"
+                step = base64.b64decode(result["content_base64"])
+                assert step.startswith(b"ISO-10303-21;") and b"SI_UNIT(.MILLI.,.METRE.)" in step.upper()
+            else:
+                # A complete job stays as it is: status, cancel and retry return it.
+                assert result == job | {"updated_at": result["updated_at"]}
+        assert {path.name for path in (output / "jobs").iterdir() if not path.name.startswith(".")} == {
+            job["job_id"] for job in jobs.values()}
+
+
+def near(actual, expected, rel=1e-3, absolute=1e-6):
+    if isinstance(expected, list):
+        assert len(actual) == len(expected), (actual, expected)
+        for left, right in zip(actual, expected):
+            near(left, right, rel, absolute)
+    else:
+        assert actual == pytest.approx(expected, rel=rel, abs=absolute), (actual, expected)
+
+
+def assert_measurement(actual, expected):
+    for key in ("status", "closed_body_count"):
+        assert actual[key] == expected[key], key
+    for key in ("volume_mm3", "size_mm", "max_size_error_mm"):
+        near(actual[key], expected[key], absolute=1e-3)
+    for corner in ("min", "max"):
+        near(actual["bbox_mm"][corner], expected["bbox_mm"][corner], absolute=1e-3)
+    assert actual["asset_verification"] == expected["asset_verification"]
+
+
+def assert_clearance(actual, expected, label):
+    assert actual["status"] == expected["status"], label
+    for field in ("distance_mm", "overlap_volume_mm3"):
+        assert (field in actual) == (field in expected), (label, field)
+        if field in expected:
+            near(actual[field], expected[field], absolute=1e-3)
+
+
+def assert_clearances(actual, expected):
+    clearances = {key for key in expected if key.endswith("_clearance")}
+    assert clearances and {key for key in actual if key.endswith("_clearance")} == clearances
+    for key in clearances:
+        if "status" in expected[key]:
+            assert_clearance(actual[key], expected[key], key)
+        else:
+            # The fastener report has no overall status: its two poses carry them.
+            for pose in ("seated", "insertion_sweep"):
+                assert_clearance(actual[key][pose], expected[key][pose], (key, pose))
+
+
+def drivetrain_reports(evidence):
+    """Each classified drivetrain clearance of a yoke study, by where it sits in the report."""
+    reports = {"chainring_envelope": evidence["chainring_envelope"]}
+    for side in ("left", "right"):
+        for key in ("crank_arm_clearance", "crank_sweep_clearance"):
+            reports[f"{key}.{side}"] = evidence[key]["sides"][side]
+        for stay in ("rear_chain_left", "rear_chain_drive"):
+            reports[f"chainstay_crank_sweep_clearance.{side}.{stay}"] = (
+                evidence["chainstay_crank_sweep_clearance"]["sides"][side][stay])
+    return reports
+
+
+def read_study(result, output, files):
+    folder = Path(result["directory"])
+    assert result["status"] == "complete"
+    assert folder.parent == output.resolve(strict=True)
+    assert {path.name for path in folder.iterdir()} == set(files)
+    report = load(folder / "reference-report.json")
+    assert report == result
+    for name, entry in result["artifacts"].items():
+        data = (folder / name).read_bytes()
+        assert entry == {"sha256": hashlib.sha256(data).hexdigest(), "bytes": len(data)}
+    assert Path(result["step"]) == folder / "reference.step"
+    assert (folder / "reference.step").read_bytes().startswith(b"ISO-10303-21;")
+    # The Rust study is STEP only: no native SolidCraft file or reopen flag.
+    assert not {"native", "native_reopened"} & (result.keys() | result["evidence"].keys())
+    return folder
+
+
+@pytest.mark.asyncio
+async def test_packaged_cad_tasks_match_python_solidcraft_fixtures(tmp_path):
+    binary = os.environ.get("BIKECRAFT_CAD_CLI")
+    if not binary:
+        pytest.skip("Set BIKECRAFT_CAD_CLI to the packaged native STEP-enabled CLI")
+    binary = Path(binary).resolve(strict=True)
+    home, output, data = tmp_path / "home", tmp_path / "output", tmp_path / "data"
+    for folder in (home, output, data):
+        folder.mkdir()
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "BIKECRAFT_OUTPUT_DIR": str(output),
+           "BIKECRAFT_DATA_DIR": str(data)}
+    fixtures = {path.stem: load(path) for path in (PARITY / CAD_TASKS).glob("*.json")}
+    assert fixtures.keys() == {
+        "project_task_import_yoke", *MOUNT_TASKS, "tube_interior_check", "tube_interior_check_stations"}
+    recorded = {name: load(ROOT / fixture["reference"])["cases"][fixture["case"]]["python"]
+                for name, fixture in fixtures.items()}
+    arguments = {name: resolve_arguments(fixture["arguments"]) for name, fixture in fixtures.items()}
+
+    async with session(binary, ["mcp"], env, cwd=home) as denied:
+        # Without --allow-path nothing is written, archived or read.
+        for name, extra in (("project_task_mount_supplied_yoke", {}),
+                            ("tube_interior_check", {"bundle": str(output)})):
+            result = await denied.call_tool(name, arguments[name] | extra)
+            assert "--allow-path" in fixture_result(result, True)
+        archived = await denied.call_tool("project_task_import_yoke", arguments["project_task_import_yoke"] | {"archive": True})
+        assert "--allow-path" in fixture_result(archived, True)
+        assert not list(output.iterdir()) and not list(data.iterdir())
+
+    async with session(binary, ["mcp", "--allow-path", str(output), "--allow-path", str(data)], env, cwd=home) as rust:
+        installed = {tool.name for tool in (await rust.list_tools()).tools}
+        assert fixtures.keys() <= installed
+
+        # Yoke import: a report, or with archive=true the report and STEP in the task archive.
+        name = "project_task_import_yoke"
+        report = fixture_result(await rust.call_tool(name, arguments[name]), False)["report"]
+        assert report["task"] == "import_yoke" and report["document_changed"] is False
+        assert_measurement(report["evidence"], recorded[name]["evidence"])
+        step = base64.b64decode(arguments[name]["step_base64"])
+        assert report["step_sha256"] == hashlib.sha256(step).hexdigest()
+        saved = fixture_result(await rust.call_tool(name, arguments[name] | {"archive": True}), False)
+        assert saved["created"] is True and saved["report"] == report
+        again = fixture_result(await rust.call_tool(name, arguments[name] | {"archive": True}), False)
+        assert again["created"] is False and again["revision"] == saved["revision"]
+        loaded = fixture_result(await rust.call_tool(
+            "project_task_get", {"revision": saved["revision"], "include_step": True}), False)
+        assert base64.b64decode(loaded["step_base64"]) == step and loaded["report"] == report
+        assert "step_base64" not in fixture_result(await rust.call_tool(
+            "project_task_get", {"revision": saved["revision"]}), False)
+
+        # Mounts: a new folder per study, the clearance statuses and distances of Python's.
+        name = "project_task_mount_supplied_yoke"
+        before = len(list(output.iterdir()))
+        # Python's own refusals: this project has no drivetrain to read an envelope or arms from.
+        refused = await rust.call_tool(name, arguments[name] | {"chainring_id": "chainring.main"})
+        assert fixture_result(refused, True) == "The requested chainring has no declared outer envelope."
+        refused = await rust.call_tool(name, arguments[name] | {"check_crank_sweep": True})
+        assert fixture_result(refused, True) == "A crank arm clearance check requires an installed drivetrain."
+        assert len(list(output.iterdir())) == before
+        # A project with a drivetrain: the chainring, crank arms and their sweeps, as Python reports them.
+        cases = load(ROOT / fixtures[name]["reference"])["cases"]
+        for case in ("yoke_drivetrain_overlap", "yoke_drivetrain_separated"):
+            inputs = cases[case]["inputs"]
+            call = {"document": inputs["document_json"], "parameters": inputs["parameters"],
+                    "target": inputs["target"], "step_base64": arguments[name]["step_base64"],
+                    **{key: inputs[key] for key in
+                       ("chainring_id", "check_crank_arms", "check_crank_sweep", "check_chainstay_crank_sweep")}}
+            result = fixture_result(await rust.call_tool(name, call), False)
+            read_study(result, output, {"reference.step", "reference-report.json"})
+            ours, theirs = (drivetrain_reports(item) for item in (result["evidence"], cases[case]["python"]["evidence"]))
+            assert ours.keys() == theirs.keys()
+            for label in ours:
+                assert_clearance(ours[label], theirs[label], (case, label))
+            # The crank arms are the drivetrain bodies of the study; the envelope names are fixed.
+            for side in ("left", "right"):
+                assert result["evidence"]["crank_arm_clearance"]["sides"][side]["envelope_body"] == f"drivetrain_crank_{side}"
+        before = len(list(output.iterdir()))
+        result = fixture_result(await rust.call_tool(name, arguments[name]), False)
+        read_study(result, output, {"reference.step", "reference-report.json"})
+        near(result["matrix_row_major_3x4"], recorded[name]["matrix_row_major_3x4"], absolute=1e-6)
+        assert_measurement(result["measurement"], recorded[name]["measurement"])
+        for key in ("original_bodies", "reference_bodies", "step_reopened"):
+            assert result["evidence"][key] == recorded[name]["evidence"][key], key
+        assert_clearances(result["evidence"], recorded[name]["evidence"])
+        tire = result["evidence"]["rear_tire_clearance"]
+        # Python's external names: the tire body, and the body named in the study STEP.
+        assert (tire["envelope_body"], tire["reference_body"]) == ("wheel_rear_tire", "Supplied_yoke_reference")
+        assert b"Supplied_yoke_reference" in (Path(result["step"])).read_bytes()
+
+        name = "project_task_mount_supplied_accessory"
+        result = fixture_result(await rust.call_tool(name, arguments[name]), False)
+        folder = read_study(result, output, {"reference.step", "reference-report.json", "source.step"})
+        assert (folder / "source.step").read_bytes() == base64.b64decode(arguments[name]["step_base64"])
+        near(result["matrix_row_major_3x4"], recorded[name]["matrix_row_major_3x4"], absolute=1e-6)
+        assert_measurement(result["measurement"], recorded[name]["measurement"])
+        assert_clearances(result["evidence"], recorded[name]["evidence"])
+        assert result["evidence"]["boss_cylinder_clearance"]["reference_body"] == "Supplied_cage_reference"
+        refused = await rust.call_tool(name, arguments[name] | {"capsule_check": arguments[name]["corridor_check"]})
+        assert "either the cylindrical or capsule" in fixture_result(refused, True)
+
+        name = "project_task_mount_catalog_reference"
+        result = fixture_result(await rust.call_tool(name, arguments[name]), False)
+        read_study(result, output, {"reference.step", "reference-report.json", "LICENSE.txt"})
+        near(result["matrix_row_major_3x4"], recorded[name]["matrix_row_major_3x4"], absolute=1e-6)
+        near(result["target_point_mm"], recorded[name]["target_point_mm"], absolute=1e-6)
+        for key in ("original_bodies", "reference_bodies", "step_reopened"):
+            assert result["evidence"][key] == recorded[name]["evidence"][key], key
+        assert result["target"] == "rear_axle_left"
+        refused = await rust.call_tool(name, arguments[name] | {"component_id": "unknown"})
+        assert "Unknown bundled asset" in fixture_result(refused, True)
+        # Each study went to its own folder; the failures left nothing behind.
+        assert len(list(output.iterdir())) == before + 3
+
+        # Sections read a build folder of the native build tools, inside an allowed directory.
+        spec = resolve_arguments(fixtures["tube_interior_check"]["bundle_spec"])
+        built = fixture_result(await rust.call_tool("frame_build", {"spec": spec}), False)
+        bundle = built["directory"]
+        witnesses = recorded["tube_interior_check"]["witnesses"]
+        one = fixture_result(await rust.call_tool(
+            "tube_interior_check", arguments["tube_interior_check"] | {"bundle": bundle}), False)
+        expected = next(w for w in witnesses if w["fraction"] == 0.25)
+        assert (one["body"], one["fraction"]) == (expected["body"], expected["fraction"])
+        near(one["station_mm"], expected["station_mm"], absolute=1e-6)
+        near(one["center_mm"], expected["center_mm"], absolute=1e-6)
+        assert one["step"]["passed"] is True and "native" not in one
+        for half in ("left", "right"):
+            near(one["step"][half]["wall_mm"], expected["step"][half]["wall_mm"], absolute=1e-6)
+            near(one["step"][half]["analytic_section_area_mm2"],
+                 expected["step"][half]["analytic_section_area_mm2"], absolute=1e-6)
+        many = fixture_result(await rust.call_tool(
+            "tube_interior_check_stations", arguments["tube_interior_check_stations"] | {"bundle": bundle}), False)
+        assert many["body"] == "top_tube"
+        assert [row["status"] for row in many["stations"]] == ["verified"] * 3
+        for row, expected in zip(many["stations"], witnesses):
+            near(row["witness"]["station_mm"], expected["station_mm"], absolute=1e-6)
+        # A tapered seat tube, whose wall also changes along its length, reads like Python's.
+        seat = load(ROOT / fixtures["tube_interior_check"]["reference"])["cases"]["tube_interior_seat"]
+        built = fixture_result(await rust.call_tool("frame_build", {"spec": seat["inputs"]["spec"]}), False)
+        result = fixture_result(await rust.call_tool(
+            "tube_interior_check", {"bundle": built["directory"], "role": "seat_tube", "fraction": 0.5}), False)
+        expected = next(w for w in seat["python"]["witnesses"] if w["fraction"] == 0.5)
+        assert result["body"] == expected["body"] == "seat_tube_CUSTOM"
+        near(result["station_mm"], expected["station_mm"], absolute=1e-6)
+        for half in ("left", "right"):
+            near(result["step"][half]["wall_mm"], expected["step"][half]["wall_mm"], absolute=1e-6)
+        # A bundle outside the allowed directories or not written by the native tools is refused.
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        refused = await rust.call_tool("tube_interior_check", {"bundle": str(outside), "role": "top_tube"})
+        assert "outside the allowed directories" in fixture_result(refused, True)
+        refused = await rust.call_tool("tube_interior_check", {"bundle": str(output), "role": "top_tube"})
+        assert "Invalid or incompatible CAD bundle" in fixture_result(refused, True)
+
+
+@pytest.mark.asyncio
+async def test_python_and_rust_stdio_match_parity_fixtures(binaries, tmp_path):
+    paths = sorted(path for path in PARITY.glob("*/*.json")
+                   if path.parent.name not in {"inputs", BRAKE_TARGET, CAD_TARGET, CAD_JOBS, CAD_TASKS})
+    cad, jobs, tasks = cad_tools(CAD_TARGET), cad_tools(CAD_JOBS), cad_tools(CAD_TASKS)
+    failures = []
+    python_presets, rust_presets = tmp_path / "python", tmp_path / "rust"
+    python_presets.mkdir()
+    rust_presets.mkdir()
+    async with python_session(binaries, python_presets) as python, rust_session(binaries, rust_presets) as rust:
+        preset = load(ROOT / "examples/import-presets/geometry-table-v1.json")
+        seeded = [preset_save_result(await server.call_tool("import_preset_save", {"preset": preset}))
+                  for server in (python, rust)]
+        assert seeded[0] == seeded[1]
+        assert seeded[0]["created"] is True
+        expected = {tool.name: tool for tool in (await python.list_tools()).tools}
+        actual = {tool.name: tool for tool in (await rust.list_tools()).tools}
+        assert RUST_PARTS_TOOLS <= actual.keys(), "Missing Rust parts tools"
+        ledger = load(PARITY / "ledger.json")
+        excluded = {
+            name for name, entry in ledger.items()
+            if (entry["decision"], entry["status"], entry["target"]) != ("port", "done", name)
+        }
+        shared = (expected.keys() & actual.keys()) - excluded
+        assert shared - cad - jobs - tasks <= {path.parent.name for path in paths}, "Missing shared-tool fixtures"
+        for name in sorted(shared):
+            assert_shared_schema(actual[name], expected[name], cad_build=name in cad, cad_job=name in jobs,
+                                 cad_task=name in tasks)
+
+        for path in paths:
+            fixture = load(path)
+            name = path.parent.name
+            if fixture["mode"] == "distinct_error":
+                assert ledger[name]["refusal_parity"] == fixture["mode"]
+            arguments = resolve_arguments(fixture["arguments"])
+            rust_name = fixture.get("rust_tool", name)
+            rust_arguments = (
+                resolve_arguments(fixture["rust_arguments"])
+                if "rust_arguments" in fixture else arguments
+            )
+            py_result = await python.call_tool(name, arguments)
+            rs_result = await rust.call_tool(rust_name, rust_arguments)
+            try:
+                expected_error = fixture.get("error", False)
+                # Each live server uses an isolated store. Compare the filename
+                # and the response fields while allowing different store paths.
+                decode = preset_save_result if name == "import_preset_save" and not expected_error else (
+                    lambda result: fixture_result(result, expected_error)
+                )
+                assert_fixture_parity(decode(rs_result), decode(py_result), fixture)
+            except AssertionError as error:
+                failures.append(f"{path.relative_to(PARITY)}: {str(error)[:800]}")
+    assert not failures, "\n".join(failures)
+
+
+@pytest.mark.asyncio
+async def test_brake_mount_check_matches_live_tools_and_frozen_fixtures(binaries):
+    paths = sorted((PARITY / BRAKE_TARGET).glob("*.json"))
+    cases = [(path.name, load(path)) for path in paths]
+    checks = {fixture["python_tool"] for _, fixture in cases}
+    decoded = {label for label, fixture in cases if fixture.get("fastmcp_decodes")}
+    assert decoded
+
+    async with python_session(binaries) as python, rust_session(binaries) as rust:
+        tools = {tool.name: tool for tool in (await rust.list_tools()).tools}
+        assert not checks & tools.keys()
+        schema = tools[BRAKE_TARGET].inputSchema
+        assert set(schema["properties"]) == set(schema["required"]) == {"check", "inputs"}
+        assert set(schema["properties"]["check"]["enum"]) == checks
+        assert schema["properties"]["inputs"]["type"] == "object"
+        for args in ({"check": "unknown", "inputs": {}}, {"check": min(checks)},
+                     {"check": min(checks), "inputs": []}):
+            assert (await rust.call_tool(BRAKE_TARGET, args)).isError
+
+        wrapped = load(PARITY / BRAKE_TARGET / "brake_bolt_projection_check__bolt_json_string_object_decoded.json")
+        raw = await rust.call_tool(BRAKE_TARGET, {
+            "check": wrapped["python_tool"], "inputs": json.dumps(wrapped["arguments"]),
+        })
+        assert fixture_result(raw, False) == wrapped["expected"]
+
+        for label, fixture in cases:
+            name, args = fixture["python_tool"], fixture["arguments"]
+            error = "expected_error" in fixture
+            expected = fixture["expected_error"] if error else fixture["expected"]
+            # Send the raw MCP arguments, including the JSON strings in flagged
+            # fixtures. Both servers must decode these at their transport layer.
+            result = await rust.call_tool(BRAKE_TARGET, {"check": name, "inputs": args})
+            actual = fixture_result(result, error)
+            assert_shape(actual, expected)
+            assert actual == expected, label
+            if fixture.get("requires_python") == "3.12" and sys.version_info < (3, 12):
+                continue
+            reference = fixture_result(await python.call_tool(name, args), error)
+            assert_shape(reference, expected)
+            assert reference == expected, label
+
+
+@pytest.mark.asyncio
+async def test_csv_row_requires_a_json_integer(binaries):
+    fixture = load(PARITY / "geometry_import_csv" / "select-second-row.json")
+    arguments = resolve_arguments(fixture["arguments"])
+    arguments["row"] = "0"
+    async with rust_session(binaries) as rust:
+        refused = await rust.call_tool("geometry_import_csv", arguments)
+        assert fixture_result(refused, True) == "BikeCraft tool failed. Check the inputs or local server log and retry."
+
+
+@pytest.mark.asyncio
+async def test_archive_workflow_matches_python_contract_and_payloads(binaries, tmp_path):
+    roots = [tmp_path / "python", tmp_path / "rust"]
+    for root in roots:
+        root.mkdir()
+    async with AsyncExitStack() as stack:
+        python = await stack.enter_async_context(python_session(binaries, roots[0]))
+        rust = await stack.enter_async_context(rust_session(binaries, roots[1]))
+        frame = load(FIXTURES / "core_contract" / "v1" / "road.json")
+        assembly = load(PARITY / "inputs" / "task-cage-assembly.json")
+        results = []
+        for server in (python, rust):
+            async def call(tool, **args):
+                return fixture_result(await server.call_tool(tool, args), False)
+
+            first = await call("project_archive_save", document=frame, note=" First revision ")
+            assert first["created"] is True
+            assert await call("project_archive_save", document=frame, note="Ignored") == {
+                "entry": first["entry"], "created": False,
+            }
+            second_doc = json.loads(json.dumps(frame))
+            second_doc["geometry"]["reach"] += 1
+            second = await call("project_archive_save", document=second_doc)
+            assert second["created"] is True
+            page = await call("project_archive_list", query=first["entry"]["name"].upper(), limit=1)
+            assert page["entries"] == [second["entry"]]
+            assert page["next_before"] == 2
+            older = await call("project_archive_list", before=page["next_before"])
+            assert older == {"entries": [first["entry"]], "next_before": None}
+            opened = await call("project_archive_get", revision=first["entry"]["revision"])
+            assert opened["entry"] == first["entry"]
+            assert first["entry"]["changes"] is None
+            assert second["entry"]["changes"]["against"] == first["entry"]["revision"]
+
+            for item in (first["entry"], second["entry"]):
+                assert len(item["revision"]) == 64 and len(bytes.fromhex(item["revision"])) == 32
+                assert datetime.fromisoformat(item["archived_at"]).utcoffset() == timedelta(0)
+            for item in (first["entry"], second["entry"]):
+                item.pop("revision")
+                item.pop("archived_at")
+            second["entry"]["changes"].pop("against")
+
+            args = dict(document=assembly, parameters={"mount_id": "cage"}, context={"decisions": [" Check alignment "]})
+            report = (await call("project_task_check_cage", **args))["report"]
+            saved = await call("project_task_check_cage", **args, archive=True)
+            assert saved["created"] is True and saved["report"] == report
+            assert (await call("project_task_check_cage", **args, archive=True))["created"] is False
+            loaded = await call("project_task_get", revision=saved["revision"], include_step=True)
+            assert loaded == {"revision": saved["revision"], "report": report}
+            assert len(saved["revision"]) == 64 and len(bytes.fromhex(saved["revision"])) == 32
+            assert report["evidence"]["status"] == "passed"
+            results.append((first, second, opened["document"], report))
+        for py, rs in zip(*results):
+            assert_shape(rs, py)
+            assert_parity(rs, py)
+        # A retired multi-user database makes a neighbouring single-user archive misleading.
+        for server, root in zip((python, rust), roots, strict=True):
+            marker = root / "studio-multiuser.sqlite"
+            marker.touch()
+            existing = {path.name for path in root.iterdir()}
+            for name, arguments in (
+                ("project_archive_list", {}),
+                ("project_archive_get", {"revision": "0" * 64}),
+                ("project_archive_save", {"document": frame}),
+            ):
+                refused = await server.call_tool(name, arguments)
+                assert marker.name in fixture_result(refused, True), name
+            assert {path.name for path in root.iterdir()} == existing
+
+
+@pytest.mark.asyncio
+async def test_offline_shares_open_across_both_servers(binaries, tmp_path):
+    export = "project_share_export"
+    open_share = "project_share_open"
+    fixture = load(PARITY / export / "road.json")
+    arguments = resolve_arguments(fixture["arguments"])
+    rust = session(binaries[0], ["mcp"], {**os.environ, "BIKECRAFT_DATA_DIR": str(tmp_path)})
+    async with python_session(binaries, tmp_path) as python, rust as rust_server:
+        # Rust uses its default read-only mode for both share calls.
+        opened = []
+        keys = set()
+        for sender, receiver in ((python, rust_server), (rust_server, python)):
+            sealed = fixture_result(await sender.call_tool(export, arguments), False)
+            repeated = fixture_result(await sender.call_tool(export, arguments), False)
+            assert set(sealed) == {"file_base64", "key"}
+            keys.update((sealed["key"], repeated["key"]))
+            raw = base64.b64decode(sealed["file_base64"], validate=True)
+            assert raw.startswith(b"BikeCraft share v1\n")
+            assert len(sealed["key"]) == 43
+            opened.append(fixture_result(await receiver.call_tool(open_share, sealed), False))
+            tampered = raw[:-1] + bytes([raw[-1] ^ 1])
+            for modified in ({"key": repeated["key"]},
+                             {"file_base64": base64.b64encode(tampered).decode("ascii")}):
+                error = await receiver.call_tool(open_share, sealed | modified)
+                assert fixture_result(error, True) == "Chiave errata o file di condivisione alterato."
+    assert len(keys) == 4
+    assert_shape(*opened)
+    assert_parity(*opened)
+    for result in opened:
+        assert result["document"]["geometry"]["reach"] == arguments["document"]["geometry"]["reach"]
+    assert not list(tmp_path.iterdir()), "The share calls wrote local files"
 
 
 @pytest.mark.asyncio
@@ -268,13 +1315,11 @@ async def test_shared_tools_match_the_python_stdio_golden(binaries):
         expected = {tool.name: tool for tool in (await python.list_tools()).tools}
         actual = {tool.name: tool for tool in (await rust.list_tools()).tools}
         cases, extra = await golden_cases(python)
-        assert actual.keys() == cases.keys() | RUST_PARTS_TOOLS
+        assert cases.keys() | RUST_PARTS_TOOLS <= actual.keys()
         for name in cases:
             tool = actual[name]
             reference = expected[name]
-            schema = tool.model_dump(exclude={"description"})
-            assert schema == reference.model_dump(exclude={"description"}), name
-            assert cleandoc(tool.description) == cleandoc(reference.description), name
+            assert_shared_schema(tool, reference)
         document_schema = Draft202012Validator(actual["project_geometry"].inputSchema)
         for name, arguments in [*cases.items(), *extra]:
             py_result = await python.call_tool(name, arguments)
@@ -1251,7 +2296,7 @@ def test_alternate_catalog_invalid_ids_and_provenance_rejected_by_both(label, mu
 
 def test_size_run_cli_replays_the_same_preview_and_apply(tmp_path, binaries):
     request = tmp_path / "request.json"
-    payload = {"document": core_fixture("road"), "action": "preview",
+    payload = {"document": load(FIXTURES / "core_contract/v1/road.json"), "action": "preview",
                "rules": {"base": "L", "source": "endurance_road", "height": 1756, "height_step": 50}}
     for action in ("preview", "apply"):
         payload["action"] = action

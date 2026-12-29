@@ -1,0 +1,37 @@
+{
+  "arguments": {
+    "content_base64": "SVNPLTEwMzAzLTIxO0hFQURFUjtGSUxFX1NDSEVNQSgoJ0FQMjQyJykpO0VORFNFQztEQVRBOyMxPShMRU5HVEhfVU5JVCgpTkFNRURfVU5JVCgqKUNPTlZFUlNJT05fQkFTRURfVU5JVCgnSU5DSCcsIzMpKTsjMj0oR0VPTUVUUklDX1JFUFJFU0VOVEFUSU9OX0NPTlRFWFQoMylHTE9CQUxfVU5JVF9BU1NJR05FRF9DT05URVhUKCgjMSkpUkVQUkVTRU5UQVRJT05fQ09OVEVYVCgnJywnJykpO0VORFNFQztFTkQtSVNPLTEwMzAzLTIxOw==",
+    "metadata": {
+      "sha256": "2d46e3ef61decb8fc6a5ed26467049f75d692c5548f784bcccca349ae9b74e4f",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "fixture",
+      "attribution": "BikeCraft generic test fixture",
+      "datum": {
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "x_axis": [
+          1,
+          0,
+          0
+        ],
+        "y_axis": [
+          0,
+          1,
+          0
+        ],
+        "z_axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "STEP length unit is missing, ambiguous or not SI millimetres"
+}

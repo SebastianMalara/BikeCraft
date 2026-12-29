@@ -1304,13 +1304,6 @@ Sotto il disegno restano la didascalia, le quote principali e le quote a terra. 
 | `frame-evidence-dialog` | `frame-evidence-save` | Salva fonti | A | — | — |
 | `encrypted-share-dialog` | `share-export` | Scarica copia cifrata | A | — | — |
 | `encrypted-share-dialog` | `share-export-key` | Chiave da inviare separatamente | A | — | — |
-| `encrypted-share-dialog` | `sharedArchive.title` | Archivio condiviso | A | — | — |
-| `encrypted-share-dialog` | `shared-archive-token` | Token dell’archivio | A | — | — |
-| `encrypted-share-dialog` | `shared-archive-query` | Cerca per titolo | A | — | — |
-| `encrypted-share-dialog` | `shared-archive-search` | Cerca | A | — | — |
-| `encrypted-share-dialog` | `shared-archive-results` | Copie trovate | A | — | — |
-| `encrypted-share-dialog` | `shared-archive-key` | Chiave ricevuta separatamente | A | — | — |
-| `encrypted-share-dialog` | `shared-archive-open` | Apri copia selezionata | A | — | — |
 | `encrypted-share-dialog` | `share-file` | File cifrato | A | — | — |
 | `encrypted-share-dialog` | `share-import-key` | Chiave ricevuta separatamente | A | — | — |
 | `encrypted-share-dialog` | `share-import` | Apri copia cifrata | A | — | — |
@@ -1319,21 +1312,6 @@ Sotto il disegno restano la didascalia, le quote principali e le quote a terra. 
 | `project-archive-dialog` | `archive-query` | Cerca per nome | A | — | — |
 | `project-archive-dialog` | `archive.search` | Cerca | A | — | — |
 | `project-archive-dialog` | `archive-more` | Mostra altre revisioni | A | — | — |
-| `project-archive-dialog` | `publicArchive.title` | Archivio pubblico | A | — | — |
-| `project-archive-dialog` | `archive-public-query` | Cerca per titolo | A | — | — |
-| `project-archive-dialog` | `archive-public-search` | Cerca | A | — | — |
-| `project-archive-dialog` | `archive-public-results` | Progetti trovati | A | — | — |
-| `project-archive-dialog` | `archive-public-open` | Apri progetto selezionato | A | — | — |
-| `project-archive-dialog` | `publicManage.title` | Gestione del proprietario | A | — | — |
-| `project-archive-dialog` | `archive-public-owner` | Token proprietario | A | — | — |
-| `project-archive-dialog` | `archive-public-title` | Titolo pubblico | A | — | — |
-| `project-archive-dialog` | `archive-public-review` | Rivedi progetto corrente | A | — | — |
-| `project-archive-dialog` | `archive-public-document` | Contenuto completo da pubblicare | A | — | — |
-| `project-archive-dialog` | `archive-public-reviewed` | Ho controllato il contenuto completo | A | — | — |
-| `project-archive-dialog` | `archive-public-confirm` | Digita PUBLIC per confermare la pubblicazione in chiaro | A | — | — |
-| `project-archive-dialog` | `archive-public-publish` | Pubblica progetto | A | — | — |
-| `project-archive-dialog` | `archive-public-url` | Indirizzo pubblico | A | — | — |
-| `project-archive-dialog` | `archive-public-unpublish` | Rimuovi progetto pubblico selezionato | A | — | — |
 | `project-archive-dialog` | `archive-close` | Chiudi | A | — | — |
 | `project-templates-dialog` | `template-file` | Apri un template JSON | A | — | — |
 | `project-templates-dialog` | `template.create` | Crea un template dal progetto | A | — | — |

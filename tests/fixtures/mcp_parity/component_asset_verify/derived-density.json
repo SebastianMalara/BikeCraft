@@ -1,0 +1,68 @@
+{
+  "arguments": {
+    "content_base64": "SVNPLTEwMzAzLTIxO0hFQURFUjtGSUxFX1NDSEVNQSgoJ0FQMjQyJykpO0VORFNFQztEQVRBOyMxPShMRU5HVEhfVU5JVCgpTkFNRURfVU5JVCgqKVNJX1VOSVQoLk1JTExJLiwuTUVUUkUuKSk7IzM9KExFTkdUSF9VTklUKClOQU1FRF9VTklUKCopU0lfVU5JVCgkLC5NRVRSRS4pKTsjND0oTUFTU19VTklUKClOQU1FRF9VTklUKCopU0lfVU5JVCguS0lMTy4sLkdSQU0uKSk7IzU9REVSSVZFRF9VTklUX0VMRU1FTlQoIzMsLTMuKTsjNj1ERVJJVkVEX1VOSVRfRUxFTUVOVCgjNCwxLik7Izc9REVSSVZFRF9VTklUKCgjNSwjNikpOyM4PU1FQVNVUkVfUkVQUkVTRU5UQVRJT05fSVRFTSgnZGVuc2l0eSBtZWFzdXJlJyxQT1NJVElWRV9SQVRJT19NRUFTVVJFKDc4NTAuKSwjNyk7IzI9KEdFT01FVFJJQ19SRVBSRVNFTlRBVElPTl9DT05URVhUKDMpR0xPQkFMX1VOSVRfQVNTSUdORURfQ09OVEVYVCgoIzEpKVJFUFJFU0VOVEFUSU9OX0NPTlRFWFQoJycsJycpKTtFTkRTRUM7RU5ELUlTTy0xMDMwMy0yMTs=",
+    "metadata": {
+      "sha256": "1647a326f8bd7f27614c889094d75f14f49c265dec190a14620d9f3602b1522b",
+      "unit": "mm",
+      "license_id": "CC0-1.0",
+      "rights_source_id": "fixture",
+      "attribution": "BikeCraft generic test fixture",
+      "datum": {
+        "origin_mm": [
+          0,
+          0,
+          0
+        ],
+        "x_axis": [
+          1,
+          0,
+          0
+        ],
+        "y_axis": [
+          0,
+          1,
+          0
+        ],
+        "z_axis": [
+          0,
+          0,
+          1
+        ]
+      }
+    }
+  },
+  "mode": "exact",
+  "expected": {
+    "sha256": "1647a326f8bd7f27614c889094d75f14f49c265dec190a14620d9f3602b1522b",
+    "bytes": 512,
+    "unit": "mm",
+    "license_id": "CC0-1.0",
+    "rights_source_id": "fixture",
+    "attribution": "BikeCraft generic test fixture",
+    "datum": {
+      "origin_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "x_axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "y_axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "z_axis": [
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "geometry_verified": false,
+    "rights_verified": false,
+    "scope": "Byte hash, declared metadata and unambiguous STEP unit only; CAD geometry and rights not independently verified."
+  }
+}

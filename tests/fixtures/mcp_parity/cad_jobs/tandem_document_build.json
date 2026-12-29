@@ -1,0 +1,11 @@
+{
+  "python_tool": "tandem_document_build",
+  "rust_tool": "tandem_document_build",
+  "mode": "tolerance",
+  "arguments": {
+    "study": {
+      "$file": "examples/tandem-study-document.json"
+    }
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_build/tandem_build.python.json"
+}

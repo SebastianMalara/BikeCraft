@@ -3,8 +3,81 @@ use serde_json::{json, Value};
 use crate::{
     catalog,
     engine::{Engine, ToolResult},
-    registry::{Adapter, Arguments},
+    registry::{Adapter, Arguments, INVALID_ARGUMENTS},
 };
+
+pub(crate) fn beam(engine: &Engine, operation: &str, payload: Arguments) -> Result<Value, String> {
+    let mut result =
+        engine.run_mapped(operation, payload, |error| match error["code"].as_str() {
+            Some("validation_error") if error["path"] == "/payload/beam" => {
+                Some(error["message"].as_str().unwrap_or(INVALID_ARGUMENTS))
+            }
+            Some("studio_invalid_input") => Some(INVALID_ARGUMENTS),
+            _ => None,
+        })?;
+    Ok(match operation {
+        "beam.document.load" => result["study"].take(),
+        "beam.compile" => result["beam"].take(),
+        _ => result,
+    })
+}
+
+pub(crate) fn component_catalog(
+    engine: &Engine,
+    operation: &str,
+    payload: Arguments,
+) -> Result<Value, String> {
+    engine.run_mapped(operation, payload, |error| {
+        // These input paths use fixed catalog diagnostics. Other errors may include documents or IDs.
+        (error["code"] == "validation_error"
+            && matches!(
+                error["path"].as_str(),
+                Some(
+                    "/payload/slot"
+                        | "/payload/snapshot/id"
+                        | "/payload/snapshot/parameters"
+                        | "/payload/gear_rows"
+                )
+            ))
+        .then(|| error["message"].as_str().unwrap_or(INVALID_ARGUMENTS))
+    })
+}
+
+pub(crate) fn study_document(
+    engine: &Engine,
+    name: &str,
+    operation: &str,
+    mut payload: Arguments,
+) -> Result<Value, String> {
+    let (kind, action) = name.split_once("_document_").ok_or(INVALID_ARGUMENTS)?;
+    match action {
+        "apply_battery" => payload.insert("slot".into(), json!("battery")),
+        "apply_housing" => payload.insert("slot".into(), json!("power_housing")),
+        _ => payload.insert("kind".into(), json!(kind)),
+    };
+    engine.run_mapped(operation, payload, |error| match error["code"].as_str() {
+        // Only the study validator's fixed public messages can reach the client.
+        Some("study_document_rejected") => {
+            Some(error["message"].as_str().unwrap_or(INVALID_ARGUMENTS))
+        }
+        Some("study_document_invalid") => Some(INVALID_ARGUMENTS),
+        _ => None,
+    })
+}
+
+pub(crate) fn frame_graph(
+    engine: &Engine,
+    operation: &str,
+    payload: Arguments,
+) -> Result<Value, String> {
+    engine.run_mapped(operation, payload, |error| {
+        if error["code"] == "frame_graph_refused" {
+            error["message"].as_str()
+        } else {
+            None
+        }
+    })
+}
 
 pub fn call(
     engine: &Engine,
@@ -14,10 +87,35 @@ pub fn call(
     mut args: Arguments,
 ) -> ToolResult {
     match adapter {
-        Adapter::Parts => unreachable!("parts tools are handled by the registry"),
+        Adapter::Parts
+        | Adapter::BrakeEvidence
+        | Adapter::Beam
+        | Adapter::StudyDocument
+        | Adapter::ComponentCatalog
+        | Adapter::FrameGraph
+        | Adapter::Import
+        | Adapter::CadJob
+        | Adapter::CadTask
+        | Adapter::ProjectArchive => {
+            unreachable!("tool is handled by the registry")
+        }
         Adapter::Direct => engine.run(operation, args),
+        Adapter::CadBuild => crate::cad_build::call(engine, name, args),
+        Adapter::ProjectShare => crate::project_share::call(engine, name, args),
         Adapter::Envelope => Ok(engine.execute(&take(&mut args, "request"))),
         Adapter::Catalog => catalog::call(engine, name, operation, &args),
+        Adapter::AssetVerify => {
+            use bikecraft_host::asset_verify::{verify_asset_bytes, AssetError};
+            let data = catalog::supplied_bytes(
+                args["content_base64"]
+                    .as_str()
+                    .expect("validated base64 field"),
+            )?;
+            verify_asset_bytes(&data, &args["metadata"], false).map_err(|error| match error {
+                AssetError::InvalidMetadata => INVALID_ARGUMENTS,
+                AssetError::InvalidAsset(message) => message,
+            })
+        }
         Adapter::RenameDocument => {
             let from = if name == "spec_normalize" {
                 "payload"

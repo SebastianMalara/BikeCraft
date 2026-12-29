@@ -1,0 +1,41 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "image_size_px": [
+      1000,
+      500
+    ],
+    "source_points_px": [
+      [
+        0,
+        0
+      ],
+      [
+        500,
+        0
+      ]
+    ],
+    "target_points_mm": [
+      [
+        0,
+        0
+      ],
+      [
+        1000,
+        0
+      ]
+    ]
+  },
+  "expected": {
+    "matrix_svg": [
+      2.0,
+      0.0,
+      -0.0,
+      2.0,
+      0.0,
+      -0.0
+    ],
+    "scale_mm_per_px": 2.0,
+    "rotation_svg_deg": 0.0
+  }
+}

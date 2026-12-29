@@ -1,0 +1,6252 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "mounts": [
+      {
+        "id": "test",
+        "tube": "seat_tube"
+      },
+      {
+        "id": "shifters",
+        "equipment": "bosses",
+        "trunnions": {
+          "routing": "stops"
+        },
+        "placement": {
+          "reference": "joint",
+          "joint": "down_head_joint",
+          "offset_mm": -120,
+          "angle_deg": 90
+        }
+      }
+    ]
+  },
+  "expected": {
+    "document": {
+      "assembly_version": 1,
+      "frame": {
+        "schema_version": 1,
+        "units": {
+          "length": "mm",
+          "angle": "deg"
+        },
+        "conventions": {
+          "coordinates": "bb_origin_x_forward_y_left_z_up",
+          "seat_angle_reference": "bb_to_seat_top_chord"
+        },
+        "geometry": {
+          "name": "Gravel",
+          "reach": 395.0,
+          "stack": 590.0,
+          "head_angle": 71.0,
+          "head_length": 150.0,
+          "seat_angle": 73.0,
+          "seat_length": 490.0,
+          "chainstay": 435.0,
+          "bb_drop": 75.0,
+          "rear_old": 142.0,
+          "bb_width": 68.0,
+          "bb_od": 40.0,
+          "bb_bore": null,
+          "chainstay_layout": "tubular",
+          "head_od": 52.0,
+          "head_id": 44.0,
+          "seat_od": 28.6,
+          "seat_wall": 0.8,
+          "seat_bend_height": 130.0,
+          "seat_bend_offset": 0.0,
+          "seat_joint_inset": 40.0,
+          "top_joint_inset": 25.0,
+          "down_joint_inset": 35.0,
+          "fork_length": 400.0,
+          "fork_offset": 50.0,
+          "lower_headset_stack": 12.0,
+          "front_bsd": 622.0,
+          "front_tire_height": 42.0,
+          "rear_bsd": 622.0,
+          "rear_tire_height": 42.0,
+          "rear_tire_width": 42.0,
+          "top_tube": {
+            "code": "ZONL12670",
+            "trim_start": 15.0,
+            "reverse": false
+          },
+          "down_tube": {
+            "code": "ZONA12750",
+            "trim_start": 10.0,
+            "reverse": false
+          },
+          "source_id": "user-project"
+        },
+        "constraints": {
+          "mode": "reach_stack",
+          "locked_fields": [],
+          "frame_locked": false,
+          "rear_mode": "chainstay",
+          "bb_mode": "bb_drop"
+        },
+        "evidence": {
+          "name": {
+            "basis": "assumed",
+            "reference": null,
+            "note": ""
+          },
+          "reach": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_angle": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_drop": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_old": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "bb_bore": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "chainstay_layout": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "head_id": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_od": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_wall": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "seat_bend_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_length": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "fork_offset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "lower_headset_stack": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "front_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_bsd": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_height": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "rear_tire_width": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "top_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "down_tube": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Illustrative starting value; not a measured dimension."
+          },
+          "source_id": {
+            "basis": "declared",
+            "reference": null,
+            "note": "Created as a new project."
+          },
+          "seat_joint_inset": {
+            "basis": "assumed",
+            "reference": null,
+            "note": "Demonstration default; not a measured dimension."
+          }
+        },
+        "origin_format": "native_v1"
+      },
+      "wheels": {
+        "front": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 100.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        },
+        "rear": {
+          "tire_label": "Generic assumed tire",
+          "tire_bsd_mm": 622.0,
+          "tire_height_mm": 42.0,
+          "tire_width_mm": 42.0,
+          "tire_basis": "assumed",
+          "measurement_reference": null,
+          "rim_bsd_mm": 622.0,
+          "rim_internal_width_mm": 19.0,
+          "rim_width_mm": 23.0,
+          "rim_depth_mm": 10.0,
+          "hub_old_mm": 142.0,
+          "hub_diameter_mm": 25.0,
+          "axle_diameter_mm": 10.0
+        }
+      },
+      "front_end": {
+        "steerer_diameter_mm": 28.6,
+        "stem_steerer_clamp_diameter_mm": 28.6,
+        "upper_headset_stack_mm": 10.0,
+        "spacer_stack_mm": 20.0,
+        "stem_clamp_height_mm": 40.0,
+        "stem_length_mm": 80.0,
+        "stem_angle_deg": 6.0,
+        "stem_bar_clamp_diameter_mm": 31.8,
+        "handlebar_clamp_diameter_mm": 31.8,
+        "handlebar_kind": "drop",
+        "drop_width_mm": 420.0,
+        "drop_reach_mm": 75.0,
+        "drop_depth_mm": 120.0,
+        "drop_flare_deg": 12.0,
+        "drop_tail_mm": 70.0,
+        "handlebar_width_mm": 720.0,
+        "handlebar_sweep_deg": 9.0,
+        "handlebar_rise_mm": 20.0,
+        "fork_blade_diameter_mm": 22.0,
+        "fork_hub_old_mm": 100.0,
+        "fork_axle_diameter_mm": null
+      },
+      "seating": null,
+      "drivetrain": null,
+      "mass_properties": null,
+      "accessories": [
+        {
+          "id": "test",
+          "tube": "seat_tube",
+          "reference": "start",
+          "distance_mm": 130.0,
+          "clock_deg": 90.0,
+          "count": 2,
+          "spacing_mm": 64.0,
+          "boss_diameter_mm": 10.0,
+          "boss_height_mm": 6.0,
+          "equipment": "bottle",
+          "bottle_diameter_mm": 74.0,
+          "bottle_height_mm": 190.0,
+          "bottle_offset_mm": -20.0
+        },
+        {
+          "id": "shifters",
+          "tube": "down_tube",
+          "placement": {
+            "reference": "joint",
+            "offset_mm": -120.0,
+            "joint": "down_head_joint",
+            "around": "angle",
+            "angle_deg": 90.0
+          },
+          "count": 2,
+          "spacing_mm": 64.0,
+          "boss_diameter_mm": 10.0,
+          "boss_height_mm": 6.0,
+          "trunnions": {
+            "style": "flats",
+            "flat_deg": 0.0,
+            "hardware": "",
+            "routing": "stops",
+            "right_stop": "",
+            "left_stop": "",
+            "bar_shifters": false,
+            "lever_length_mm": 0.0,
+            "lever_width_mm": 0.0,
+            "start_deg": 0.0,
+            "end_deg": 0.0,
+            "lock_deg": 0.0
+          },
+          "equipment": "bosses",
+          "bottle_diameter_mm": 74.0,
+          "bottle_height_mm": 190.0,
+          "bottle_offset_mm": -20.0
+        }
+      ]
+    },
+    "accessories": {
+      "mounts": [
+        {
+          "id": "test",
+          "tube_length_mm": 490.0,
+          "bosses": [
+            {
+              "station_mm": 130.0,
+              "base_mm": [
+                -51.68347962422718,
+                8.7562246139035765e-16,
+                120.13870289765944
+              ],
+              "face_mm": [
+                -57.421308160005395,
+                8.7562246139035765e-16,
+                118.38447266932302
+              ],
+              "axis": [
+                -0.9563047559630351,
+                0.0,
+                -0.29237170472273755
+              ],
+              "placement": {
+                "feature_id": "test_boss_1",
+                "host": "seat_tube",
+                "station_mm": 130.0,
+                "surface_mm": [
+                  -51.68347962422718,
+                  8.7562246139035765e-16,
+                  120.13870289765944
+                ],
+                "tangent": [
+                  -0.2923717047227367,
+                  0.0,
+                  0.9563047559630353
+                ],
+                "radial": [
+                  -0.9563047559630351,
+                  0.0,
+                  -0.29237170472273755
+                ],
+                "normal": [
+                  -0.9563047559630353,
+                  0.0,
+                  -0.2923717047227376
+                ],
+                "axis": [
+                  -0.9563047559630351,
+                  0.0,
+                  -0.29237170472273755
+                ],
+                "angle_deg": 180.0,
+                "perimeter_mm": 44.924774946334004,
+                "perimeter_length_mm": 89.84954989266801,
+                "section_kind": "round",
+                "face": null,
+                "reference": {
+                  "kind": "start"
+                }
+              }
+            },
+            {
+              "station_mm": 194.0,
+              "base_mm": [
+                -70.39526872648234,
+                8.756224613903578e-16,
+                181.34220727929375
+              ],
+              "face_mm": [
+                -76.13309726226056,
+                8.756224613903578e-16,
+                179.58797705095733
+              ],
+              "axis": [
+                -0.9563047559630357,
+                0.0,
+                -0.2923717047227365
+              ],
+              "placement": {
+                "feature_id": "test_boss_2",
+                "host": "seat_tube",
+                "station_mm": 194.0,
+                "surface_mm": [
+                  -70.39526872648234,
+                  8.756224613903578e-16,
+                  181.34220727929375
+                ],
+                "tangent": [
+                  -0.29237170472273677,
+                  0.0,
+                  0.9563047559630355
+                ],
+                "radial": [
+                  -0.9563047559630357,
+                  0.0,
+                  -0.2923717047227365
+                ],
+                "normal": [
+                  -0.9563047559630357,
+                  0.0,
+                  -0.2923717047227365
+                ],
+                "axis": [
+                  -0.9563047559630357,
+                  0.0,
+                  -0.2923717047227365
+                ],
+                "angle_deg": 180.0,
+                "perimeter_mm": 44.924774946334004,
+                "perimeter_length_mm": 89.84954989266801,
+                "section_kind": "round",
+                "face": null,
+                "reference": {
+                  "kind": "start"
+                }
+              }
+            }
+          ],
+          "thread": "M5",
+          "bore_mm": 5.0,
+          "tube_hole_mm": 5.0,
+          "preset": null,
+          "equipment_status": "aligned",
+          "max_center_error_mm": 5.859285502108464e-14,
+          "max_axis_error_deg": 6.679164831073386e-14,
+          "primitives": [
+            {
+              "id": "test_boss_1",
+              "mount_id": "test",
+              "kind": "annulus",
+              "center_mm": [
+                -54.552393892116285,
+                8.7562246139035765e-16,
+                119.26158778349122
+              ],
+              "axis": [
+                -0.9563047559630351,
+                0.0,
+                -0.29237170472273755
+              ],
+              "outer_radius_mm": 5.0,
+              "inner_radius_mm": 2.5,
+              "thickness_mm": 6.0
+            },
+            {
+              "id": "test_boss_2",
+              "mount_id": "test",
+              "kind": "annulus",
+              "center_mm": [
+                -73.26418299437145,
+                8.756224613903578e-16,
+                180.46509216512553
+              ],
+              "axis": [
+                -0.9563047559630357,
+                0.0,
+                -0.2923717047227365
+              ],
+              "outer_radius_mm": 5.0,
+              "inner_radius_mm": 2.5,
+              "thickness_mm": 6.0
+            },
+            {
+              "id": "test_rail",
+              "mount_id": "test",
+              "kind": "oriented_box",
+              "center_mm": [
+                -71.20420888367457,
+                8.7562246139035765e-16,
+                156.62570235197677
+              ],
+              "x_axis": [
+                -0.2923717047227367,
+                0.0,
+                0.9563047559630353
+              ],
+              "y_axis": [
+                0.0,
+                0.9999999999999998,
+                0.0
+              ],
+              "z_axis": [
+                -0.9563047559630351,
+                0.0,
+                -0.29237170472273755
+              ],
+              "dimensions_mm": [
+                105.19999999999999,
+                20.0,
+                4.0
+              ]
+            },
+            {
+              "id": "test_cage_1",
+              "mount_id": "test",
+              "kind": "annulus",
+              "center_mm": [
+                -105.8724205853346,
+                8.7562246139035765e-16,
+                126.36756134151673
+              ],
+              "axis": [
+                -0.2923717047227367,
+                0.0,
+                0.9563047559630353
+              ],
+              "outer_radius_mm": 40.0,
+              "inner_radius_mm": 38.0,
+              "thickness_mm": 6.0
+            },
+            {
+              "id": "test_cage_2",
+              "mount_id": "test",
+              "kind": "annulus",
+              "center_mm": [
+                -125.87064518836979,
+                8.7562246139035765e-16,
+                191.77880664938834
+              ],
+              "axis": [
+                -0.2923717047227367,
+                0.0,
+                0.9563047559630353
+              ],
+              "outer_radius_mm": 40.0,
+              "inner_radius_mm": 38.0,
+              "thickness_mm": 6.0
+            },
+            {
+              "id": "test_bottle",
+              "mount_id": "test",
+              "kind": "cylinder",
+              "start_mm": [
+                -93.6512833279242,
+                8.7562246139035765e-16,
+                86.39402254226185
+              ],
+              "end_mm": [
+                -149.20190722524418,
+                8.7562246139035765e-16,
+                268.09192617523854
+              ],
+              "diameter_mm": 74.0
+            }
+          ],
+          "placement": {
+            "feature_id": "test",
+            "host": "seat_tube",
+            "station_mm": 130.0,
+            "surface_mm": [
+              -51.68347962422718,
+              8.7562246139035765e-16,
+              120.13870289765944
+            ],
+            "tangent": [
+              -0.2923717047227367,
+              0.0,
+              0.9563047559630353
+            ],
+            "radial": [
+              -0.9563047559630351,
+              0.0,
+              -0.29237170472273755
+            ],
+            "normal": [
+              -0.9563047559630353,
+              0.0,
+              -0.2923717047227376
+            ],
+            "axis": [
+              -0.9563047559630351,
+              0.0,
+              -0.29237170472273755
+            ],
+            "angle_deg": 180.0,
+            "perimeter_mm": 44.924774946334004,
+            "perimeter_length_mm": 89.84954989266801,
+            "section_kind": "round",
+            "face": null,
+            "reference": {
+              "kind": "start"
+            },
+            "legacy_basis": "mount_left_clock"
+          },
+          "migrated_placement": {
+            "reference": "start",
+            "offset_mm": 130.0,
+            "around": "angle",
+            "angle_deg": 180.0
+          }
+        },
+        {
+          "id": "shifters",
+          "tube_length_mm": 647.0092705082404,
+          "thread": "M5",
+          "bore_mm": 5.0,
+          "preset": null,
+          "equipment_status": "bosses_only",
+          "max_axis_error_deg": 0.0,
+          "max_center_error_mm": 0.0,
+          "coaxial": true,
+          "supported": true,
+          "trunnions": {
+            "style": "flats",
+            "flat_deg": 0.0,
+            "hardware": "",
+            "routing": "stops",
+            "right_stop": "",
+            "left_stop": "",
+            "bar_shifters": false,
+            "lever_length_mm": 0.0,
+            "lever_width_mm": 0.0,
+            "start_deg": 0.0,
+            "end_deg": 0.0,
+            "lock_deg": 0.0
+          },
+          "diameter_mm": 10.0,
+          "height_mm": 6.0,
+          "placement": {
+            "feature_id": "shifters_right",
+            "host": "down_tube",
+            "station_mm": 527.0092705082404,
+            "surface_mm": [
+              352.23616929564247,
+              -19.0,
+              392.00567883840563
+            ],
+            "tangent": [
+              0.6683680705577547,
+              0.0,
+              0.7438307080639412
+            ],
+            "radial": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "normal": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "axis": [
+              0.0,
+              -1.0,
+              0.0
+            ],
+            "angle_deg": 90.0,
+            "perimeter_mm": 29.845130209103008,
+            "perimeter_length_mm": 119.38052083641203,
+            "section_kind": "round",
+            "face": null,
+            "reference": {
+              "kind": "joint",
+              "joint": "down_head_joint",
+              "joint_station_mm": 647.0092705082404,
+              "joint_offset_from_axis_mm": 0.0
+            }
+          },
+          "bosses": [
+            {
+              "side": "right",
+              "station_mm": 527.0092705082404,
+              "base_mm": [
+                352.23616929564247,
+                -19.0,
+                392.00567883840563
+              ],
+              "face_mm": [
+                352.23616929564247,
+                -25.0,
+                392.00567883840563
+              ],
+              "axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "edge_mm": 99.69592458935506,
+              "cut": {
+                "kind": "miter_end",
+                "joint": "down_head",
+                "cut_depth_mm": 20.304075410644923,
+                "edge_station_mm": 626.7051950975955,
+                "miter_status": "target_end_contact",
+                "cut_basis": "zero_gap_outer_cut"
+              },
+              "flat_axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "placement": {
+                "feature_id": "shifters_right",
+                "host": "down_tube",
+                "station_mm": 527.0092705082404,
+                "surface_mm": [
+                  352.23616929564247,
+                  -19.0,
+                  392.00567883840563
+                ],
+                "tangent": [
+                  0.6683680705577547,
+                  0.0,
+                  0.7438307080639412
+                ],
+                "radial": [
+                  0.0,
+                  -1.0,
+                  0.0
+                ],
+                "normal": [
+                  0.0,
+                  -1.0,
+                  0.0
+                ],
+                "axis": [
+                  0.0,
+                  -1.0,
+                  0.0
+                ],
+                "angle_deg": 90.0,
+                "perimeter_mm": 29.845130209103008,
+                "perimeter_length_mm": 119.38052083641203,
+                "section_kind": "round",
+                "face": null,
+                "reference": {
+                  "kind": "joint",
+                  "joint": "down_head_joint",
+                  "joint_station_mm": 647.0092705082404,
+                  "joint_offset_from_axis_mm": 0.0
+                }
+              },
+              "developed_mm": [
+                [
+                  5.0,
+                  0.0
+                ],
+                [
+                  4.957224306868966,
+                  -0.6527593641235541
+                ],
+                [
+                  4.829629131445358,
+                  -1.2950978733625433
+                ],
+                [
+                  4.619397662556366,
+                  -1.9166662391775802
+                ],
+                [
+                  4.330127018922212,
+                  -2.5072705455375726
+                ],
+                [
+                  3.9667667014562085,
+                  -3.05697930212677
+                ],
+                [
+                  3.535533905932766,
+                  -3.5562621289997978
+                ],
+                [
+                  3.0438071450436155,
+                  -3.9961642355503457
+                ],
+                [
+                  2.3094010767584905,
+                  -4.03015289910536
+                ],
+                [
+                  1.6568542494924259,
+                  -4.03015289910536
+                ],
+                [
+                  1.0717967697245285,
+                  -4.03015289910536
+                ],
+                [
+                  0.5266099903495842,
+                  -4.03015289910536
+                ],
+                [
+                  0.0,
+                  -4.03015289910536
+                ],
+                [
+                  -0.5266099903495842,
+                  -4.030152899105374
+                ],
+                [
+                  -1.0717967697245285,
+                  -4.03015289910536
+                ],
+                [
+                  -1.6568542494924259,
+                  -4.03015289910531
+                ],
+                [
+                  -2.3094010767584905,
+                  -4.03015289910536
+                ],
+                [
+                  -3.0438071450436155,
+                  -3.9961642355503457
+                ],
+                [
+                  -3.535533905932766,
+                  -3.5562621289997978
+                ],
+                [
+                  -3.9667667014562085,
+                  -3.0569793021266705
+                ],
+                [
+                  -4.330127018922212,
+                  -2.5072705455375726
+                ],
+                [
+                  -4.619397662556366,
+                  -1.9166662391775944
+                ],
+                [
+                  -4.829629131445358,
+                  -1.2950978733625433
+                ],
+                [
+                  -4.9572243068690796,
+                  -0.6527593641235541
+                ],
+                [
+                  -5.0,
+                  0.0
+                ],
+                [
+                  -4.9572243068690796,
+                  0.6527593641235327
+                ],
+                [
+                  -4.829629131445358,
+                  1.2950978733626712
+                ],
+                [
+                  -4.61939766255648,
+                  1.9166662391776086
+                ],
+                [
+                  -4.330127018922212,
+                  2.507270545537658
+                ],
+                [
+                  -3.9667667014562085,
+                  3.0569793021267984
+                ],
+                [
+                  -3.535533905932766,
+                  3.5562621289998404
+                ],
+                [
+                  -3.0438071450436155,
+                  3.9961642355503884
+                ],
+                [
+                  -2.309401076758604,
+                  4.030152899105381
+                ],
+                [
+                  -1.6568542494924259,
+                  4.030152899105381
+                ],
+                [
+                  -1.0717967697245285,
+                  4.030152899105353
+                ],
+                [
+                  -0.5266099903495842,
+                  4.030152899105353
+                ],
+                [
+                  0.0,
+                  4.030152899105353
+                ],
+                [
+                  0.5266099903495842,
+                  4.030152899105353
+                ],
+                [
+                  1.0717967697244148,
+                  4.030152899105381
+                ],
+                [
+                  1.6568542494924259,
+                  4.030152899105339
+                ],
+                [
+                  2.3094010767584905,
+                  4.030152899105353
+                ],
+                [
+                  3.0438071450436155,
+                  3.9961642355503884
+                ],
+                [
+                  3.535533905932766,
+                  3.556262128999826
+                ],
+                [
+                  3.9667667014562085,
+                  3.0569793021267557
+                ],
+                [
+                  4.330127018922212,
+                  2.5072705455377005
+                ],
+                [
+                  4.619397662556366,
+                  1.9166662391776228
+                ],
+                [
+                  4.829629131445358,
+                  1.2950978733626712
+                ],
+                [
+                  4.957224306868966,
+                  0.6527593641235327
+                ]
+              ]
+            },
+            {
+              "side": "left",
+              "station_mm": 527.0092705082404,
+              "base_mm": [
+                352.23616929564247,
+                19.0,
+                392.00567883840563
+              ],
+              "face_mm": [
+                352.23616929564247,
+                25.0,
+                392.00567883840563
+              ],
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "edge_mm": 99.69592458935506,
+              "cut": {
+                "kind": "miter_end",
+                "joint": "down_head",
+                "cut_depth_mm": 20.304075410644923,
+                "edge_station_mm": 626.7051950975955,
+                "miter_status": "target_end_contact",
+                "cut_basis": "zero_gap_outer_cut"
+              },
+              "flat_axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "placement": {
+                "feature_id": "shifters_left",
+                "host": "down_tube",
+                "station_mm": 527.0092705082404,
+                "surface_mm": [
+                  352.23616929564247,
+                  19.0,
+                  392.00567883840563
+                ],
+                "tangent": [
+                  0.6683680705577547,
+                  0.0,
+                  0.7438307080639412
+                ],
+                "radial": [
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                "normal": [
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                "axis": [
+                  0.0,
+                  1.0,
+                  0.0
+                ],
+                "angle_deg": -90.0,
+                "perimeter_mm": 89.53539062730917,
+                "perimeter_length_mm": 119.38052083641203,
+                "section_kind": "round",
+                "face": null,
+                "reference": {
+                  "kind": "joint",
+                  "joint": "down_head_joint",
+                  "joint_station_mm": 647.0092705082404,
+                  "joint_offset_from_axis_mm": 0.0
+                }
+              },
+              "developed_mm": [
+                [
+                  5.0,
+                  0.0
+                ],
+                [
+                  4.957224306868966,
+                  -0.6527593641236535
+                ],
+                [
+                  4.829629131445358,
+                  -1.2950978733625504
+                ],
+                [
+                  4.619397662556366,
+                  -1.9166662391777436
+                ],
+                [
+                  4.330127018922212,
+                  -2.5072705455375512
+                ],
+                [
+                  3.9667667014562085,
+                  -3.056979302126649
+                ],
+                [
+                  3.535533905932766,
+                  -3.556262128999819
+                ],
+                [
+                  3.0438071450436155,
+                  -3.996164235550495
+                ],
+                [
+                  2.3094010767584905,
+                  -4.030152899105474
+                ],
+                [
+                  1.6568542494924259,
+                  -4.030152899105303
+                ],
+                [
+                  1.0717967697244148,
+                  -4.030152899105474
+                ],
+                [
+                  0.5266099903495842,
+                  -4.030152899105474
+                ],
+                [
+                  0.0,
+                  -4.030152899105474
+                ],
+                [
+                  -0.5266099903495842,
+                  -4.030152899105474
+                ],
+                [
+                  -1.0717967697245285,
+                  -4.030152899105474
+                ],
+                [
+                  -1.6568542494924259,
+                  -4.030152899105474
+                ],
+                [
+                  -2.309401076758604,
+                  -4.030152899105474
+                ],
+                [
+                  -3.0438071450436155,
+                  -3.996164235550495
+                ],
+                [
+                  -3.535533905932766,
+                  -3.556262128999819
+                ],
+                [
+                  -3.9667667014562085,
+                  -3.0569793021266634
+                ],
+                [
+                  -4.330127018922212,
+                  -2.5072705455375512
+                ],
+                [
+                  -4.61939766255648,
+                  -1.9166662391777436
+                ],
+                [
+                  -4.829629131445358,
+                  -1.2950978733625504
+                ],
+                [
+                  -4.9572243068690796,
+                  -0.6527593641236535
+                ],
+                [
+                  -5.0,
+                  0.0
+                ],
+                [
+                  -4.9572243068690796,
+                  0.6527593641234262
+                ],
+                [
+                  -4.829629131445358,
+                  1.29509787336265
+                ],
+                [
+                  -4.619397662556366,
+                  1.916666239177502
+                ],
+                [
+                  -4.330127018922212,
+                  2.507270545537679
+                ],
+                [
+                  -3.9667667014562085,
+                  3.056979302126777
+                ],
+                [
+                  -3.535533905932766,
+                  3.556262128999691
+                ],
+                [
+                  -3.0438071450436155,
+                  3.9961642355503955
+                ],
+                [
+                  -2.3094010767584905,
+                  4.030152899105232
+                ],
+                [
+                  -1.6568542494924259,
+                  4.030152899105218
+                ],
+                [
+                  -1.0717967697245285,
+                  4.030152899105232
+                ],
+                [
+                  -0.5266099903495842,
+                  4.030152899105232
+                ],
+                [
+                  0.0,
+                  4.030152899105232
+                ],
+                [
+                  0.5266099903495842,
+                  4.030152899105232
+                ],
+                [
+                  1.0717967697245285,
+                  4.030152899105232
+                ],
+                [
+                  1.6568542494924259,
+                  4.030152899105232
+                ],
+                [
+                  2.3094010767584905,
+                  4.030152899105232
+                ],
+                [
+                  3.0438071450436155,
+                  3.9961642355503955
+                ],
+                [
+                  3.535533905932766,
+                  3.556262128999691
+                ],
+                [
+                  3.9667667014562085,
+                  3.0569793021268197
+                ],
+                [
+                  4.330127018922212,
+                  2.507270545537679
+                ],
+                [
+                  4.619397662556366,
+                  1.9166662391774878
+                ],
+                [
+                  4.829629131445358,
+                  1.2950978733626926
+                ],
+                [
+                  4.957224306868966,
+                  0.6527593641234262
+                ]
+              ]
+            }
+          ],
+          "primitives": [
+            {
+              "kind": "trunnion",
+              "id": "shifters_right",
+              "axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "center_mm": [
+                352.23616929564247,
+                -19.0,
+                392.00567883840563
+              ],
+              "x_axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "y_axis": [
+                -0.7438307080639412,
+                0.0,
+                0.6683680705577547
+              ],
+              "radius_mm": 5.0,
+              "height_mm": 6.0,
+              "square": false,
+              "saddle_sections": [
+                [
+                  [
+                    355.57800964843125,
+                    -19.0,
+                    395.72483237872535
+                  ],
+                  [
+                    355.57800964843125,
+                    -25.0,
+                    395.72483237872535
+                  ],
+                  [
+                    353.90708947203683,
+                    -25.0,
+                    393.86525560856546
+                  ],
+                  [
+                    353.90708947203683,
+                    -19.0,
+                    393.86525560856546
+                  ]
+                ],
+                [
+                  [
+                    355.06397279104687,
+                    -18.988788082145035,
+                    396.12921220087264
+                  ],
+                  [
+                    355.06397279104687,
+                    -25.0,
+                    396.12921220087264
+                  ],
+                  [
+                    353.65007104334467,
+                    -25.0,
+                    394.06744551963914
+                  ],
+                  [
+                    353.65007104334467,
+                    -18.99719764089307,
+                    394.06744551963914
+                  ]
+                ],
+                [
+                  [
+                    354.50155143184094,
+                    -18.955878179269497,
+                    396.4630372239287
+                  ],
+                  [
+                    354.50155143184094,
+                    -25.0,
+                    396.4630372239287
+                  ],
+                  [
+                    353.3688603637417,
+                    -25.0,
+                    394.2343580311672
+                  ],
+                  [
+                    353.3688603637417,
+                    -18.988979155995363,
+                    394.2343580311672
+                  ]
+                ],
+                [
+                  [
+                    353.900368756202,
+                    -18.903408019847426,
+                    396.72059560919524
+                  ],
+                  [
+                    353.900368756202,
+                    -25.0,
+                    396.72059560919524
+                  ],
+                  [
+                    353.06826902592223,
+                    -25.0,
+                    394.36313722380044
+                  ],
+                  [
+                    353.06826902592223,
+                    -18.97589809972661,
+                    394.36313722380044
+                  ]
+                ],
+                [
+                  [
+                    353.2707111663896,
+                    -18.83480820183736,
+                    396.8974804612917
+                  ],
+                  [
+                    353.2707111663896,
+                    -25.0,
+                    396.8974804612917
+                  ],
+                  [
+                    352.75344023101604,
+                    -25.0,
+                    394.45157964984867
+                  ],
+                  [
+                    352.75344023101604,
+                    -18.958836989646805,
+                    394.45157964984867
+                  ]
+                ],
+                [
+                  [
+                    352.6233522783396,
+                    -18.754605782681253,
+                    396.99066523135696
+                  ],
+                  [
+                    352.6233522783396,
+                    -25.0,
+                    396.99066523135696
+                  ],
+                  [
+                    352.42976078699104,
+                    -25.0,
+                    394.4981720348813
+                  ],
+                  [
+                    352.42976078699104,
+                    -18.938949535704065,
+                    394.4981720348813
+                  ]
+                ],
+                [
+                  [
+                    351.96936858210825,
+                    -18.668154702594467,
+                    396.9985555021394
+                  ],
+                  [
+                    351.96936858210825,
+                    -25.0,
+                    396.9985555021394
+                  ],
+                  [
+                    352.10276893887533,
+                    -25.0,
+                    394.5021171702725
+                  ],
+                  [
+                    352.10276893887533,
+                    -18.917584412392614,
+                    394.5021171702725
+                  ]
+                ],
+                [
+                  [
+                    351.31994992005656,
+                    -18.58130140588163,
+                    396.9210162689185
+                  ],
+                  [
+                    351.31994992005656,
+                    -25.0,
+                    396.9210162689185
+                  ],
+                  [
+                    351.7780596078495,
+                    -25.0,
+                    394.46334755366206
+                  ],
+                  [
+                    351.7780596078495,
+                    -18.89619513246131,
+                    394.46334755366206
+                  ]
+                ],
+                [
+                  [
+                    350.8043764052038,
+                    -18.57417562100671,
+                    396.3969545587656
+                  ],
+                  [
+                    350.8043764052038,
+                    -25.0,
+                    396.3969545587656
+                  ],
+                  [
+                    351.4611886605938,
+                    -25.0,
+                    394.3825265439391
+                  ],
+                  [
+                    351.4611886605938,
+                    -18.876241681012665,
+                    394.3825265439391
+                  ]
+                ],
+                [
+                  [
+                    350.36823494131534,
+                    -18.574175621006706,
+                    395.91157019019533
+                  ],
+                  [
+                    350.36823494131534,
+                    -25.0,
+                    395.91157019019533
+                  ],
+                  [
+                    351.157577846869,
+                    -25.0,
+                    394.2610370109877
+                  ],
+                  [
+                    351.157577846869,
+                    -18.859090415732993,
+                    394.2610370109877
+                  ]
+                ],
+                [
+                  [
+                    349.9772012023975,
+                    -18.574175621006706,
+                    395.47638647076144
+                  ],
+                  [
+                    349.9772012023975,
+                    -25.0,
+                    395.47638647076144
+                  ],
+                  [
+                    350.8724220318748,
+                    -25.0,
+                    394.10095767440004
+                  ],
+                  [
+                    350.8724220318748,
+                    -18.845919203190217,
+                    394.10095767440004
+                  ]
+                ],
+                [
+                  [
+                    349.6128157665731,
+                    -18.574175621006706,
+                    395.0708598026319
+                  ],
+                  [
+                    349.6128157665731,
+                    -25.0,
+                    395.0708598026319
+                  ],
+                  [
+                    350.6106003106658,
+                    -25.0,
+                    393.9050275360075
+                  ],
+                  [
+                    350.6106003106658,
+                    -18.837634718638288,
+                    393.9050275360075
+                  ]
+                ],
+                [
+                  [
+                    349.2608464633867,
+                    -18.57417562100671,
+                    394.6791511206367
+                  ],
+                  [
+                    349.2608464633867,
+                    -25.0,
+                    394.6791511206367
+                  ],
+                  [
+                    350.37659252548264,
+                    -25.0,
+                    393.6765990148
+                  ],
+                  [
+                    350.37659252548264,
+                    -18.83480820183737,
+                    393.6765990148
+                  ]
+                ],
+                [
+                  [
+                    348.9088771602003,
+                    -18.5741756210067,
+                    394.2874424386414
+                  ],
+                  [
+                    348.9088771602003,
+                    -25.0,
+                    394.2874424386414
+                  ],
+                  [
+                    350.17440261440896,
+                    -25.0,
+                    393.4195805861078
+                  ],
+                  [
+                    350.17440261440896,
+                    -18.837634718638288,
+                    393.4195805861078
+                  ]
+                ],
+                [
+                  [
+                    348.5444917243759,
+                    -18.57417562100671,
+                    393.88191577051185
+                  ],
+                  [
+                    348.5444917243759,
+                    -25.0,
+                    393.88191577051185
+                  ],
+                  [
+                    350.0074901028809,
+                    -25.0,
+                    393.13836990650486
+                  ],
+                  [
+                    350.0074901028809,
+                    -18.84591920319021,
+                    393.13836990650486
+                  ]
+                ],
+                [
+                  [
+                    348.1534579854581,
+                    -18.574175621006717,
+                    393.44673205107796
+                  ],
+                  [
+                    348.1534579854581,
+                    -25.0,
+                    393.44673205107796
+                  ],
+                  [
+                    349.87871091024766,
+                    -25.0,
+                    392.8377785686854
+                  ],
+                  [
+                    349.87871091024766,
+                    -18.859090415732993,
+                    392.8377785686854
+                  ]
+                ],
+                [
+                  [
+                    347.7173165215696,
+                    -18.574175621006706,
+                    392.9613476825077
+                  ],
+                  [
+                    347.7173165215696,
+                    -25.0,
+                    392.9613476825077
+                  ],
+                  [
+                    349.79026848419943,
+                    -25.0,
+                    392.5229497737792
+                  ],
+                  [
+                    349.79026848419943,
+                    -18.87624168101267,
+                    392.5229497737792
+                  ]
+                ],
+                [
+                  [
+                    347.25118290269114,
+                    -18.58130140588163,
+                    392.39286182110277
+                  ],
+                  [
+                    347.25118290269114,
+                    -25.0,
+                    392.39286182110277
+                  ],
+                  [
+                    349.7436760991668,
+                    -25.0,
+                    392.1992703297542
+                  ],
+                  [
+                    349.7436760991668,
+                    -18.89619513246131,
+                    392.1992703297542
+                  ]
+                ],
+                [
+                  [
+                    347.2432926319087,
+                    -18.66815470259447,
+                    391.7388781248714
+                  ],
+                  [
+                    347.2432926319087,
+                    -25.0,
+                    391.7388781248714
+                  ],
+                  [
+                    349.73973096377557,
+                    -25.0,
+                    391.8722784816385
+                  ],
+                  [
+                    349.73973096377557,
+                    -18.917584412392614,
+                    391.8722784816385
+                  ]
+                ],
+                [
+                  [
+                    347.3208318651296,
+                    -18.754605782681264,
+                    391.0894594628197
+                  ],
+                  [
+                    347.3208318651296,
+                    -25.0,
+                    391.0894594628197
+                  ],
+                  [
+                    349.77850058038604,
+                    -25.0,
+                    391.5475691506127
+                  ],
+                  [
+                    349.77850058038604,
+                    -18.93894953570407,
+                    391.5475691506127
+                  ]
+                ],
+                [
+                  [
+                    347.4824738845756,
+                    -18.83480820183736,
+                    390.45571756830833
+                  ],
+                  [
+                    347.4824738845756,
+                    -25.0,
+                    390.45571756830833
+                  ],
+                  [
+                    349.859321590109,
+                    -25.0,
+                    391.23069820335695
+                  ],
+                  [
+                    349.859321590109,
+                    -18.958836989646805,
+                    391.23069820335695
+                  ]
+                ],
+                [
+                  [
+                    347.7254529504783,
+                    -18.90340801984742,
+                    389.84849594085875
+                  ],
+                  [
+                    347.7254529504783,
+                    -25.0,
+                    389.84849594085875
+                  ],
+                  [
+                    349.9808111230604,
+                    -25.0,
+                    390.92708738963216
+                  ],
+                  [
+                    349.9808111230604,
+                    -18.97589809972661,
+                    390.92708738963216
+                  ]
+                ],
+                [
+                  [
+                    348.0456116236536,
+                    -18.955878179269497,
+                    389.27818431087024
+                  ],
+                  [
+                    348.0456116236536,
+                    -25.0,
+                    389.27818431087024
+                  ],
+                  [
+                    350.14089045964806,
+                    -25.0,
+                    390.64193157463797
+                  ],
+                  [
+                    350.14089045964806,
+                    -18.988979155995363,
+                    390.64193157463797
+                  ]
+                ],
+                [
+                  [
+                    348.43747190043877,
+                    -18.988788082145035,
+                    388.7545408684523
+                  ],
+                  [
+                    348.43747190043877,
+                    -25.0,
+                    388.7545408684523
+                  ],
+                  [
+                    350.3368205980406,
+                    -25.0,
+                    390.38010985342896
+                  ],
+                  [
+                    350.3368205980406,
+                    -18.99719764089307,
+                    390.38010985342896
+                  ]
+                ],
+                [
+                  [
+                    348.8943289428537,
+                    -19.0,
+                    388.2865252980859
+                  ],
+                  [
+                    348.8943289428537,
+                    -25.0,
+                    388.2865252980859
+                  ],
+                  [
+                    350.5652491192481,
+                    -25.0,
+                    390.1461020682458
+                  ],
+                  [
+                    350.5652491192481,
+                    -19.0,
+                    390.1461020682458
+                  ]
+                ],
+                [
+                  [
+                    349.4083658002381,
+                    -18.98878808214504,
+                    387.8821454759386
+                  ],
+                  [
+                    349.4083658002381,
+                    -25.0,
+                    387.8821454759386
+                  ],
+                  [
+                    350.82226754794027,
+                    -25.0,
+                    389.9439121571721
+                  ],
+                  [
+                    350.82226754794027,
+                    -18.99719764089307,
+                    389.9439121571721
+                  ]
+                ],
+                [
+                  [
+                    349.970787159444,
+                    -18.9558781792695,
+                    387.54832045288254
+                  ],
+                  [
+                    349.970787159444,
+                    -25.0,
+                    387.54832045288254
+                  ],
+                  [
+                    351.10347822754323,
+                    -25.0,
+                    389.7769996456441
+                  ],
+                  [
+                    351.10347822754323,
+                    -18.988979155995363,
+                    389.7769996456441
+                  ]
+                ],
+                [
+                  [
+                    350.57196983508294,
+                    -18.903408019847426,
+                    387.290762067616
+                  ],
+                  [
+                    350.57196983508294,
+                    -25.0,
+                    387.290762067616
+                  ],
+                  [
+                    351.4040695653627,
+                    -25.0,
+                    389.6482204530108
+                  ],
+                  [
+                    351.4040695653627,
+                    -18.97589809972661,
+                    389.6482204530108
+                  ]
+                ],
+                [
+                  [
+                    351.20162742489526,
+                    -18.83480820183737,
+                    387.11387721551955
+                  ],
+                  [
+                    351.20162742489526,
+                    -25.0,
+                    387.11387721551955
+                  ],
+                  [
+                    351.7188983602689,
+                    -25.0,
+                    389.5597780269626
+                  ],
+                  [
+                    351.7188983602689,
+                    -18.95883698964681,
+                    389.5597780269626
+                  ]
+                ],
+                [
+                  [
+                    351.8489863129453,
+                    -18.754605782681264,
+                    387.0206924454543
+                  ],
+                  [
+                    351.8489863129453,
+                    -25.0,
+                    387.0206924454543
+                  ],
+                  [
+                    352.0425778042939,
+                    -25.0,
+                    389.51318564192997
+                  ],
+                  [
+                    352.0425778042939,
+                    -18.93894953570407,
+                    389.51318564192997
+                  ]
+                ],
+                [
+                  [
+                    352.5029700091767,
+                    -18.668154702594467,
+                    387.01280217467183
+                  ],
+                  [
+                    352.5029700091767,
+                    -25.0,
+                    387.01280217467183
+                  ],
+                  [
+                    352.3695696524096,
+                    -25.0,
+                    389.50924050653873
+                  ],
+                  [
+                    352.3695696524096,
+                    -18.917584412392614,
+                    389.50924050653873
+                  ]
+                ],
+                [
+                  [
+                    353.1523886712284,
+                    -18.58130140588163,
+                    387.09034140789277
+                  ],
+                  [
+                    353.1523886712284,
+                    -25.0,
+                    387.09034140789277
+                  ],
+                  [
+                    352.6942789834354,
+                    -25.0,
+                    389.5480101231492
+                  ],
+                  [
+                    352.6942789834354,
+                    -18.89619513246132,
+                    389.5480101231492
+                  ]
+                ],
+                [
+                  [
+                    353.6679621860811,
+                    -18.574175621006706,
+                    387.6144031180457
+                  ],
+                  [
+                    353.6679621860811,
+                    -25.0,
+                    387.6144031180457
+                  ],
+                  [
+                    353.01114993069115,
+                    -25.0,
+                    389.62883113287216
+                  ],
+                  [
+                    353.01114993069115,
+                    -18.876241681012665,
+                    389.62883113287216
+                  ]
+                ],
+                [
+                  [
+                    354.1041036499696,
+                    -18.574175621006706,
+                    388.0997874866159
+                  ],
+                  [
+                    354.1041036499696,
+                    -25.0,
+                    388.0997874866159
+                  ],
+                  [
+                    353.31476074441593,
+                    -25.0,
+                    389.75032066582355
+                  ],
+                  [
+                    353.31476074441593,
+                    -18.859090415732993,
+                    389.75032066582355
+                  ]
+                ],
+                [
+                  [
+                    354.49513738888743,
+                    -18.574175621006717,
+                    388.5349712060498
+                  ],
+                  [
+                    354.49513738888743,
+                    -25.0,
+                    388.5349712060498
+                  ],
+                  [
+                    353.59991655941013,
+                    -25.0,
+                    389.9104000024112
+                  ],
+                  [
+                    353.59991655941013,
+                    -18.845919203190217,
+                    389.9104000024112
+                  ]
+                ],
+                [
+                  [
+                    354.85952282471186,
+                    -18.574175621006717,
+                    388.94049787417936
+                  ],
+                  [
+                    354.85952282471186,
+                    -25.0,
+                    388.94049787417936
+                  ],
+                  [
+                    353.86173828061914,
+                    -25.0,
+                    390.1063301408038
+                  ],
+                  [
+                    353.86173828061914,
+                    -18.837634718638295,
+                    390.1063301408038
+                  ]
+                ],
+                [
+                  [
+                    355.2114921278982,
+                    -18.57417562100671,
+                    389.3322065561746
+                  ],
+                  [
+                    355.2114921278982,
+                    -25.0,
+                    389.3322065561746
+                  ],
+                  [
+                    354.0957460658023,
+                    -25.0,
+                    390.33475866201127
+                  ],
+                  [
+                    354.0957460658023,
+                    -18.83480820183737,
+                    390.33475866201127
+                  ]
+                ],
+                [
+                  [
+                    355.56346143108465,
+                    -18.57417562100671,
+                    389.72391523816987
+                  ],
+                  [
+                    355.56346143108465,
+                    -25.0,
+                    389.72391523816987
+                  ],
+                  [
+                    354.297935976876,
+                    -25.0,
+                    390.59177709070343
+                  ],
+                  [
+                    354.297935976876,
+                    -18.837634718638295,
+                    390.59177709070343
+                  ]
+                ],
+                [
+                  [
+                    355.927846866909,
+                    -18.574175621006706,
+                    390.1294419062994
+                  ],
+                  [
+                    355.927846866909,
+                    -25.0,
+                    390.1294419062994
+                  ],
+                  [
+                    354.464848488404,
+                    -25.0,
+                    390.8729877703064
+                  ],
+                  [
+                    354.464848488404,
+                    -18.84591920319021,
+                    390.8729877703064
+                  ]
+                ],
+                [
+                  [
+                    356.31888060582685,
+                    -18.574175621006724,
+                    390.5646256257333
+                  ],
+                  [
+                    356.31888060582685,
+                    -25.0,
+                    390.5646256257333
+                  ],
+                  [
+                    354.5936276810373,
+                    -25.0,
+                    391.17357910812586
+                  ],
+                  [
+                    354.5936276810373,
+                    -18.859090415732993,
+                    391.17357910812586
+                  ]
+                ],
+                [
+                  [
+                    356.7550220697153,
+                    -18.574175621006717,
+                    391.05000999430354
+                  ],
+                  [
+                    356.7550220697153,
+                    -25.0,
+                    391.05000999430354
+                  ],
+                  [
+                    354.6820701070855,
+                    -25.0,
+                    391.48840790303205
+                  ],
+                  [
+                    354.6820701070855,
+                    -18.87624168101267,
+                    391.48840790303205
+                  ]
+                ],
+                [
+                  [
+                    357.2211556885938,
+                    -18.58130140588163,
+                    391.6184958557085
+                  ],
+                  [
+                    357.2211556885938,
+                    -25.0,
+                    391.6184958557085
+                  ],
+                  [
+                    354.72866249211813,
+                    -25.0,
+                    391.81208734705706
+                  ],
+                  [
+                    354.72866249211813,
+                    -18.89619513246132,
+                    391.81208734705706
+                  ]
+                ],
+                [
+                  [
+                    357.22904595937626,
+                    -18.66815470259447,
+                    392.27247955193985
+                  ],
+                  [
+                    357.22904595937626,
+                    -25.0,
+                    392.27247955193985
+                  ],
+                  [
+                    354.73260762750937,
+                    -25.0,
+                    392.13907919517277
+                  ],
+                  [
+                    354.73260762750937,
+                    -18.917584412392614,
+                    392.13907919517277
+                  ]
+                ],
+                [
+                  [
+                    357.15150672615533,
+                    -18.75460578268127,
+                    392.92189821399154
+                  ],
+                  [
+                    357.15150672615533,
+                    -25.0,
+                    392.92189821399154
+                  ],
+                  [
+                    354.6938380108989,
+                    -25.0,
+                    392.4637885261986
+                  ],
+                  [
+                    354.6938380108989,
+                    -18.938949535704072,
+                    392.4637885261986
+                  ]
+                ],
+                [
+                  [
+                    356.98986470670934,
+                    -18.83480820183736,
+                    393.5556401085029
+                  ],
+                  [
+                    356.98986470670934,
+                    -25.0,
+                    393.5556401085029
+                  ],
+                  [
+                    354.61301700117593,
+                    -25.0,
+                    392.7806594734543
+                  ],
+                  [
+                    354.61301700117593,
+                    -18.95883698964681,
+                    392.7806594734543
+                  ]
+                ],
+                [
+                  [
+                    356.7468856408066,
+                    -18.90340801984742,
+                    394.1628617359525
+                  ],
+                  [
+                    356.7468856408066,
+                    -25.0,
+                    394.1628617359525
+                  ],
+                  [
+                    354.49152746822455,
+                    -25.0,
+                    393.0842702871791
+                  ],
+                  [
+                    354.49152746822455,
+                    -18.97589809972661,
+                    393.0842702871791
+                  ]
+                ],
+                [
+                  [
+                    356.42672696763134,
+                    -18.9558781792695,
+                    394.733173365941
+                  ],
+                  [
+                    356.42672696763134,
+                    -25.0,
+                    394.733173365941
+                  ],
+                  [
+                    354.3314481316369,
+                    -25.0,
+                    393.3694261021733
+                  ],
+                  [
+                    354.3314481316369,
+                    -18.988979155995363,
+                    393.3694261021733
+                  ]
+                ],
+                [
+                  [
+                    356.0348666908462,
+                    -18.98878808214504,
+                    395.25681680835896
+                  ],
+                  [
+                    356.0348666908462,
+                    -25.0,
+                    395.25681680835896
+                  ],
+                  [
+                    354.1355179932443,
+                    -25.0,
+                    393.6312478233823
+                  ],
+                  [
+                    354.1355179932443,
+                    -18.99719764089307,
+                    393.6312478233823
+                  ]
+                ]
+              ],
+              "origin_mm": [
+                352.23616929564247,
+                0.0,
+                392.00567883840563
+              ],
+              "tangent": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "axis_u": null,
+              "profile": null,
+              "tube_radius_mm": 19.0,
+              "mount_id": "shifters"
+            },
+            {
+              "kind": "trunnion",
+              "id": "shifters_left",
+              "axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "center_mm": [
+                352.23616929564247,
+                19.0,
+                392.00567883840563
+              ],
+              "x_axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "y_axis": [
+                0.7438307080639412,
+                0.0,
+                -0.6683680705577547
+              ],
+              "radius_mm": 5.0,
+              "height_mm": 6.0,
+              "square": false,
+              "saddle_sections": [
+                [
+                  [
+                    355.57800964843125,
+                    19.0,
+                    395.72483237872535
+                  ],
+                  [
+                    355.57800964843125,
+                    25.0,
+                    395.72483237872535
+                  ],
+                  [
+                    353.90708947203683,
+                    25.0,
+                    393.86525560856546
+                  ],
+                  [
+                    353.90708947203683,
+                    19.0,
+                    393.86525560856546
+                  ]
+                ],
+                [
+                  [
+                    356.0348666908462,
+                    18.98878808214504,
+                    395.25681680835896
+                  ],
+                  [
+                    356.0348666908462,
+                    25.0,
+                    395.25681680835896
+                  ],
+                  [
+                    354.1355179932443,
+                    25.0,
+                    393.6312478233823
+                  ],
+                  [
+                    354.1355179932443,
+                    18.99719764089307,
+                    393.6312478233823
+                  ]
+                ],
+                [
+                  [
+                    356.42672696763134,
+                    18.9558781792695,
+                    394.733173365941
+                  ],
+                  [
+                    356.42672696763134,
+                    25.0,
+                    394.733173365941
+                  ],
+                  [
+                    354.3314481316369,
+                    25.0,
+                    393.3694261021733
+                  ],
+                  [
+                    354.3314481316369,
+                    18.988979155995363,
+                    393.3694261021733
+                  ]
+                ],
+                [
+                  [
+                    356.7468856408066,
+                    18.90340801984742,
+                    394.1628617359525
+                  ],
+                  [
+                    356.7468856408066,
+                    25.0,
+                    394.1628617359525
+                  ],
+                  [
+                    354.49152746822455,
+                    25.0,
+                    393.0842702871791
+                  ],
+                  [
+                    354.49152746822455,
+                    18.97589809972661,
+                    393.0842702871791
+                  ]
+                ],
+                [
+                  [
+                    356.98986470670934,
+                    18.83480820183736,
+                    393.5556401085029
+                  ],
+                  [
+                    356.98986470670934,
+                    25.0,
+                    393.5556401085029
+                  ],
+                  [
+                    354.61301700117593,
+                    25.0,
+                    392.7806594734543
+                  ],
+                  [
+                    354.61301700117593,
+                    18.95883698964681,
+                    392.7806594734543
+                  ]
+                ],
+                [
+                  [
+                    357.15150672615533,
+                    18.75460578268127,
+                    392.92189821399154
+                  ],
+                  [
+                    357.15150672615533,
+                    25.0,
+                    392.92189821399154
+                  ],
+                  [
+                    354.6938380108989,
+                    25.0,
+                    392.4637885261986
+                  ],
+                  [
+                    354.6938380108989,
+                    18.938949535704072,
+                    392.4637885261986
+                  ]
+                ],
+                [
+                  [
+                    357.22904595937626,
+                    18.66815470259447,
+                    392.27247955193985
+                  ],
+                  [
+                    357.22904595937626,
+                    25.0,
+                    392.27247955193985
+                  ],
+                  [
+                    354.73260762750937,
+                    25.0,
+                    392.13907919517277
+                  ],
+                  [
+                    354.73260762750937,
+                    18.917584412392614,
+                    392.13907919517277
+                  ]
+                ],
+                [
+                  [
+                    357.2211556885938,
+                    18.58130140588163,
+                    391.6184958557085
+                  ],
+                  [
+                    357.2211556885938,
+                    25.0,
+                    391.6184958557085
+                  ],
+                  [
+                    354.72866249211813,
+                    25.0,
+                    391.81208734705706
+                  ],
+                  [
+                    354.72866249211813,
+                    18.89619513246132,
+                    391.81208734705706
+                  ]
+                ],
+                [
+                  [
+                    356.7550220697153,
+                    18.574175621006717,
+                    391.05000999430354
+                  ],
+                  [
+                    356.7550220697153,
+                    25.0,
+                    391.05000999430354
+                  ],
+                  [
+                    354.6820701070855,
+                    25.0,
+                    391.48840790303205
+                  ],
+                  [
+                    354.6820701070855,
+                    18.87624168101267,
+                    391.48840790303205
+                  ]
+                ],
+                [
+                  [
+                    356.31888060582685,
+                    18.574175621006724,
+                    390.5646256257333
+                  ],
+                  [
+                    356.31888060582685,
+                    25.0,
+                    390.5646256257333
+                  ],
+                  [
+                    354.5936276810373,
+                    25.0,
+                    391.17357910812586
+                  ],
+                  [
+                    354.5936276810373,
+                    18.859090415732993,
+                    391.17357910812586
+                  ]
+                ],
+                [
+                  [
+                    355.927846866909,
+                    18.574175621006706,
+                    390.1294419062994
+                  ],
+                  [
+                    355.927846866909,
+                    25.0,
+                    390.1294419062994
+                  ],
+                  [
+                    354.464848488404,
+                    25.0,
+                    390.8729877703064
+                  ],
+                  [
+                    354.464848488404,
+                    18.84591920319021,
+                    390.8729877703064
+                  ]
+                ],
+                [
+                  [
+                    355.56346143108465,
+                    18.57417562100671,
+                    389.72391523816987
+                  ],
+                  [
+                    355.56346143108465,
+                    25.0,
+                    389.72391523816987
+                  ],
+                  [
+                    354.297935976876,
+                    25.0,
+                    390.59177709070343
+                  ],
+                  [
+                    354.297935976876,
+                    18.837634718638295,
+                    390.59177709070343
+                  ]
+                ],
+                [
+                  [
+                    355.2114921278982,
+                    18.57417562100671,
+                    389.3322065561746
+                  ],
+                  [
+                    355.2114921278982,
+                    25.0,
+                    389.3322065561746
+                  ],
+                  [
+                    354.0957460658023,
+                    25.0,
+                    390.33475866201127
+                  ],
+                  [
+                    354.0957460658023,
+                    18.83480820183737,
+                    390.33475866201127
+                  ]
+                ],
+                [
+                  [
+                    354.85952282471186,
+                    18.574175621006717,
+                    388.94049787417936
+                  ],
+                  [
+                    354.85952282471186,
+                    25.0,
+                    388.94049787417936
+                  ],
+                  [
+                    353.86173828061914,
+                    25.0,
+                    390.1063301408038
+                  ],
+                  [
+                    353.86173828061914,
+                    18.837634718638295,
+                    390.1063301408038
+                  ]
+                ],
+                [
+                  [
+                    354.49513738888743,
+                    18.574175621006717,
+                    388.5349712060498
+                  ],
+                  [
+                    354.49513738888743,
+                    25.0,
+                    388.5349712060498
+                  ],
+                  [
+                    353.59991655941013,
+                    25.0,
+                    389.9104000024112
+                  ],
+                  [
+                    353.59991655941013,
+                    18.845919203190217,
+                    389.9104000024112
+                  ]
+                ],
+                [
+                  [
+                    354.1041036499696,
+                    18.574175621006706,
+                    388.0997874866159
+                  ],
+                  [
+                    354.1041036499696,
+                    25.0,
+                    388.0997874866159
+                  ],
+                  [
+                    353.31476074441593,
+                    25.0,
+                    389.75032066582355
+                  ],
+                  [
+                    353.31476074441593,
+                    18.859090415732993,
+                    389.75032066582355
+                  ]
+                ],
+                [
+                  [
+                    353.6679621860811,
+                    18.574175621006706,
+                    387.6144031180457
+                  ],
+                  [
+                    353.6679621860811,
+                    25.0,
+                    387.6144031180457
+                  ],
+                  [
+                    353.01114993069115,
+                    25.0,
+                    389.62883113287216
+                  ],
+                  [
+                    353.01114993069115,
+                    18.876241681012665,
+                    389.62883113287216
+                  ]
+                ],
+                [
+                  [
+                    353.1523886712284,
+                    18.58130140588163,
+                    387.09034140789277
+                  ],
+                  [
+                    353.1523886712284,
+                    25.0,
+                    387.09034140789277
+                  ],
+                  [
+                    352.6942789834354,
+                    25.0,
+                    389.5480101231492
+                  ],
+                  [
+                    352.6942789834354,
+                    18.89619513246132,
+                    389.5480101231492
+                  ]
+                ],
+                [
+                  [
+                    352.5029700091767,
+                    18.668154702594467,
+                    387.01280217467183
+                  ],
+                  [
+                    352.5029700091767,
+                    25.0,
+                    387.01280217467183
+                  ],
+                  [
+                    352.3695696524096,
+                    25.0,
+                    389.50924050653873
+                  ],
+                  [
+                    352.3695696524096,
+                    18.917584412392614,
+                    389.50924050653873
+                  ]
+                ],
+                [
+                  [
+                    351.8489863129453,
+                    18.754605782681264,
+                    387.0206924454543
+                  ],
+                  [
+                    351.8489863129453,
+                    25.0,
+                    387.0206924454543
+                  ],
+                  [
+                    352.0425778042939,
+                    25.0,
+                    389.51318564192997
+                  ],
+                  [
+                    352.0425778042939,
+                    18.93894953570407,
+                    389.51318564192997
+                  ]
+                ],
+                [
+                  [
+                    351.2016274248953,
+                    18.83480820183736,
+                    387.11387721551955
+                  ],
+                  [
+                    351.2016274248953,
+                    25.0,
+                    387.11387721551955
+                  ],
+                  [
+                    351.7188983602689,
+                    25.0,
+                    389.5597780269626
+                  ],
+                  [
+                    351.7188983602689,
+                    18.95883698964681,
+                    389.5597780269626
+                  ]
+                ],
+                [
+                  [
+                    350.57196983508294,
+                    18.903408019847426,
+                    387.290762067616
+                  ],
+                  [
+                    350.57196983508294,
+                    25.0,
+                    387.290762067616
+                  ],
+                  [
+                    351.4040695653627,
+                    25.0,
+                    389.6482204530108
+                  ],
+                  [
+                    351.4040695653627,
+                    18.97589809972661,
+                    389.6482204530108
+                  ]
+                ],
+                [
+                  [
+                    349.970787159444,
+                    18.9558781792695,
+                    387.54832045288254
+                  ],
+                  [
+                    349.970787159444,
+                    25.0,
+                    387.54832045288254
+                  ],
+                  [
+                    351.10347822754323,
+                    25.0,
+                    389.7769996456441
+                  ],
+                  [
+                    351.10347822754323,
+                    18.988979155995363,
+                    389.7769996456441
+                  ]
+                ],
+                [
+                  [
+                    349.4083658002381,
+                    18.98878808214504,
+                    387.8821454759386
+                  ],
+                  [
+                    349.4083658002381,
+                    25.0,
+                    387.8821454759386
+                  ],
+                  [
+                    350.82226754794027,
+                    25.0,
+                    389.9439121571721
+                  ],
+                  [
+                    350.82226754794027,
+                    18.99719764089307,
+                    389.9439121571721
+                  ]
+                ],
+                [
+                  [
+                    348.8943289428537,
+                    19.0,
+                    388.2865252980859
+                  ],
+                  [
+                    348.8943289428537,
+                    25.0,
+                    388.2865252980859
+                  ],
+                  [
+                    350.5652491192481,
+                    25.0,
+                    390.1461020682458
+                  ],
+                  [
+                    350.5652491192481,
+                    19.0,
+                    390.1461020682458
+                  ]
+                ],
+                [
+                  [
+                    348.43747190043877,
+                    18.988788082145035,
+                    388.7545408684523
+                  ],
+                  [
+                    348.43747190043877,
+                    25.0,
+                    388.7545408684523
+                  ],
+                  [
+                    350.3368205980406,
+                    25.0,
+                    390.38010985342896
+                  ],
+                  [
+                    350.3368205980406,
+                    18.99719764089307,
+                    390.38010985342896
+                  ]
+                ],
+                [
+                  [
+                    348.0456116236536,
+                    18.955878179269497,
+                    389.27818431087024
+                  ],
+                  [
+                    348.0456116236536,
+                    25.0,
+                    389.27818431087024
+                  ],
+                  [
+                    350.14089045964806,
+                    25.0,
+                    390.64193157463797
+                  ],
+                  [
+                    350.14089045964806,
+                    18.988979155995363,
+                    390.64193157463797
+                  ]
+                ],
+                [
+                  [
+                    347.7254529504783,
+                    18.90340801984742,
+                    389.84849594085875
+                  ],
+                  [
+                    347.7254529504783,
+                    25.0,
+                    389.84849594085875
+                  ],
+                  [
+                    349.9808111230604,
+                    25.0,
+                    390.92708738963216
+                  ],
+                  [
+                    349.9808111230604,
+                    18.97589809972661,
+                    390.92708738963216
+                  ]
+                ],
+                [
+                  [
+                    347.4824738845756,
+                    18.83480820183736,
+                    390.45571756830833
+                  ],
+                  [
+                    347.4824738845756,
+                    25.0,
+                    390.45571756830833
+                  ],
+                  [
+                    349.859321590109,
+                    25.0,
+                    391.23069820335695
+                  ],
+                  [
+                    349.859321590109,
+                    18.958836989646805,
+                    391.23069820335695
+                  ]
+                ],
+                [
+                  [
+                    347.3208318651296,
+                    18.754605782681264,
+                    391.0894594628197
+                  ],
+                  [
+                    347.3208318651296,
+                    25.0,
+                    391.0894594628197
+                  ],
+                  [
+                    349.77850058038604,
+                    25.0,
+                    391.5475691506127
+                  ],
+                  [
+                    349.77850058038604,
+                    18.93894953570407,
+                    391.5475691506127
+                  ]
+                ],
+                [
+                  [
+                    347.2432926319087,
+                    18.66815470259447,
+                    391.7388781248714
+                  ],
+                  [
+                    347.2432926319087,
+                    25.0,
+                    391.7388781248714
+                  ],
+                  [
+                    349.73973096377557,
+                    25.0,
+                    391.8722784816385
+                  ],
+                  [
+                    349.73973096377557,
+                    18.917584412392614,
+                    391.8722784816385
+                  ]
+                ],
+                [
+                  [
+                    347.25118290269114,
+                    18.58130140588163,
+                    392.39286182110277
+                  ],
+                  [
+                    347.25118290269114,
+                    25.0,
+                    392.39286182110277
+                  ],
+                  [
+                    349.7436760991668,
+                    25.0,
+                    392.1992703297542
+                  ],
+                  [
+                    349.7436760991668,
+                    18.89619513246131,
+                    392.1992703297542
+                  ]
+                ],
+                [
+                  [
+                    347.7173165215696,
+                    18.574175621006706,
+                    392.9613476825077
+                  ],
+                  [
+                    347.7173165215696,
+                    25.0,
+                    392.9613476825077
+                  ],
+                  [
+                    349.79026848419943,
+                    25.0,
+                    392.5229497737792
+                  ],
+                  [
+                    349.79026848419943,
+                    18.87624168101267,
+                    392.5229497737792
+                  ]
+                ],
+                [
+                  [
+                    348.1534579854581,
+                    18.574175621006717,
+                    393.44673205107796
+                  ],
+                  [
+                    348.1534579854581,
+                    25.0,
+                    393.44673205107796
+                  ],
+                  [
+                    349.87871091024766,
+                    25.0,
+                    392.8377785686854
+                  ],
+                  [
+                    349.87871091024766,
+                    18.859090415732993,
+                    392.8377785686854
+                  ]
+                ],
+                [
+                  [
+                    348.5444917243759,
+                    18.57417562100671,
+                    393.88191577051185
+                  ],
+                  [
+                    348.5444917243759,
+                    25.0,
+                    393.88191577051185
+                  ],
+                  [
+                    350.0074901028809,
+                    25.0,
+                    393.13836990650486
+                  ],
+                  [
+                    350.0074901028809,
+                    18.84591920319021,
+                    393.13836990650486
+                  ]
+                ],
+                [
+                  [
+                    348.9088771602003,
+                    18.5741756210067,
+                    394.2874424386414
+                  ],
+                  [
+                    348.9088771602003,
+                    25.0,
+                    394.2874424386414
+                  ],
+                  [
+                    350.17440261440896,
+                    25.0,
+                    393.4195805861078
+                  ],
+                  [
+                    350.17440261440896,
+                    18.837634718638288,
+                    393.4195805861078
+                  ]
+                ],
+                [
+                  [
+                    349.2608464633867,
+                    18.57417562100671,
+                    394.6791511206367
+                  ],
+                  [
+                    349.2608464633867,
+                    25.0,
+                    394.6791511206367
+                  ],
+                  [
+                    350.37659252548264,
+                    25.0,
+                    393.6765990148
+                  ],
+                  [
+                    350.37659252548264,
+                    18.83480820183737,
+                    393.6765990148
+                  ]
+                ],
+                [
+                  [
+                    349.6128157665731,
+                    18.574175621006706,
+                    395.0708598026319
+                  ],
+                  [
+                    349.6128157665731,
+                    25.0,
+                    395.0708598026319
+                  ],
+                  [
+                    350.6106003106658,
+                    25.0,
+                    393.9050275360075
+                  ],
+                  [
+                    350.6106003106658,
+                    18.837634718638288,
+                    393.9050275360075
+                  ]
+                ],
+                [
+                  [
+                    349.9772012023975,
+                    18.574175621006706,
+                    395.47638647076144
+                  ],
+                  [
+                    349.9772012023975,
+                    25.0,
+                    395.47638647076144
+                  ],
+                  [
+                    350.8724220318748,
+                    25.0,
+                    394.10095767440004
+                  ],
+                  [
+                    350.8724220318748,
+                    18.845919203190217,
+                    394.10095767440004
+                  ]
+                ],
+                [
+                  [
+                    350.36823494131534,
+                    18.574175621006706,
+                    395.91157019019533
+                  ],
+                  [
+                    350.36823494131534,
+                    25.0,
+                    395.91157019019533
+                  ],
+                  [
+                    351.157577846869,
+                    25.0,
+                    394.2610370109877
+                  ],
+                  [
+                    351.157577846869,
+                    18.859090415732993,
+                    394.2610370109877
+                  ]
+                ],
+                [
+                  [
+                    350.8043764052038,
+                    18.57417562100671,
+                    396.3969545587656
+                  ],
+                  [
+                    350.8043764052038,
+                    25.0,
+                    396.3969545587656
+                  ],
+                  [
+                    351.4611886605938,
+                    25.0,
+                    394.3825265439391
+                  ],
+                  [
+                    351.4611886605938,
+                    18.876241681012665,
+                    394.3825265439391
+                  ]
+                ],
+                [
+                  [
+                    351.31994992005656,
+                    18.58130140588163,
+                    396.9210162689185
+                  ],
+                  [
+                    351.31994992005656,
+                    25.0,
+                    396.9210162689185
+                  ],
+                  [
+                    351.7780596078495,
+                    25.0,
+                    394.46334755366206
+                  ],
+                  [
+                    351.7780596078495,
+                    18.89619513246131,
+                    394.46334755366206
+                  ]
+                ],
+                [
+                  [
+                    351.96936858210825,
+                    18.668154702594467,
+                    396.9985555021394
+                  ],
+                  [
+                    351.96936858210825,
+                    25.0,
+                    396.9985555021394
+                  ],
+                  [
+                    352.10276893887533,
+                    25.0,
+                    394.5021171702725
+                  ],
+                  [
+                    352.10276893887533,
+                    18.917584412392614,
+                    394.5021171702725
+                  ]
+                ],
+                [
+                  [
+                    352.6233522783396,
+                    18.754605782681253,
+                    396.99066523135696
+                  ],
+                  [
+                    352.6233522783396,
+                    25.0,
+                    396.99066523135696
+                  ],
+                  [
+                    352.42976078699104,
+                    25.0,
+                    394.4981720348813
+                  ],
+                  [
+                    352.42976078699104,
+                    18.938949535704065,
+                    394.4981720348813
+                  ]
+                ],
+                [
+                  [
+                    353.2707111663896,
+                    18.83480820183736,
+                    396.8974804612917
+                  ],
+                  [
+                    353.2707111663896,
+                    25.0,
+                    396.8974804612917
+                  ],
+                  [
+                    352.75344023101604,
+                    25.0,
+                    394.45157964984867
+                  ],
+                  [
+                    352.75344023101604,
+                    18.958836989646805,
+                    394.45157964984867
+                  ]
+                ],
+                [
+                  [
+                    353.900368756202,
+                    18.903408019847426,
+                    396.72059560919524
+                  ],
+                  [
+                    353.900368756202,
+                    25.0,
+                    396.72059560919524
+                  ],
+                  [
+                    353.06826902592223,
+                    25.0,
+                    394.36313722380044
+                  ],
+                  [
+                    353.06826902592223,
+                    18.97589809972661,
+                    394.36313722380044
+                  ]
+                ],
+                [
+                  [
+                    354.5015514318409,
+                    18.955878179269494,
+                    396.4630372239287
+                  ],
+                  [
+                    354.5015514318409,
+                    25.0,
+                    396.4630372239287
+                  ],
+                  [
+                    353.3688603637417,
+                    25.0,
+                    394.2343580311672
+                  ],
+                  [
+                    353.3688603637417,
+                    18.988979155995363,
+                    394.2343580311672
+                  ]
+                ],
+                [
+                  [
+                    355.06397279104687,
+                    18.988788082145035,
+                    396.12921220087264
+                  ],
+                  [
+                    355.06397279104687,
+                    25.0,
+                    396.12921220087264
+                  ],
+                  [
+                    353.65007104334467,
+                    25.0,
+                    394.06744551963914
+                  ],
+                  [
+                    353.65007104334467,
+                    18.99719764089307,
+                    394.06744551963914
+                  ]
+                ]
+              ],
+              "origin_mm": [
+                352.23616929564247,
+                0.0,
+                392.00567883840563
+              ],
+              "tangent": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "axis_u": null,
+              "profile": null,
+              "tube_radius_mm": 19.0,
+              "mount_id": "shifters"
+            },
+            {
+              "id": "shifters_right_linked_1_sleeve",
+              "guide_id": "shifters_right_linked",
+              "kind": "annulus",
+              "center_mm": [
+                322.1596061205435,
+                -23.5,
+                358.5332969755283
+              ],
+              "axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "inner_radius_mm": 2.5,
+              "outer_radius_mm": 3.5,
+              "thickness_mm": 12.0,
+              "mount_id": "shifters"
+            },
+            {
+              "id": "shifters_right_linked_1_stop",
+              "guide_id": "shifters_right_linked",
+              "kind": "annulus",
+              "center_mm": [
+                317.8152136619181,
+                -23.5,
+                353.6983973731127
+              ],
+              "axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "inner_radius_mm": 0.8,
+              "outer_radius_mm": 3.5,
+              "thickness_mm": 1.0,
+              "mount_id": "shifters"
+            },
+            {
+              "id": "shifters_right_linked_base",
+              "guide_id": "shifters_right_linked",
+              "kind": "oriented_box",
+              "center_mm": [
+                322.1596061205435,
+                -19.3,
+                358.5332969755283
+              ],
+              "x_axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "y_axis": [
+                -0.7438307080639412,
+                0.0,
+                0.6683680705577547
+              ],
+              "z_axis": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "dimensions_mm": [
+                12.0,
+                7.0,
+                1.8
+              ],
+              "mount_id": "shifters"
+            },
+            {
+              "id": "shifters_left_linked_1_sleeve",
+              "guide_id": "shifters_left_linked",
+              "kind": "annulus",
+              "center_mm": [
+                322.1596061205435,
+                23.5,
+                358.5332969755283
+              ],
+              "axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "inner_radius_mm": 2.5,
+              "outer_radius_mm": 3.5,
+              "thickness_mm": 12.0,
+              "mount_id": "shifters"
+            },
+            {
+              "id": "shifters_left_linked_1_stop",
+              "guide_id": "shifters_left_linked",
+              "kind": "annulus",
+              "center_mm": [
+                317.8152136619181,
+                23.5,
+                353.6983973731127
+              ],
+              "axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "inner_radius_mm": 0.8,
+              "outer_radius_mm": 3.5,
+              "thickness_mm": 1.0,
+              "mount_id": "shifters"
+            },
+            {
+              "id": "shifters_left_linked_base",
+              "guide_id": "shifters_left_linked",
+              "kind": "oriented_box",
+              "center_mm": [
+                322.1596061205435,
+                19.3,
+                358.5332969755283
+              ],
+              "x_axis": [
+                0.6683680705577547,
+                0.0,
+                0.7438307080639412
+              ],
+              "y_axis": [
+                0.7438307080639412,
+                0.0,
+                -0.6683680705577547
+              ],
+              "z_axis": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "dimensions_mm": [
+                12.0,
+                7.0,
+                1.8
+              ],
+              "mount_id": "shifters"
+            }
+          ],
+          "spacing_mm": 33.999999999999986,
+          "routes": [
+            {
+              "id": "shifters_right_housing",
+              "purpose": "shift",
+              "diameter_mm": 4.0,
+              "status": "feasible",
+              "requested_radius_mm": 30.0,
+              "available_radius_mm": null,
+              "sharp_waypoints": [],
+              "length_mm": 45.02499305941089,
+              "segments": [
+                {
+                  "kind": "line",
+                  "start_mm": [
+                    352.23616929564247,
+                    -25.0,
+                    392.00567883840563
+                  ],
+                  "end_mm": [
+                    322.1596061205435,
+                    -23.5,
+                    358.5332969755283
+                  ]
+                }
+              ],
+              "points_mm": [
+                [
+                  352.23616929564247,
+                  -25.0,
+                  392.00567883840563
+                ],
+                [
+                  322.1596061205435,
+                  -23.5,
+                  358.5332969755283
+                ]
+              ],
+              "routing": "external",
+              "fittings": [
+                "shifters_right_linked"
+              ],
+              "entry_deg": 1.909152432996377
+            },
+            {
+              "id": "shifters_right_bb",
+              "purpose": "shift",
+              "diameter_mm": 1.2,
+              "status": "feasible",
+              "requested_radius_mm": 30.0,
+              "available_radius_mm": null,
+              "sharp_waypoints": [],
+              "length_mm": 499.5365036879291,
+              "segments": [
+                {
+                  "kind": "line",
+                  "start_mm": [
+                    322.1596061205435,
+                    -23.5,
+                    358.5332969755283
+                  ],
+                  "end_mm": [
+                    0.0,
+                    -10.0,
+                    -23.0
+                  ]
+                }
+              ],
+              "points_mm": [
+                [
+                  322.1596061205435,
+                  -23.5,
+                  358.5332969755283
+                ],
+                [
+                  0.0,
+                  -10.0,
+                  -23.0
+                ]
+              ],
+              "routing": "external",
+              "fittings": [],
+              "bb_guide": null,
+              "direction": [
+                -0.6449170455855281,
+                0.027025052023893197,
+                -0.7637746073786034
+              ]
+            },
+            {
+              "id": "shifters_left_housing",
+              "purpose": "shift",
+              "diameter_mm": 4.0,
+              "status": "feasible",
+              "requested_radius_mm": 30.0,
+              "available_radius_mm": null,
+              "sharp_waypoints": [],
+              "length_mm": 45.02499305941089,
+              "segments": [
+                {
+                  "kind": "line",
+                  "start_mm": [
+                    352.23616929564247,
+                    25.0,
+                    392.00567883840563
+                  ],
+                  "end_mm": [
+                    322.1596061205435,
+                    23.5,
+                    358.5332969755283
+                  ]
+                }
+              ],
+              "points_mm": [
+                [
+                  352.23616929564247,
+                  25.0,
+                  392.00567883840563
+                ],
+                [
+                  322.1596061205435,
+                  23.5,
+                  358.5332969755283
+                ]
+              ],
+              "routing": "external",
+              "fittings": [
+                "shifters_left_linked"
+              ],
+              "entry_deg": 1.909152432996377
+            },
+            {
+              "id": "shifters_left_bb",
+              "purpose": "shift",
+              "diameter_mm": 1.2,
+              "status": "feasible",
+              "requested_radius_mm": 30.0,
+              "available_radius_mm": null,
+              "sharp_waypoints": [],
+              "length_mm": 499.5365036879291,
+              "segments": [
+                {
+                  "kind": "line",
+                  "start_mm": [
+                    322.1596061205435,
+                    23.5,
+                    358.5332969755283
+                  ],
+                  "end_mm": [
+                    0.0,
+                    10.0,
+                    -23.0
+                  ]
+                }
+              ],
+              "points_mm": [
+                [
+                  322.1596061205435,
+                  23.5,
+                  358.5332969755283
+                ],
+                [
+                  0.0,
+                  10.0,
+                  -23.0
+                ]
+              ],
+              "routing": "external",
+              "fittings": [],
+              "bb_guide": null,
+              "direction": [
+                -0.6449170455855281,
+                -0.027025052023893197,
+                -0.7637746073786034
+              ]
+            }
+          ],
+          "clearance": {
+            "status": "missing_lever",
+            "contact": false,
+            "lower_mm": null
+          }
+        }
+      ],
+      "primitives": [
+        {
+          "id": "test_boss_1",
+          "mount_id": "test",
+          "kind": "annulus",
+          "center_mm": [
+            -54.552393892116285,
+            8.7562246139035765e-16,
+            119.26158778349122
+          ],
+          "axis": [
+            -0.9563047559630351,
+            0.0,
+            -0.29237170472273755
+          ],
+          "outer_radius_mm": 5.0,
+          "inner_radius_mm": 2.5,
+          "thickness_mm": 6.0
+        },
+        {
+          "id": "test_boss_2",
+          "mount_id": "test",
+          "kind": "annulus",
+          "center_mm": [
+            -73.26418299437145,
+            8.756224613903578e-16,
+            180.46509216512553
+          ],
+          "axis": [
+            -0.9563047559630357,
+            0.0,
+            -0.2923717047227365
+          ],
+          "outer_radius_mm": 5.0,
+          "inner_radius_mm": 2.5,
+          "thickness_mm": 6.0
+        },
+        {
+          "id": "test_rail",
+          "mount_id": "test",
+          "kind": "oriented_box",
+          "center_mm": [
+            -71.20420888367457,
+            8.7562246139035765e-16,
+            156.62570235197677
+          ],
+          "x_axis": [
+            -0.2923717047227367,
+            0.0,
+            0.9563047559630353
+          ],
+          "y_axis": [
+            0.0,
+            0.9999999999999998,
+            0.0
+          ],
+          "z_axis": [
+            -0.9563047559630351,
+            0.0,
+            -0.29237170472273755
+          ],
+          "dimensions_mm": [
+            105.19999999999999,
+            20.0,
+            4.0
+          ]
+        },
+        {
+          "id": "test_cage_1",
+          "mount_id": "test",
+          "kind": "annulus",
+          "center_mm": [
+            -105.8724205853346,
+            8.7562246139035765e-16,
+            126.36756134151673
+          ],
+          "axis": [
+            -0.2923717047227367,
+            0.0,
+            0.9563047559630353
+          ],
+          "outer_radius_mm": 40.0,
+          "inner_radius_mm": 38.0,
+          "thickness_mm": 6.0
+        },
+        {
+          "id": "test_cage_2",
+          "mount_id": "test",
+          "kind": "annulus",
+          "center_mm": [
+            -125.87064518836979,
+            8.7562246139035765e-16,
+            191.77880664938834
+          ],
+          "axis": [
+            -0.2923717047227367,
+            0.0,
+            0.9563047559630353
+          ],
+          "outer_radius_mm": 40.0,
+          "inner_radius_mm": 38.0,
+          "thickness_mm": 6.0
+        },
+        {
+          "id": "test_bottle",
+          "mount_id": "test",
+          "kind": "cylinder",
+          "start_mm": [
+            -93.6512833279242,
+            8.7562246139035765e-16,
+            86.39402254226185
+          ],
+          "end_mm": [
+            -149.20190722524418,
+            8.7562246139035765e-16,
+            268.09192617523854
+          ],
+          "diameter_mm": 74.0
+        },
+        {
+          "kind": "trunnion",
+          "id": "shifters_right",
+          "axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "center_mm": [
+            352.23616929564247,
+            -19.0,
+            392.00567883840563
+          ],
+          "x_axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "y_axis": [
+            -0.7438307080639412,
+            0.0,
+            0.6683680705577547
+          ],
+          "radius_mm": 5.0,
+          "height_mm": 6.0,
+          "square": false,
+          "saddle_sections": [
+            [
+              [
+                355.57800964843125,
+                -19.0,
+                395.72483237872535
+              ],
+              [
+                355.57800964843125,
+                -25.0,
+                395.72483237872535
+              ],
+              [
+                353.90708947203683,
+                -25.0,
+                393.86525560856546
+              ],
+              [
+                353.90708947203683,
+                -19.0,
+                393.86525560856546
+              ]
+            ],
+            [
+              [
+                355.06397279104687,
+                -18.988788082145035,
+                396.12921220087264
+              ],
+              [
+                355.06397279104687,
+                -25.0,
+                396.12921220087264
+              ],
+              [
+                353.65007104334467,
+                -25.0,
+                394.06744551963914
+              ],
+              [
+                353.65007104334467,
+                -18.99719764089307,
+                394.06744551963914
+              ]
+            ],
+            [
+              [
+                354.50155143184094,
+                -18.955878179269497,
+                396.4630372239287
+              ],
+              [
+                354.50155143184094,
+                -25.0,
+                396.4630372239287
+              ],
+              [
+                353.3688603637417,
+                -25.0,
+                394.2343580311672
+              ],
+              [
+                353.3688603637417,
+                -18.988979155995363,
+                394.2343580311672
+              ]
+            ],
+            [
+              [
+                353.900368756202,
+                -18.903408019847426,
+                396.72059560919524
+              ],
+              [
+                353.900368756202,
+                -25.0,
+                396.72059560919524
+              ],
+              [
+                353.06826902592223,
+                -25.0,
+                394.36313722380044
+              ],
+              [
+                353.06826902592223,
+                -18.97589809972661,
+                394.36313722380044
+              ]
+            ],
+            [
+              [
+                353.2707111663896,
+                -18.83480820183736,
+                396.8974804612917
+              ],
+              [
+                353.2707111663896,
+                -25.0,
+                396.8974804612917
+              ],
+              [
+                352.75344023101604,
+                -25.0,
+                394.45157964984867
+              ],
+              [
+                352.75344023101604,
+                -18.958836989646805,
+                394.45157964984867
+              ]
+            ],
+            [
+              [
+                352.6233522783396,
+                -18.754605782681253,
+                396.99066523135696
+              ],
+              [
+                352.6233522783396,
+                -25.0,
+                396.99066523135696
+              ],
+              [
+                352.42976078699104,
+                -25.0,
+                394.4981720348813
+              ],
+              [
+                352.42976078699104,
+                -18.938949535704065,
+                394.4981720348813
+              ]
+            ],
+            [
+              [
+                351.96936858210825,
+                -18.668154702594467,
+                396.9985555021394
+              ],
+              [
+                351.96936858210825,
+                -25.0,
+                396.9985555021394
+              ],
+              [
+                352.10276893887533,
+                -25.0,
+                394.5021171702725
+              ],
+              [
+                352.10276893887533,
+                -18.917584412392614,
+                394.5021171702725
+              ]
+            ],
+            [
+              [
+                351.31994992005656,
+                -18.58130140588163,
+                396.9210162689185
+              ],
+              [
+                351.31994992005656,
+                -25.0,
+                396.9210162689185
+              ],
+              [
+                351.7780596078495,
+                -25.0,
+                394.46334755366206
+              ],
+              [
+                351.7780596078495,
+                -18.89619513246131,
+                394.46334755366206
+              ]
+            ],
+            [
+              [
+                350.8043764052038,
+                -18.57417562100671,
+                396.3969545587656
+              ],
+              [
+                350.8043764052038,
+                -25.0,
+                396.3969545587656
+              ],
+              [
+                351.4611886605938,
+                -25.0,
+                394.3825265439391
+              ],
+              [
+                351.4611886605938,
+                -18.876241681012665,
+                394.3825265439391
+              ]
+            ],
+            [
+              [
+                350.36823494131534,
+                -18.574175621006706,
+                395.91157019019533
+              ],
+              [
+                350.36823494131534,
+                -25.0,
+                395.91157019019533
+              ],
+              [
+                351.157577846869,
+                -25.0,
+                394.2610370109877
+              ],
+              [
+                351.157577846869,
+                -18.859090415732993,
+                394.2610370109877
+              ]
+            ],
+            [
+              [
+                349.9772012023975,
+                -18.574175621006706,
+                395.47638647076144
+              ],
+              [
+                349.9772012023975,
+                -25.0,
+                395.47638647076144
+              ],
+              [
+                350.8724220318748,
+                -25.0,
+                394.10095767440004
+              ],
+              [
+                350.8724220318748,
+                -18.845919203190217,
+                394.10095767440004
+              ]
+            ],
+            [
+              [
+                349.6128157665731,
+                -18.574175621006706,
+                395.0708598026319
+              ],
+              [
+                349.6128157665731,
+                -25.0,
+                395.0708598026319
+              ],
+              [
+                350.6106003106658,
+                -25.0,
+                393.9050275360075
+              ],
+              [
+                350.6106003106658,
+                -18.837634718638288,
+                393.9050275360075
+              ]
+            ],
+            [
+              [
+                349.2608464633867,
+                -18.57417562100671,
+                394.6791511206367
+              ],
+              [
+                349.2608464633867,
+                -25.0,
+                394.6791511206367
+              ],
+              [
+                350.37659252548264,
+                -25.0,
+                393.6765990148
+              ],
+              [
+                350.37659252548264,
+                -18.83480820183737,
+                393.6765990148
+              ]
+            ],
+            [
+              [
+                348.9088771602003,
+                -18.5741756210067,
+                394.2874424386414
+              ],
+              [
+                348.9088771602003,
+                -25.0,
+                394.2874424386414
+              ],
+              [
+                350.17440261440896,
+                -25.0,
+                393.4195805861078
+              ],
+              [
+                350.17440261440896,
+                -18.837634718638288,
+                393.4195805861078
+              ]
+            ],
+            [
+              [
+                348.5444917243759,
+                -18.57417562100671,
+                393.88191577051185
+              ],
+              [
+                348.5444917243759,
+                -25.0,
+                393.88191577051185
+              ],
+              [
+                350.0074901028809,
+                -25.0,
+                393.13836990650486
+              ],
+              [
+                350.0074901028809,
+                -18.84591920319021,
+                393.13836990650486
+              ]
+            ],
+            [
+              [
+                348.1534579854581,
+                -18.574175621006717,
+                393.44673205107796
+              ],
+              [
+                348.1534579854581,
+                -25.0,
+                393.44673205107796
+              ],
+              [
+                349.87871091024766,
+                -25.0,
+                392.8377785686854
+              ],
+              [
+                349.87871091024766,
+                -18.859090415732993,
+                392.8377785686854
+              ]
+            ],
+            [
+              [
+                347.7173165215696,
+                -18.574175621006706,
+                392.9613476825077
+              ],
+              [
+                347.7173165215696,
+                -25.0,
+                392.9613476825077
+              ],
+              [
+                349.79026848419943,
+                -25.0,
+                392.5229497737792
+              ],
+              [
+                349.79026848419943,
+                -18.87624168101267,
+                392.5229497737792
+              ]
+            ],
+            [
+              [
+                347.25118290269114,
+                -18.58130140588163,
+                392.39286182110277
+              ],
+              [
+                347.25118290269114,
+                -25.0,
+                392.39286182110277
+              ],
+              [
+                349.7436760991668,
+                -25.0,
+                392.1992703297542
+              ],
+              [
+                349.7436760991668,
+                -18.89619513246131,
+                392.1992703297542
+              ]
+            ],
+            [
+              [
+                347.2432926319087,
+                -18.66815470259447,
+                391.7388781248714
+              ],
+              [
+                347.2432926319087,
+                -25.0,
+                391.7388781248714
+              ],
+              [
+                349.73973096377557,
+                -25.0,
+                391.8722784816385
+              ],
+              [
+                349.73973096377557,
+                -18.917584412392614,
+                391.8722784816385
+              ]
+            ],
+            [
+              [
+                347.3208318651296,
+                -18.754605782681264,
+                391.0894594628197
+              ],
+              [
+                347.3208318651296,
+                -25.0,
+                391.0894594628197
+              ],
+              [
+                349.77850058038604,
+                -25.0,
+                391.5475691506127
+              ],
+              [
+                349.77850058038604,
+                -18.93894953570407,
+                391.5475691506127
+              ]
+            ],
+            [
+              [
+                347.4824738845756,
+                -18.83480820183736,
+                390.45571756830833
+              ],
+              [
+                347.4824738845756,
+                -25.0,
+                390.45571756830833
+              ],
+              [
+                349.859321590109,
+                -25.0,
+                391.23069820335695
+              ],
+              [
+                349.859321590109,
+                -18.958836989646805,
+                391.23069820335695
+              ]
+            ],
+            [
+              [
+                347.7254529504783,
+                -18.90340801984742,
+                389.84849594085875
+              ],
+              [
+                347.7254529504783,
+                -25.0,
+                389.84849594085875
+              ],
+              [
+                349.9808111230604,
+                -25.0,
+                390.92708738963216
+              ],
+              [
+                349.9808111230604,
+                -18.97589809972661,
+                390.92708738963216
+              ]
+            ],
+            [
+              [
+                348.0456116236536,
+                -18.955878179269497,
+                389.27818431087024
+              ],
+              [
+                348.0456116236536,
+                -25.0,
+                389.27818431087024
+              ],
+              [
+                350.14089045964806,
+                -25.0,
+                390.64193157463797
+              ],
+              [
+                350.14089045964806,
+                -18.988979155995363,
+                390.64193157463797
+              ]
+            ],
+            [
+              [
+                348.43747190043877,
+                -18.988788082145035,
+                388.7545408684523
+              ],
+              [
+                348.43747190043877,
+                -25.0,
+                388.7545408684523
+              ],
+              [
+                350.3368205980406,
+                -25.0,
+                390.38010985342896
+              ],
+              [
+                350.3368205980406,
+                -18.99719764089307,
+                390.38010985342896
+              ]
+            ],
+            [
+              [
+                348.8943289428537,
+                -19.0,
+                388.2865252980859
+              ],
+              [
+                348.8943289428537,
+                -25.0,
+                388.2865252980859
+              ],
+              [
+                350.5652491192481,
+                -25.0,
+                390.1461020682458
+              ],
+              [
+                350.5652491192481,
+                -19.0,
+                390.1461020682458
+              ]
+            ],
+            [
+              [
+                349.4083658002381,
+                -18.98878808214504,
+                387.8821454759386
+              ],
+              [
+                349.4083658002381,
+                -25.0,
+                387.8821454759386
+              ],
+              [
+                350.82226754794027,
+                -25.0,
+                389.9439121571721
+              ],
+              [
+                350.82226754794027,
+                -18.99719764089307,
+                389.9439121571721
+              ]
+            ],
+            [
+              [
+                349.970787159444,
+                -18.9558781792695,
+                387.54832045288254
+              ],
+              [
+                349.970787159444,
+                -25.0,
+                387.54832045288254
+              ],
+              [
+                351.10347822754323,
+                -25.0,
+                389.7769996456441
+              ],
+              [
+                351.10347822754323,
+                -18.988979155995363,
+                389.7769996456441
+              ]
+            ],
+            [
+              [
+                350.57196983508294,
+                -18.903408019847426,
+                387.290762067616
+              ],
+              [
+                350.57196983508294,
+                -25.0,
+                387.290762067616
+              ],
+              [
+                351.4040695653627,
+                -25.0,
+                389.6482204530108
+              ],
+              [
+                351.4040695653627,
+                -18.97589809972661,
+                389.6482204530108
+              ]
+            ],
+            [
+              [
+                351.20162742489526,
+                -18.83480820183737,
+                387.11387721551955
+              ],
+              [
+                351.20162742489526,
+                -25.0,
+                387.11387721551955
+              ],
+              [
+                351.7188983602689,
+                -25.0,
+                389.5597780269626
+              ],
+              [
+                351.7188983602689,
+                -18.95883698964681,
+                389.5597780269626
+              ]
+            ],
+            [
+              [
+                351.8489863129453,
+                -18.754605782681264,
+                387.0206924454543
+              ],
+              [
+                351.8489863129453,
+                -25.0,
+                387.0206924454543
+              ],
+              [
+                352.0425778042939,
+                -25.0,
+                389.51318564192997
+              ],
+              [
+                352.0425778042939,
+                -18.93894953570407,
+                389.51318564192997
+              ]
+            ],
+            [
+              [
+                352.5029700091767,
+                -18.668154702594467,
+                387.01280217467183
+              ],
+              [
+                352.5029700091767,
+                -25.0,
+                387.01280217467183
+              ],
+              [
+                352.3695696524096,
+                -25.0,
+                389.50924050653873
+              ],
+              [
+                352.3695696524096,
+                -18.917584412392614,
+                389.50924050653873
+              ]
+            ],
+            [
+              [
+                353.1523886712284,
+                -18.58130140588163,
+                387.09034140789277
+              ],
+              [
+                353.1523886712284,
+                -25.0,
+                387.09034140789277
+              ],
+              [
+                352.6942789834354,
+                -25.0,
+                389.5480101231492
+              ],
+              [
+                352.6942789834354,
+                -18.89619513246132,
+                389.5480101231492
+              ]
+            ],
+            [
+              [
+                353.6679621860811,
+                -18.574175621006706,
+                387.6144031180457
+              ],
+              [
+                353.6679621860811,
+                -25.0,
+                387.6144031180457
+              ],
+              [
+                353.01114993069115,
+                -25.0,
+                389.62883113287216
+              ],
+              [
+                353.01114993069115,
+                -18.876241681012665,
+                389.62883113287216
+              ]
+            ],
+            [
+              [
+                354.1041036499696,
+                -18.574175621006706,
+                388.0997874866159
+              ],
+              [
+                354.1041036499696,
+                -25.0,
+                388.0997874866159
+              ],
+              [
+                353.31476074441593,
+                -25.0,
+                389.75032066582355
+              ],
+              [
+                353.31476074441593,
+                -18.859090415732993,
+                389.75032066582355
+              ]
+            ],
+            [
+              [
+                354.49513738888743,
+                -18.574175621006717,
+                388.5349712060498
+              ],
+              [
+                354.49513738888743,
+                -25.0,
+                388.5349712060498
+              ],
+              [
+                353.59991655941013,
+                -25.0,
+                389.9104000024112
+              ],
+              [
+                353.59991655941013,
+                -18.845919203190217,
+                389.9104000024112
+              ]
+            ],
+            [
+              [
+                354.85952282471186,
+                -18.574175621006717,
+                388.94049787417936
+              ],
+              [
+                354.85952282471186,
+                -25.0,
+                388.94049787417936
+              ],
+              [
+                353.86173828061914,
+                -25.0,
+                390.1063301408038
+              ],
+              [
+                353.86173828061914,
+                -18.837634718638295,
+                390.1063301408038
+              ]
+            ],
+            [
+              [
+                355.2114921278982,
+                -18.57417562100671,
+                389.3322065561746
+              ],
+              [
+                355.2114921278982,
+                -25.0,
+                389.3322065561746
+              ],
+              [
+                354.0957460658023,
+                -25.0,
+                390.33475866201127
+              ],
+              [
+                354.0957460658023,
+                -18.83480820183737,
+                390.33475866201127
+              ]
+            ],
+            [
+              [
+                355.56346143108465,
+                -18.57417562100671,
+                389.72391523816987
+              ],
+              [
+                355.56346143108465,
+                -25.0,
+                389.72391523816987
+              ],
+              [
+                354.297935976876,
+                -25.0,
+                390.59177709070343
+              ],
+              [
+                354.297935976876,
+                -18.837634718638295,
+                390.59177709070343
+              ]
+            ],
+            [
+              [
+                355.927846866909,
+                -18.574175621006706,
+                390.1294419062994
+              ],
+              [
+                355.927846866909,
+                -25.0,
+                390.1294419062994
+              ],
+              [
+                354.464848488404,
+                -25.0,
+                390.8729877703064
+              ],
+              [
+                354.464848488404,
+                -18.84591920319021,
+                390.8729877703064
+              ]
+            ],
+            [
+              [
+                356.31888060582685,
+                -18.574175621006724,
+                390.5646256257333
+              ],
+              [
+                356.31888060582685,
+                -25.0,
+                390.5646256257333
+              ],
+              [
+                354.5936276810373,
+                -25.0,
+                391.17357910812586
+              ],
+              [
+                354.5936276810373,
+                -18.859090415732993,
+                391.17357910812586
+              ]
+            ],
+            [
+              [
+                356.7550220697153,
+                -18.574175621006717,
+                391.05000999430354
+              ],
+              [
+                356.7550220697153,
+                -25.0,
+                391.05000999430354
+              ],
+              [
+                354.6820701070855,
+                -25.0,
+                391.48840790303205
+              ],
+              [
+                354.6820701070855,
+                -18.87624168101267,
+                391.48840790303205
+              ]
+            ],
+            [
+              [
+                357.2211556885938,
+                -18.58130140588163,
+                391.6184958557085
+              ],
+              [
+                357.2211556885938,
+                -25.0,
+                391.6184958557085
+              ],
+              [
+                354.72866249211813,
+                -25.0,
+                391.81208734705706
+              ],
+              [
+                354.72866249211813,
+                -18.89619513246132,
+                391.81208734705706
+              ]
+            ],
+            [
+              [
+                357.22904595937626,
+                -18.66815470259447,
+                392.27247955193985
+              ],
+              [
+                357.22904595937626,
+                -25.0,
+                392.27247955193985
+              ],
+              [
+                354.73260762750937,
+                -25.0,
+                392.13907919517277
+              ],
+              [
+                354.73260762750937,
+                -18.917584412392614,
+                392.13907919517277
+              ]
+            ],
+            [
+              [
+                357.15150672615533,
+                -18.75460578268127,
+                392.92189821399154
+              ],
+              [
+                357.15150672615533,
+                -25.0,
+                392.92189821399154
+              ],
+              [
+                354.6938380108989,
+                -25.0,
+                392.4637885261986
+              ],
+              [
+                354.6938380108989,
+                -18.938949535704072,
+                392.4637885261986
+              ]
+            ],
+            [
+              [
+                356.98986470670934,
+                -18.83480820183736,
+                393.5556401085029
+              ],
+              [
+                356.98986470670934,
+                -25.0,
+                393.5556401085029
+              ],
+              [
+                354.61301700117593,
+                -25.0,
+                392.7806594734543
+              ],
+              [
+                354.61301700117593,
+                -18.95883698964681,
+                392.7806594734543
+              ]
+            ],
+            [
+              [
+                356.7468856408066,
+                -18.90340801984742,
+                394.1628617359525
+              ],
+              [
+                356.7468856408066,
+                -25.0,
+                394.1628617359525
+              ],
+              [
+                354.49152746822455,
+                -25.0,
+                393.0842702871791
+              ],
+              [
+                354.49152746822455,
+                -18.97589809972661,
+                393.0842702871791
+              ]
+            ],
+            [
+              [
+                356.42672696763134,
+                -18.9558781792695,
+                394.733173365941
+              ],
+              [
+                356.42672696763134,
+                -25.0,
+                394.733173365941
+              ],
+              [
+                354.3314481316369,
+                -25.0,
+                393.3694261021733
+              ],
+              [
+                354.3314481316369,
+                -18.988979155995363,
+                393.3694261021733
+              ]
+            ],
+            [
+              [
+                356.0348666908462,
+                -18.98878808214504,
+                395.25681680835896
+              ],
+              [
+                356.0348666908462,
+                -25.0,
+                395.25681680835896
+              ],
+              [
+                354.1355179932443,
+                -25.0,
+                393.6312478233823
+              ],
+              [
+                354.1355179932443,
+                -18.99719764089307,
+                393.6312478233823
+              ]
+            ]
+          ],
+          "origin_mm": [
+            352.23616929564247,
+            0.0,
+            392.00567883840563
+          ],
+          "tangent": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "axis_u": null,
+          "profile": null,
+          "tube_radius_mm": 19.0,
+          "mount_id": "shifters"
+        },
+        {
+          "kind": "trunnion",
+          "id": "shifters_left",
+          "axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "center_mm": [
+            352.23616929564247,
+            19.0,
+            392.00567883840563
+          ],
+          "x_axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "y_axis": [
+            0.7438307080639412,
+            0.0,
+            -0.6683680705577547
+          ],
+          "radius_mm": 5.0,
+          "height_mm": 6.0,
+          "square": false,
+          "saddle_sections": [
+            [
+              [
+                355.57800964843125,
+                19.0,
+                395.72483237872535
+              ],
+              [
+                355.57800964843125,
+                25.0,
+                395.72483237872535
+              ],
+              [
+                353.90708947203683,
+                25.0,
+                393.86525560856546
+              ],
+              [
+                353.90708947203683,
+                19.0,
+                393.86525560856546
+              ]
+            ],
+            [
+              [
+                356.0348666908462,
+                18.98878808214504,
+                395.25681680835896
+              ],
+              [
+                356.0348666908462,
+                25.0,
+                395.25681680835896
+              ],
+              [
+                354.1355179932443,
+                25.0,
+                393.6312478233823
+              ],
+              [
+                354.1355179932443,
+                18.99719764089307,
+                393.6312478233823
+              ]
+            ],
+            [
+              [
+                356.42672696763134,
+                18.9558781792695,
+                394.733173365941
+              ],
+              [
+                356.42672696763134,
+                25.0,
+                394.733173365941
+              ],
+              [
+                354.3314481316369,
+                25.0,
+                393.3694261021733
+              ],
+              [
+                354.3314481316369,
+                18.988979155995363,
+                393.3694261021733
+              ]
+            ],
+            [
+              [
+                356.7468856408066,
+                18.90340801984742,
+                394.1628617359525
+              ],
+              [
+                356.7468856408066,
+                25.0,
+                394.1628617359525
+              ],
+              [
+                354.49152746822455,
+                25.0,
+                393.0842702871791
+              ],
+              [
+                354.49152746822455,
+                18.97589809972661,
+                393.0842702871791
+              ]
+            ],
+            [
+              [
+                356.98986470670934,
+                18.83480820183736,
+                393.5556401085029
+              ],
+              [
+                356.98986470670934,
+                25.0,
+                393.5556401085029
+              ],
+              [
+                354.61301700117593,
+                25.0,
+                392.7806594734543
+              ],
+              [
+                354.61301700117593,
+                18.95883698964681,
+                392.7806594734543
+              ]
+            ],
+            [
+              [
+                357.15150672615533,
+                18.75460578268127,
+                392.92189821399154
+              ],
+              [
+                357.15150672615533,
+                25.0,
+                392.92189821399154
+              ],
+              [
+                354.6938380108989,
+                25.0,
+                392.4637885261986
+              ],
+              [
+                354.6938380108989,
+                18.938949535704072,
+                392.4637885261986
+              ]
+            ],
+            [
+              [
+                357.22904595937626,
+                18.66815470259447,
+                392.27247955193985
+              ],
+              [
+                357.22904595937626,
+                25.0,
+                392.27247955193985
+              ],
+              [
+                354.73260762750937,
+                25.0,
+                392.13907919517277
+              ],
+              [
+                354.73260762750937,
+                18.917584412392614,
+                392.13907919517277
+              ]
+            ],
+            [
+              [
+                357.2211556885938,
+                18.58130140588163,
+                391.6184958557085
+              ],
+              [
+                357.2211556885938,
+                25.0,
+                391.6184958557085
+              ],
+              [
+                354.72866249211813,
+                25.0,
+                391.81208734705706
+              ],
+              [
+                354.72866249211813,
+                18.89619513246132,
+                391.81208734705706
+              ]
+            ],
+            [
+              [
+                356.7550220697153,
+                18.574175621006717,
+                391.05000999430354
+              ],
+              [
+                356.7550220697153,
+                25.0,
+                391.05000999430354
+              ],
+              [
+                354.6820701070855,
+                25.0,
+                391.48840790303205
+              ],
+              [
+                354.6820701070855,
+                18.87624168101267,
+                391.48840790303205
+              ]
+            ],
+            [
+              [
+                356.31888060582685,
+                18.574175621006724,
+                390.5646256257333
+              ],
+              [
+                356.31888060582685,
+                25.0,
+                390.5646256257333
+              ],
+              [
+                354.5936276810373,
+                25.0,
+                391.17357910812586
+              ],
+              [
+                354.5936276810373,
+                18.859090415732993,
+                391.17357910812586
+              ]
+            ],
+            [
+              [
+                355.927846866909,
+                18.574175621006706,
+                390.1294419062994
+              ],
+              [
+                355.927846866909,
+                25.0,
+                390.1294419062994
+              ],
+              [
+                354.464848488404,
+                25.0,
+                390.8729877703064
+              ],
+              [
+                354.464848488404,
+                18.84591920319021,
+                390.8729877703064
+              ]
+            ],
+            [
+              [
+                355.56346143108465,
+                18.57417562100671,
+                389.72391523816987
+              ],
+              [
+                355.56346143108465,
+                25.0,
+                389.72391523816987
+              ],
+              [
+                354.297935976876,
+                25.0,
+                390.59177709070343
+              ],
+              [
+                354.297935976876,
+                18.837634718638295,
+                390.59177709070343
+              ]
+            ],
+            [
+              [
+                355.2114921278982,
+                18.57417562100671,
+                389.3322065561746
+              ],
+              [
+                355.2114921278982,
+                25.0,
+                389.3322065561746
+              ],
+              [
+                354.0957460658023,
+                25.0,
+                390.33475866201127
+              ],
+              [
+                354.0957460658023,
+                18.83480820183737,
+                390.33475866201127
+              ]
+            ],
+            [
+              [
+                354.85952282471186,
+                18.574175621006717,
+                388.94049787417936
+              ],
+              [
+                354.85952282471186,
+                25.0,
+                388.94049787417936
+              ],
+              [
+                353.86173828061914,
+                25.0,
+                390.1063301408038
+              ],
+              [
+                353.86173828061914,
+                18.837634718638295,
+                390.1063301408038
+              ]
+            ],
+            [
+              [
+                354.49513738888743,
+                18.574175621006717,
+                388.5349712060498
+              ],
+              [
+                354.49513738888743,
+                25.0,
+                388.5349712060498
+              ],
+              [
+                353.59991655941013,
+                25.0,
+                389.9104000024112
+              ],
+              [
+                353.59991655941013,
+                18.845919203190217,
+                389.9104000024112
+              ]
+            ],
+            [
+              [
+                354.1041036499696,
+                18.574175621006706,
+                388.0997874866159
+              ],
+              [
+                354.1041036499696,
+                25.0,
+                388.0997874866159
+              ],
+              [
+                353.31476074441593,
+                25.0,
+                389.75032066582355
+              ],
+              [
+                353.31476074441593,
+                18.859090415732993,
+                389.75032066582355
+              ]
+            ],
+            [
+              [
+                353.6679621860811,
+                18.574175621006706,
+                387.6144031180457
+              ],
+              [
+                353.6679621860811,
+                25.0,
+                387.6144031180457
+              ],
+              [
+                353.01114993069115,
+                25.0,
+                389.62883113287216
+              ],
+              [
+                353.01114993069115,
+                18.876241681012665,
+                389.62883113287216
+              ]
+            ],
+            [
+              [
+                353.1523886712284,
+                18.58130140588163,
+                387.09034140789277
+              ],
+              [
+                353.1523886712284,
+                25.0,
+                387.09034140789277
+              ],
+              [
+                352.6942789834354,
+                25.0,
+                389.5480101231492
+              ],
+              [
+                352.6942789834354,
+                18.89619513246132,
+                389.5480101231492
+              ]
+            ],
+            [
+              [
+                352.5029700091767,
+                18.668154702594467,
+                387.01280217467183
+              ],
+              [
+                352.5029700091767,
+                25.0,
+                387.01280217467183
+              ],
+              [
+                352.3695696524096,
+                25.0,
+                389.50924050653873
+              ],
+              [
+                352.3695696524096,
+                18.917584412392614,
+                389.50924050653873
+              ]
+            ],
+            [
+              [
+                351.8489863129453,
+                18.754605782681264,
+                387.0206924454543
+              ],
+              [
+                351.8489863129453,
+                25.0,
+                387.0206924454543
+              ],
+              [
+                352.0425778042939,
+                25.0,
+                389.51318564192997
+              ],
+              [
+                352.0425778042939,
+                18.93894953570407,
+                389.51318564192997
+              ]
+            ],
+            [
+              [
+                351.2016274248953,
+                18.83480820183736,
+                387.11387721551955
+              ],
+              [
+                351.2016274248953,
+                25.0,
+                387.11387721551955
+              ],
+              [
+                351.7188983602689,
+                25.0,
+                389.5597780269626
+              ],
+              [
+                351.7188983602689,
+                18.95883698964681,
+                389.5597780269626
+              ]
+            ],
+            [
+              [
+                350.57196983508294,
+                18.903408019847426,
+                387.290762067616
+              ],
+              [
+                350.57196983508294,
+                25.0,
+                387.290762067616
+              ],
+              [
+                351.4040695653627,
+                25.0,
+                389.6482204530108
+              ],
+              [
+                351.4040695653627,
+                18.97589809972661,
+                389.6482204530108
+              ]
+            ],
+            [
+              [
+                349.970787159444,
+                18.9558781792695,
+                387.54832045288254
+              ],
+              [
+                349.970787159444,
+                25.0,
+                387.54832045288254
+              ],
+              [
+                351.10347822754323,
+                25.0,
+                389.7769996456441
+              ],
+              [
+                351.10347822754323,
+                18.988979155995363,
+                389.7769996456441
+              ]
+            ],
+            [
+              [
+                349.4083658002381,
+                18.98878808214504,
+                387.8821454759386
+              ],
+              [
+                349.4083658002381,
+                25.0,
+                387.8821454759386
+              ],
+              [
+                350.82226754794027,
+                25.0,
+                389.9439121571721
+              ],
+              [
+                350.82226754794027,
+                18.99719764089307,
+                389.9439121571721
+              ]
+            ],
+            [
+              [
+                348.8943289428537,
+                19.0,
+                388.2865252980859
+              ],
+              [
+                348.8943289428537,
+                25.0,
+                388.2865252980859
+              ],
+              [
+                350.5652491192481,
+                25.0,
+                390.1461020682458
+              ],
+              [
+                350.5652491192481,
+                19.0,
+                390.1461020682458
+              ]
+            ],
+            [
+              [
+                348.43747190043877,
+                18.988788082145035,
+                388.7545408684523
+              ],
+              [
+                348.43747190043877,
+                25.0,
+                388.7545408684523
+              ],
+              [
+                350.3368205980406,
+                25.0,
+                390.38010985342896
+              ],
+              [
+                350.3368205980406,
+                18.99719764089307,
+                390.38010985342896
+              ]
+            ],
+            [
+              [
+                348.0456116236536,
+                18.955878179269497,
+                389.27818431087024
+              ],
+              [
+                348.0456116236536,
+                25.0,
+                389.27818431087024
+              ],
+              [
+                350.14089045964806,
+                25.0,
+                390.64193157463797
+              ],
+              [
+                350.14089045964806,
+                18.988979155995363,
+                390.64193157463797
+              ]
+            ],
+            [
+              [
+                347.7254529504783,
+                18.90340801984742,
+                389.84849594085875
+              ],
+              [
+                347.7254529504783,
+                25.0,
+                389.84849594085875
+              ],
+              [
+                349.9808111230604,
+                25.0,
+                390.92708738963216
+              ],
+              [
+                349.9808111230604,
+                18.97589809972661,
+                390.92708738963216
+              ]
+            ],
+            [
+              [
+                347.4824738845756,
+                18.83480820183736,
+                390.45571756830833
+              ],
+              [
+                347.4824738845756,
+                25.0,
+                390.45571756830833
+              ],
+              [
+                349.859321590109,
+                25.0,
+                391.23069820335695
+              ],
+              [
+                349.859321590109,
+                18.958836989646805,
+                391.23069820335695
+              ]
+            ],
+            [
+              [
+                347.3208318651296,
+                18.754605782681264,
+                391.0894594628197
+              ],
+              [
+                347.3208318651296,
+                25.0,
+                391.0894594628197
+              ],
+              [
+                349.77850058038604,
+                25.0,
+                391.5475691506127
+              ],
+              [
+                349.77850058038604,
+                18.93894953570407,
+                391.5475691506127
+              ]
+            ],
+            [
+              [
+                347.2432926319087,
+                18.66815470259447,
+                391.7388781248714
+              ],
+              [
+                347.2432926319087,
+                25.0,
+                391.7388781248714
+              ],
+              [
+                349.73973096377557,
+                25.0,
+                391.8722784816385
+              ],
+              [
+                349.73973096377557,
+                18.917584412392614,
+                391.8722784816385
+              ]
+            ],
+            [
+              [
+                347.25118290269114,
+                18.58130140588163,
+                392.39286182110277
+              ],
+              [
+                347.25118290269114,
+                25.0,
+                392.39286182110277
+              ],
+              [
+                349.7436760991668,
+                25.0,
+                392.1992703297542
+              ],
+              [
+                349.7436760991668,
+                18.89619513246131,
+                392.1992703297542
+              ]
+            ],
+            [
+              [
+                347.7173165215696,
+                18.574175621006706,
+                392.9613476825077
+              ],
+              [
+                347.7173165215696,
+                25.0,
+                392.9613476825077
+              ],
+              [
+                349.79026848419943,
+                25.0,
+                392.5229497737792
+              ],
+              [
+                349.79026848419943,
+                18.87624168101267,
+                392.5229497737792
+              ]
+            ],
+            [
+              [
+                348.1534579854581,
+                18.574175621006717,
+                393.44673205107796
+              ],
+              [
+                348.1534579854581,
+                25.0,
+                393.44673205107796
+              ],
+              [
+                349.87871091024766,
+                25.0,
+                392.8377785686854
+              ],
+              [
+                349.87871091024766,
+                18.859090415732993,
+                392.8377785686854
+              ]
+            ],
+            [
+              [
+                348.5444917243759,
+                18.57417562100671,
+                393.88191577051185
+              ],
+              [
+                348.5444917243759,
+                25.0,
+                393.88191577051185
+              ],
+              [
+                350.0074901028809,
+                25.0,
+                393.13836990650486
+              ],
+              [
+                350.0074901028809,
+                18.84591920319021,
+                393.13836990650486
+              ]
+            ],
+            [
+              [
+                348.9088771602003,
+                18.5741756210067,
+                394.2874424386414
+              ],
+              [
+                348.9088771602003,
+                25.0,
+                394.2874424386414
+              ],
+              [
+                350.17440261440896,
+                25.0,
+                393.4195805861078
+              ],
+              [
+                350.17440261440896,
+                18.837634718638288,
+                393.4195805861078
+              ]
+            ],
+            [
+              [
+                349.2608464633867,
+                18.57417562100671,
+                394.6791511206367
+              ],
+              [
+                349.2608464633867,
+                25.0,
+                394.6791511206367
+              ],
+              [
+                350.37659252548264,
+                25.0,
+                393.6765990148
+              ],
+              [
+                350.37659252548264,
+                18.83480820183737,
+                393.6765990148
+              ]
+            ],
+            [
+              [
+                349.6128157665731,
+                18.574175621006706,
+                395.0708598026319
+              ],
+              [
+                349.6128157665731,
+                25.0,
+                395.0708598026319
+              ],
+              [
+                350.6106003106658,
+                25.0,
+                393.9050275360075
+              ],
+              [
+                350.6106003106658,
+                18.837634718638288,
+                393.9050275360075
+              ]
+            ],
+            [
+              [
+                349.9772012023975,
+                18.574175621006706,
+                395.47638647076144
+              ],
+              [
+                349.9772012023975,
+                25.0,
+                395.47638647076144
+              ],
+              [
+                350.8724220318748,
+                25.0,
+                394.10095767440004
+              ],
+              [
+                350.8724220318748,
+                18.845919203190217,
+                394.10095767440004
+              ]
+            ],
+            [
+              [
+                350.36823494131534,
+                18.574175621006706,
+                395.91157019019533
+              ],
+              [
+                350.36823494131534,
+                25.0,
+                395.91157019019533
+              ],
+              [
+                351.157577846869,
+                25.0,
+                394.2610370109877
+              ],
+              [
+                351.157577846869,
+                18.859090415732993,
+                394.2610370109877
+              ]
+            ],
+            [
+              [
+                350.8043764052038,
+                18.57417562100671,
+                396.3969545587656
+              ],
+              [
+                350.8043764052038,
+                25.0,
+                396.3969545587656
+              ],
+              [
+                351.4611886605938,
+                25.0,
+                394.3825265439391
+              ],
+              [
+                351.4611886605938,
+                18.876241681012665,
+                394.3825265439391
+              ]
+            ],
+            [
+              [
+                351.31994992005656,
+                18.58130140588163,
+                396.9210162689185
+              ],
+              [
+                351.31994992005656,
+                25.0,
+                396.9210162689185
+              ],
+              [
+                351.7780596078495,
+                25.0,
+                394.46334755366206
+              ],
+              [
+                351.7780596078495,
+                18.89619513246131,
+                394.46334755366206
+              ]
+            ],
+            [
+              [
+                351.96936858210825,
+                18.668154702594467,
+                396.9985555021394
+              ],
+              [
+                351.96936858210825,
+                25.0,
+                396.9985555021394
+              ],
+              [
+                352.10276893887533,
+                25.0,
+                394.5021171702725
+              ],
+              [
+                352.10276893887533,
+                18.917584412392614,
+                394.5021171702725
+              ]
+            ],
+            [
+              [
+                352.6233522783396,
+                18.754605782681253,
+                396.99066523135696
+              ],
+              [
+                352.6233522783396,
+                25.0,
+                396.99066523135696
+              ],
+              [
+                352.42976078699104,
+                25.0,
+                394.4981720348813
+              ],
+              [
+                352.42976078699104,
+                18.938949535704065,
+                394.4981720348813
+              ]
+            ],
+            [
+              [
+                353.2707111663896,
+                18.83480820183736,
+                396.8974804612917
+              ],
+              [
+                353.2707111663896,
+                25.0,
+                396.8974804612917
+              ],
+              [
+                352.75344023101604,
+                25.0,
+                394.45157964984867
+              ],
+              [
+                352.75344023101604,
+                18.958836989646805,
+                394.45157964984867
+              ]
+            ],
+            [
+              [
+                353.900368756202,
+                18.903408019847426,
+                396.72059560919524
+              ],
+              [
+                353.900368756202,
+                25.0,
+                396.72059560919524
+              ],
+              [
+                353.06826902592223,
+                25.0,
+                394.36313722380044
+              ],
+              [
+                353.06826902592223,
+                18.97589809972661,
+                394.36313722380044
+              ]
+            ],
+            [
+              [
+                354.5015514318409,
+                18.955878179269494,
+                396.4630372239287
+              ],
+              [
+                354.5015514318409,
+                25.0,
+                396.4630372239287
+              ],
+              [
+                353.3688603637417,
+                25.0,
+                394.2343580311672
+              ],
+              [
+                353.3688603637417,
+                18.988979155995363,
+                394.2343580311672
+              ]
+            ],
+            [
+              [
+                355.06397279104687,
+                18.988788082145035,
+                396.12921220087264
+              ],
+              [
+                355.06397279104687,
+                25.0,
+                396.12921220087264
+              ],
+              [
+                353.65007104334467,
+                25.0,
+                394.06744551963914
+              ],
+              [
+                353.65007104334467,
+                18.99719764089307,
+                394.06744551963914
+              ]
+            ]
+          ],
+          "origin_mm": [
+            352.23616929564247,
+            0.0,
+            392.00567883840563
+          ],
+          "tangent": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "axis_u": null,
+          "profile": null,
+          "tube_radius_mm": 19.0,
+          "mount_id": "shifters"
+        },
+        {
+          "id": "shifters_right_linked_1_sleeve",
+          "guide_id": "shifters_right_linked",
+          "kind": "annulus",
+          "center_mm": [
+            322.1596061205435,
+            -23.5,
+            358.5332969755283
+          ],
+          "axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "inner_radius_mm": 2.5,
+          "outer_radius_mm": 3.5,
+          "thickness_mm": 12.0,
+          "mount_id": "shifters"
+        },
+        {
+          "id": "shifters_right_linked_1_stop",
+          "guide_id": "shifters_right_linked",
+          "kind": "annulus",
+          "center_mm": [
+            317.8152136619181,
+            -23.5,
+            353.6983973731127
+          ],
+          "axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "inner_radius_mm": 0.8,
+          "outer_radius_mm": 3.5,
+          "thickness_mm": 1.0,
+          "mount_id": "shifters"
+        },
+        {
+          "id": "shifters_right_linked_base",
+          "guide_id": "shifters_right_linked",
+          "kind": "oriented_box",
+          "center_mm": [
+            322.1596061205435,
+            -19.3,
+            358.5332969755283
+          ],
+          "x_axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "y_axis": [
+            -0.7438307080639412,
+            0.0,
+            0.6683680705577547
+          ],
+          "z_axis": [
+            0.0,
+            -1.0,
+            0.0
+          ],
+          "dimensions_mm": [
+            12.0,
+            7.0,
+            1.8
+          ],
+          "mount_id": "shifters"
+        },
+        {
+          "id": "shifters_left_linked_1_sleeve",
+          "guide_id": "shifters_left_linked",
+          "kind": "annulus",
+          "center_mm": [
+            322.1596061205435,
+            23.5,
+            358.5332969755283
+          ],
+          "axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "inner_radius_mm": 2.5,
+          "outer_radius_mm": 3.5,
+          "thickness_mm": 12.0,
+          "mount_id": "shifters"
+        },
+        {
+          "id": "shifters_left_linked_1_stop",
+          "guide_id": "shifters_left_linked",
+          "kind": "annulus",
+          "center_mm": [
+            317.8152136619181,
+            23.5,
+            353.6983973731127
+          ],
+          "axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "inner_radius_mm": 0.8,
+          "outer_radius_mm": 3.5,
+          "thickness_mm": 1.0,
+          "mount_id": "shifters"
+        },
+        {
+          "id": "shifters_left_linked_base",
+          "guide_id": "shifters_left_linked",
+          "kind": "oriented_box",
+          "center_mm": [
+            322.1596061205435,
+            19.3,
+            358.5332969755283
+          ],
+          "x_axis": [
+            0.6683680705577547,
+            0.0,
+            0.7438307080639412
+          ],
+          "y_axis": [
+            0.7438307080639412,
+            0.0,
+            -0.6683680705577547
+          ],
+          "z_axis": [
+            0.0,
+            1.0,
+            0.0
+          ],
+          "dimensions_mm": [
+            12.0,
+            7.0,
+            1.8
+          ],
+          "mount_id": "shifters"
+        }
+      ]
+    }
+  }
+}

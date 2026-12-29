@@ -16,9 +16,24 @@
 //!   (port of `bikecraft.presets` and the previous Online Studio).
 //! - [`bikegeocalc`]: geometry-calculator import (file or share link) around the
 //!   core's `import.bikegeocalc`.
+//! - [`cad_build`]: the 3D build the app and the CLI share (plan, preview, STEP;
+//!   with `step`, build folders written for the CLI tools).
+//! - [`cad_jobs`] (with `step`): persistent build jobs run by a detached worker.
+//! - [`cad_tasks`] (with `step`): the STEP tasks on cadrum (supplied yoke and
+//!   accessory mounts, the catalog reference, tube interior sections).
 
+pub mod archive;
+#[cfg(not(target_family = "wasm"))]
+pub mod asset_verify;
 pub mod bcad;
 pub mod bikegeocalc;
+#[cfg(not(target_family = "wasm"))]
+pub mod cad_build;
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub mod cad_jobs;
+pub mod cad_preview;
+#[cfg(all(feature = "step", not(target_family = "wasm")))]
+pub mod cad_tasks;
 pub mod changes;
 pub mod csv_import;
 pub mod history;
@@ -27,6 +42,12 @@ pub mod parts;
 /// sheets and comparisons print the archive's revision.
 pub use bikecraft_presentation::json;
 pub mod project;
+pub mod share;
+pub mod store;
+#[cfg(not(target_family = "wasm"))]
+pub mod task_archive;
+#[cfg(not(target_family = "wasm"))]
+pub mod tasks;
 
 use bikecraft_core::{CoreError, Resources};
 use serde_json::{json, Value};
@@ -107,4 +128,19 @@ pub fn run(operation: &str, payload: Value, resources: &Resources) -> Result<Val
         resources,
     )
     .map_err(HostError::from)
+}
+
+/// The core result and its contract, engine and generator metadata.
+pub fn run_with_metadata(
+    operation: &str,
+    payload: Value,
+    resources: &Resources,
+) -> Result<(Value, Value), HostError> {
+    let result = run(operation, payload, resources)?;
+    let metadata = bikecraft_core::engine_metadata();
+    Ok((result, json!({
+        "contract_version": metadata["contract_version"],
+        "engine": metadata["engine"],
+        "generator_versions": metadata["generator_versions"],
+    })))
 }

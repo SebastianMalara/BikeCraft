@@ -1,0 +1,279 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/mcp_parity/inputs/equipped-rider-document.json"
+    },
+    "configuration": {
+      "avatar_basis": "example",
+      "body_measurements": {
+        "protocol": "bikecraft-body-v2",
+        "provenance": "assisted",
+        "inseam_mm": 840,
+        "thigh_mm": 460,
+        "shank_mm": 402,
+        "shoulder_width_mm": 390
+      }
+    }
+  },
+  "expected": {
+    "status": "ready",
+    "configuration": {
+      "thigh_mm": 460.0,
+      "shank_mm": 402.0,
+      "torso_mm": 490.0,
+      "upper_arm_mm": 310.0,
+      "forearm_mm": 295.0,
+      "hip_x_mm": -18.0,
+      "hip_z_mm": 90.0,
+      "torso_deg": 40.0,
+      "ankle_from_heel_mm": 65.0,
+      "ankle_above_sole_mm": 65.0,
+      "nominal_foot_mm": 270.0,
+      "nominal_heel_to_pedal_mm": 170.0,
+      "foot_motion": null,
+      "avatar_basis": "profile_estimated",
+      "body_measurements": {
+        "protocol": "bikecraft-body-v2",
+        "provenance": "assisted",
+        "inseam_mm": 840.0,
+        "thigh_mm": 460.0,
+        "shank_mm": 402.0,
+        "shoulder_width_mm": 390.0
+      }
+    },
+    "saved": false,
+    "phase_deg": 0.0,
+    "contacts": {
+      "saddle_xz_mm": [
+        -194.9782273188144,
+        690.4489970912817
+      ],
+      "hand_xz_mm": [
+        511.2432781356089,
+        671.0723910312857
+      ]
+    },
+    "pose": {
+      "hip_xz_mm": [
+        -212.97593896713997,
+        780.449454731361
+      ],
+      "shoulder_xz_mm": [
+        162.3938463840247,
+        1095.405839402986
+      ],
+      "arm": {
+        "status": "reachable",
+        "joint_xz_mm": [
+          244.184437473132,
+          796.390289290129
+        ],
+        "angle_deg": 130.43648540171853,
+        "reach_gap_mm": 0.0
+      },
+      "left": {
+        "pedal_axis_xz_mm": [
+          -169.99999994504878,
+          0.004322431061458811
+        ],
+        "pedal_contact_xz_mm": [
+          -169.99977111046317,
+          9.004322428152276
+        ],
+        "heel_xz_mm": [
+          -339.999771055512,
+          9.008644859213716
+        ],
+        "toe_xz_mm": [
+          -69.99977114278744,
+          9.001779821645549
+        ],
+        "ankle_xz_mm": [
+          -274.99811838229334,
+          74.00699214397359
+        ],
+        "foot_pitch_deg": 0.0,
+        "foot_basis": "nominal_foot",
+        "knee": {
+          "status": "reachable",
+          "joint_xz_mm": [
+            -3.8080240373677716,
+            370.75593102866503
+          ],
+          "angle_deg": 110.53027114852593,
+          "reach_gap_mm": 0.0
+        }
+      },
+      "right": {
+        "pedal_axis_xz_mm": [
+          169.99999994504878,
+          -0.004322431061437992
+        ],
+        "pedal_contact_xz_mm": [
+          170.0002287796344,
+          8.99567756602938
+        ],
+        "heel_xz_mm": [
+          0.0002288345856055407,
+          8.999999997090818
+        ],
+        "toe_xz_mm": [
+          270.00022874731013,
+          8.993134959522651
+        ],
+        "ankle_xz_mm": [
+          65.00188150780421,
+          73.99834728185068
+        ],
+        "foot_pitch_deg": 0.0,
+        "foot_basis": "nominal_foot",
+        "knee": {
+          "status": "reachable",
+          "joint_xz_mm": [
+            127.48135180191518,
+            471.1133379228076
+          ],
+          "angle_deg": 123.31672739462223,
+          "reach_gap_mm": 0.0
+        }
+      }
+    },
+    "cycle": {
+      "samples_per_leg": 72,
+      "step_deg": 5.0,
+      "left": {
+        "knee_range_deg": [
+          78.06307353968603,
+          175.29038923583792
+        ],
+        "unreachable_samples": 13
+      },
+      "right": {
+        "knee_range_deg": [
+          78.06307353968603,
+          175.29038923583792
+        ],
+        "unreachable_samples": 13
+      }
+    },
+    "bicycle": {
+      "paths_xz_mm": [
+        [
+          [
+            395.0150012507089,
+            589.9899565135853
+          ],
+          [
+            444.82325062157827,
+            445.32434797233856
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            -428.4837986191862,
+            75.01089468119066
+          ],
+          [
+            -143.25022088502746,
+            468.5929728627936
+          ]
+        ],
+        [
+          [
+            444.82325062157827,
+            445.32434797233856
+          ],
+          [
+            448.7297799839994,
+            433.9780257338093
+          ],
+          [
+            625.2024374237628,
+            75.01089468119066
+          ]
+        ],
+        [
+          [
+            403.1536040890863,
+            566.3517851833163
+          ],
+          [
+            -143.25022088502746,
+            468.5929728627936
+          ]
+        ],
+        [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            -39.74168318831983,
+            130.00101051664444
+          ],
+          [
+            -143.25022088502746,
+            468.5929728627936
+          ]
+        ]
+      ],
+      "wheels": [
+        {
+          "center_xz_mm": [
+            -428.4837986191862,
+            75.01089468119066
+          ],
+          "radius_mm": 353.0
+        },
+        {
+          "center_xz_mm": [
+            625.2024374237628,
+            75.01089468119066
+          ],
+          "radius_mm": 353.0
+        }
+      ]
+    },
+    "avatar_source": {
+      "basis": "profile_estimated",
+      "method": "ansur2-body-to-avatar-v1",
+      "derived_fields": {
+        "shank_mm": "shank_mm",
+        "thigh_mm": "thigh_mm"
+      },
+      "example_fields": [
+        "torso_mm",
+        "upper_arm_mm",
+        "forearm_mm",
+        "nominal_foot_mm",
+        "nominal_heel_to_pedal_mm",
+        "ankle_above_sole_mm"
+      ],
+      "height_out_of_range": false,
+      "direct_fields": [
+        "thigh_mm",
+        "shank_mm"
+      ]
+    },
+    "warnings": [
+      {
+        "field": "thigh_mm",
+        "entered_mm": 460.0,
+        "expected_mm": 406.0
+      }
+    ],
+    "leg_provenance": "assisted",
+    "shoulder_provenance": "assisted",
+    "hood_spacing": {
+      "shoulder_width_mm": 390.0,
+      "current_mm": 420.0,
+      "try_mm": [
+        380.0,
+        400.0
+      ]
+    }
+  }
+}

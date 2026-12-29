@@ -1,0 +1,10 @@
+{
+  "arguments": {
+    "document": {
+      "$file": "examples/advanced-tubing.json"
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Tandem CAD study requires a spatially connected straight front without custom tubes, sleeves or rear triangle"
+}

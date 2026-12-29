@@ -588,6 +588,7 @@
   "cables.tube.top_tube": "Tubo superior",
   "cables.updated": "Recorridos de cables actualizados.",
   "cad.dropout_plates": "Placas de punteras (izquierda y derecha)",
+  "cad.bridge_brake_holes": "Orificios de freno y rebajes para tuercas en los puentes",
   "cad.omitted": "Fuera del modelo: {sections}.",
   "cad.sliding_dropouts": "Placas de punteras deslizantes (izquierda y derecha)",
   "cadPreview.measure.a": "Primer vértice",

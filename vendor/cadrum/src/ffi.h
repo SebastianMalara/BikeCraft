@@ -179,6 +179,9 @@ void shape_inertia_tensor(const TopoDS_Solid& shape,
     double& m10, double& m11, double& m12,
     double& m20, double& m21, double& m22);
 bool shape_contains_point(const TopoDS_Solid& shape, double x, double y, double z);
+double shape_distance(const TopoDS_Solid& a, const TopoDS_Solid& b);
+bool shape_is_closed_solid(const TopoDS_Solid& shape);
+double shape_volume_by_spans(const TopoDS_Solid& shape, double eps);
 void shape_bounding_box(const TopoDS_Solid& shape,
     double& xmin, double& ymin, double& zmin,
     double& xmax, double& ymax, double& zmax);

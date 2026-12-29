@@ -1,0 +1,63 @@
+{
+  "project_special_frame_catalog": {
+    "/families/0/id": "tandem",
+    "/families/0/default_variant": "diamond",
+    "/families/6/id": "seatless",
+    "/families/6/apply": false
+  },
+  "project_special_frame_apply": {
+    "/family": "longtail",
+    "/variant": "diamond",
+    "/document/geometry/longtail/deck_length_mm": 800.0
+  },
+  "project_longtail_apply": {
+    "/document/geometry/longtail/deck_width_mm": 150.0,
+    "/longtail/connectivity_status": "nominal_connected",
+    "/longtail/clearance_mm": 19.0,
+    "/longtail/member_ids": [
+      "longtail-rail-left",
+      "longtail-rail-drive",
+      "longtail-cross-front",
+      "longtail-cross-back",
+      "longtail-brace-left",
+      "longtail-brace-drive"
+    ]
+  },
+  "kinematics_solve": {
+    "/poses/0/fraction": 0.0,
+    "/poses/1/fraction": 0.5,
+    "/poses/2/fraction": 1.0,
+    "/poses/2/axle/x": -409.55413932556996,
+    "/poses/2/axle/z": 106.00872747240925,
+    "/poses/2/compression_mm": 20.48947105593055,
+    "/sampled_wheel_travel_increasing": true
+  },
+  "kinematics_pose": {
+    "/fraction": 1.0,
+    "/axle/x": -409.55413932556996,
+    "/axle/z": 106.00872747240925,
+    "/instant_centre/kind": "finite",
+    "/compression_mm": 20.48947105593055,
+    "/diagnostics": []
+  },
+  "project_kinematics_apply": {
+    "/document/assembly_version": 1,
+    "/document/frame/geometry/name": "Longtail 559/406 di studio",
+    "/document/suspension_kinematics/version": 1,
+    "/document/suspension_kinematics/layout/kind": "four_bar"
+  },
+  "component_catalog_apply": {
+    "/document/front_end/stem_length_mm": 95.0,
+    "/document/wheels/rear/rim_width_mm": 23.0,
+    "/document/front_end/stem_steerer_clamp_diameter_mm": 28.6,
+    "/document/component_presets/stem": {
+      "catalog_version": 1,
+      "id": "test-stem",
+      "brand": "Fixture",
+      "model": "Stem",
+      "variant": "95 mm",
+      "parameters": {"stem_length_mm": 95.0},
+      "interfaces": {}
+    }
+  }
+}

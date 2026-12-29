@@ -1,0 +1,13 @@
+{
+  "arguments": {
+    "preset": {
+      "schema_version": 1,
+      "name": "Incomplete",
+      "seat_angle_reference": "bb_to_seat_top_chord",
+      "columns": {}
+    }
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

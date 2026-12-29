@@ -97,6 +97,10 @@ fn invalid_input() -> CoreError {
     )
 }
 
+fn beam_validation(message: &'static str) -> CoreError {
+    CoreError::new("validation_error", "/payload/beam", message)
+}
+
 impl RearSupport {
     fn validate(&self) -> CoreResult<()> {
         let d = &self.dropouts;
@@ -123,20 +127,18 @@ impl RearSupport {
         if (d.left_reference_y_mm - old / 2.).abs() > 1e-7
             || (d.drive_reference_y_mm + old / 2.).abs() > 1e-7
         {
-            return Err(CoreError::validation(
+            return Err(beam_validation(
                 "Beam dropout inner faces must match the declared rear OLD",
             ));
         }
         let clearance = d.hole_diameter_mm - self.axle_diameter_mm;
         if clearance < 0.2 - 1e-9 {
-            return Err(CoreError::validation(
+            return Err(beam_validation(
                 "Beam axle requires at least 0.2 mm diametral clearance in the holes",
             ));
         }
         if self.axle_length_mm < old + 2. * d.plate_thickness_mm {
-            return Err(CoreError::validation(
-                "Beam axle must span both dropout plates",
-            ));
+            return Err(beam_validation("Beam axle must span both dropout plates"));
         }
 
         let plates = Dropouts {
@@ -157,7 +159,7 @@ impl RearSupport {
         for c in &self.connections {
             let member = extras.iter().find(|tube| tube["id"] == c.member);
             let Some(tube) = member.filter(|_| seen.insert((&c.member, c.endpoint))) else {
-                return Err(CoreError::validation(
+                return Err(beam_validation(
                     "Beam rear connections must reference distinct existing tube endpoints",
                 ));
             };
@@ -173,7 +175,7 @@ impl RearSupport {
                 || z.abs() + radius >= d.plate_height_mm / 2.
                 || x.hypot(z) - radius <= d.hole_diameter_mm / 2.
             {
-                return Err(CoreError::validation(
+                return Err(beam_validation(
                     "Beam rear connection center and tube radius must lie on plate material outside the axle hole",
                 ));
             }
@@ -183,7 +185,7 @@ impl RearSupport {
             }));
         }
         if sides.len() != 2 {
-            return Err(CoreError::validation(
+            return Err(beam_validation(
                 "Beam rear support requires a declared tube endpoint on each plate",
             ));
         }
@@ -202,7 +204,7 @@ impl RearSupport {
 
 fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
     if assembly["seating"]["independent_fit_datum"].is_null() {
-        return Err(CoreError::validation(
+        return Err(beam_validation(
             "Beam study requires an independent saddle reference",
         ));
     }
@@ -225,7 +227,7 @@ fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
         .iter()
         .any(|field| !assembly[*field].is_null())
     {
-        return Err(CoreError::validation(
+        return Err(beam_validation(
             "Beam study does not support mounted components other than the independent saddle reference",
         ));
     }
@@ -237,7 +239,7 @@ fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
             topology.omit_top_tube && topology.omit_down_tube && topology.extra_tubes.len() >= 2
         })
         .ok_or_else(|| {
-            CoreError::validation(
+            beam_validation(
         "Beam study requires omitted standard top/down tubes and at least two declared extra tubes",
     )
         })?;
@@ -246,7 +248,7 @@ fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
         || spec.seat_sleeve_lower.is_some()
         || !spec.tube_overrides.is_empty()
     {
-        return Err(CoreError::validation(
+        return Err(beam_validation(
             "Beam study does not support rear triangle, sleeves or custom standard tubes",
         ));
     }
@@ -254,7 +256,7 @@ fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
         .as_object()
         .is_some_and(|look| !look.is_empty())
     {
-        return Err(CoreError::validation(
+        return Err(beam_validation(
             "Beam study does not support frame appearance or decals",
         ));
     }
@@ -278,7 +280,7 @@ fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
                     .strip_prefix("joint:")
                     .is_some_and(|id| joints.contains(id))
             {
-                return Err(CoreError::validation(
+                return Err(beam_validation(
                     "Beam study does not support the selected host tube.",
                 ));
             }
@@ -293,7 +295,7 @@ fn reference_spec(assembly: &Value) -> CoreResult<FrameSpec> {
                 && !members.contains(host.tube.as_str())
         })
     {
-        return Err(CoreError::validation(
+        return Err(beam_validation(
             "Beam study does not support the selected joint host.",
         ));
     }
@@ -368,7 +370,7 @@ fn nominal_connectivity(topology: &FrameTopology, rear: Option<&RearSupport>) ->
             }
         }
     }
-    Err(CoreError::validation(
+    Err(beam_validation(
         "Beam study requires a declared nominal path between head tube and BB shell",
     ))
 }
@@ -393,9 +395,7 @@ fn parse_study(payload: &Value) -> CoreResult<Study> {
 pub(crate) fn create(document: &Value, rear: &Value, resources: &Resources) -> CoreResult<Value> {
     if document.get("assembly_version").is_none() {
         documents::load_document(document).map_err(|_| invalid_input())?;
-        return Err(CoreError::validation(
-            "Beam study requires a reference assembly",
-        ));
+        return Err(beam_validation("Beam study requires a reference assembly"));
     }
     let reference_assembly = assembly::normalize(document).map_err(|_| invalid_input())?;
     let spec = reference_spec(&reference_assembly)?;
@@ -443,7 +443,7 @@ fn compile_study(study: &Study, spec: &FrameSpec, resources: &Resources) -> Core
         .map(Vec::as_slice)
         .unwrap_or_default();
     if extras.len() != topology.extra_tubes.len() {
-        return Err(CoreError::validation(
+        return Err(beam_validation(
             "Beam study could not resolve every declared tube",
         ));
     }

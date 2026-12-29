@@ -18,6 +18,10 @@ step-source = ["step", "bikecraft-cad/step-source"]
 # export worker; on in the core CLI.
 stock-plan = ["dep:bikecraft-stock"]
 
+# Brake evidence checks (`brake_mount_check`): pure maths for the MCP and CLI hosts.
+# Off in the egui app so the web startup module does not link it.
+brake-evidence = []
+
 [dependencies]
 bikecraft-cad = { path = "../bikecraft-cad" }
 bikecraft-stock = { path = "../bikecraft-stock", optional = true }

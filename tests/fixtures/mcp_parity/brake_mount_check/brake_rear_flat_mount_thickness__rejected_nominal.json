@@ -1,0 +1,38 @@
+{
+  "python_tool": "brake_rear_flat_mount_thickness",
+  "arguments": {
+    "nominal_thickness_mm": 12,
+    "datums": {
+      "forward_boss": {
+        "caliper_face": {
+          "point_mm": [
+            0,
+            0,
+            10.2
+          ],
+          "outward_normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        "washer_seat": {
+          "point_mm": [
+            0,
+            0,
+            0
+          ],
+          "outward_normal": [
+            0,
+            0,
+            -1
+          ]
+        },
+        "uncertainty_mm": 0.1,
+        "evidence": "caliper and surface plate"
+      }
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

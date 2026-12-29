@@ -1,0 +1,21 @@
+{
+  "arguments": {
+    "csv_text": {
+      "$text_file": "examples/geometry-table-multi.csv"
+    },
+    "column_map": {
+      "Reach": "reach",
+      "Stack": "stack",
+      "HA": "head_angle",
+      "HT": "head_length",
+      "SA": "seat_angle",
+      "ST": "seat_length",
+      "CS": "chainstay",
+      "Drop": "bb_drop"
+    },
+    "row": 4
+  },
+  "mode": "exact",
+  "error": true,
+  "expected_error": "Selected CSV row does not exist"
+}

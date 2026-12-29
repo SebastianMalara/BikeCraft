@@ -7,7 +7,8 @@ Le risposte assenti usano i valori del preset, da verificare sul progetto.
 I formati ruota 700C, 650B e 26 pollici impostano il diametro ETRTO di
 calettamento del cerchio a 622, 584 o 559 mm. Reach e stack sono in mm.
 
-MCP espone `project_wizard` con quattro azioni:
+The portable draft format defines four legacy actions. For project creation
+over Rust MCP, see the [migration guide](../MCP.md#moving-from-the-python-server).
 
 - `start` crea una bozza alla prima tappa.
 - `resume` ricalcola lo stato della bozza salvata e restituisce le tappe
@@ -19,7 +20,7 @@ MCP espone `project_wizard` con quattro azioni:
 
 Le risposte passano per `project.new` e per la transazione geometrica
 ordinaria. Un dato invalido lascia utilizzabile l’ultima bozza valida. Il
-file JSON della bozza si può trasferire fra client e server MCP.
+file JSON della bozza si può salvare e riaprire in Studio.
 
 ## Studio
 
@@ -28,7 +29,7 @@ nome, formato ruote, reach e stack facoltativi, riepilogo. **Salta** avanza
 con i valori già proposti; **Indietro** conserva le risposte già registrate.
 **Avanti** o **Salva bozza** registra i valori del passaggio corrente; tornare
 indietro senza farlo lascia invariati i valori registrati. Il dettaglio
-**Bozza della procedura** salva o riapre lo stesso JSON accettato da MCP.
+**Bozza della procedura** salva o riapre il JSON della bozza.
 Un file non valido lascia disponibile la bozza corrente.
 
 La procedura non cambia il progetto finché non si conferma il riepilogo.
@@ -38,7 +39,7 @@ La creazione diretta resta disponibile nel dialogo iniziale.
 
 ## Wizard bici (versione 2)
 
-`project_wizard` con `action: "start"` e `version: 2` crea una bozza
+Nel formato precedente, `action: "start"` e `version: 2` creano una bozza
 `wizard_version: 2`; le altre azioni seguono la versione della bozza. Lo
 schema di azioni, passi e conferma è lo stesso della versione 1: nessun
 documento viene restituito prima di `confirm` dal riepilogo.

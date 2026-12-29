@@ -1,0 +1,10 @@
+{
+  "python_tool": "brake_front_flat_thru_slots",
+  "arguments": {
+    "datums": {
+      "middle_slot": {}
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

@@ -25,7 +25,7 @@ fn body_name(host: &str) -> String {
     }
 }
 
-fn primitive(p: &Value) -> CoreResult<Shape> {
+pub(super) fn primitive(p: &Value) -> CoreResult<Shape> {
     let v = |key| vector(&p[key]);
     Ok(match text(p, "kind")? {
         "trunnion" => {
@@ -70,6 +70,20 @@ fn primitive(p: &Value) -> CoreResult<Shape> {
                 profile: vec![[0., inner], [t, inner], [t, outer], [0., outer]],
             }
         }
+        #[cfg(not(target_family = "wasm"))]
+        "fender_shell" => {
+            // Python revolves the profile `[-y, radius]` about the wheel axis (0, -1, 0)
+            // from `start_deg` in the x-z plane.
+            let (start, sweep) = (number(p, "start_deg")?.to_radians(), number(p, "sweep_deg")?);
+            let profile: Vec<[f64; 2]> = super::read(&p["profile_mm"], "fender profile")?;
+            Shape::SweptRevolution {
+                start_mm: v("center_mm")?,
+                axis: [0., -1., 0.],
+                radial: [start.cos(), 0., start.sin()],
+                profile: profile.into_iter().map(|[y, r]| [-y, r]).collect(),
+                sweep_deg: sweep,
+            }
+        }
         "oriented_box" => {
             let [l, w, h]: [f64; 3] = super::read(&p["dimensions_mm"], "box size")?;
             let (z, center) = (v("z_axis")?, v("center_mm")?);
@@ -105,12 +119,121 @@ fn primitive(p: &Value) -> CoreResult<Shape> {
             outline_mm: super::read(&p["outline_mm"], "outline")?,
             height_mm: number(p, "height_mm")?,
         },
+        #[cfg(not(target_family = "wasm"))]
+        "saddle_shell" => {
+            let (origin, along) = (v("origin_mm")?, v("x_axis")?);
+            let (lateral, vertical) = (v("y_axis")?, v("z_axis")?);
+            let rows = array(p, "sections")?
+                .iter()
+                .map(|section| {
+                    Ok([
+                        number(section, "x_mm")?,
+                        number(section, "half_width_mm")?,
+                        number(section, "top_mm")?,
+                        number(section, "bottom_mm")?,
+                    ])
+                })
+                .collect::<CoreResult<Vec<_>>>()?;
+            let sections = smooth_rows(&rows)
+                .into_iter()
+                .map(|[x, half_width, top, bottom]| {
+                    let centre = (top + bottom) / 2.;
+                    Ok(bikecraft_cad::EllipseSection {
+                        origin_mm: std::array::from_fn(|k| {
+                            origin[k] + x * along[k] + centre * vertical[k]
+                        }),
+                        axis_u: lateral,
+                        axis_v: vertical,
+                        a: half_width,
+                        b: (top - bottom) / 2.,
+                    })
+                })
+                .collect::<CoreResult<Vec<_>>>()?;
+            Shape::SolidLoft { sections }
+        }
+        #[cfg(not(target_family = "wasm"))]
+        "stepped_bore" => {
+            let steps: Vec<[f64; 2]> = super::read(&p["steps_mm"], "bore steps")?;
+            Shape::Revolution {
+                start: v("origin_mm")?,
+                end: None,
+                axis: Some(v("axis")?),
+                profile: stepped_bore_profile(
+                    &steps,
+                    number(p, "bore_length_mm")?,
+                    number(p, "bore_radius_mm")?,
+                ),
+            }
+        }
         other => {
             return Err(crate::CoreError::geometry(format!(
                 "Unsupported feature primitive {other}"
             )))
         }
     })
+}
+
+/// Intermediate sections between each pair of saddle sections. Python lofts a smooth
+/// solid through its sections; a ruled loft through the sections alone is 0.08 % too
+/// small. With four steps per interval the ruled volume is within 0.01 % of the
+/// integral of the Catmull-Rom curve through them, and the built saddle measures
+/// 0.04 % from Python's (0.012 mm at the worst corner) for the default saddle: a
+/// match of volume and box, not of the surfaces.
+#[cfg(not(target_family = "wasm"))]
+const SADDLE_SUBSTEPS: usize = 4;
+
+/// Rows of `[x, half width, top, bottom]` with `SADDLE_SUBSTEPS` cubic Hermite steps
+/// between each pair (tangents from finite differences, as a Catmull-Rom curve).
+#[cfg(not(target_family = "wasm"))]
+fn smooth_rows(rows: &[[f64; 4]]) -> Vec<[f64; 4]> {
+    let n = rows.len();
+    if n < 3 || rows.windows(2).any(|w| w[1][0] <= w[0][0]) {
+        return rows.to_vec();
+    }
+    let slope = |i: usize, c: usize| {
+        if i == 0 || i == n - 1 {
+            let (a, b) = if i == 0 { (0, 1) } else { (n - 2, n - 1) };
+            return (rows[b][c] - rows[a][c]) / (rows[b][0] - rows[a][0]);
+        }
+        let (hl, hr) = (rows[i][0] - rows[i - 1][0], rows[i + 1][0] - rows[i][0]);
+        (hl * hl * rows[i + 1][c] - hr * hr * rows[i - 1][c] + (hr * hr - hl * hl) * rows[i][c])
+            / (hl * hr * (hl + hr))
+    };
+    let mut out = Vec::with_capacity((n - 1) * SADDLE_SUBSTEPS + 1);
+    for i in 0..n - 1 {
+        let h = rows[i + 1][0] - rows[i][0];
+        for j in 0..SADDLE_SUBSTEPS {
+            let t = j as f64 / SADDLE_SUBSTEPS as f64;
+            let (h00, h10) = (2. * t.powi(3) - 3. * t * t + 1., t.powi(3) - 2. * t * t + t);
+            let (h01, h11) = (-2. * t.powi(3) + 3. * t * t, t.powi(3) - t * t);
+            out.push(std::array::from_fn(|c| {
+                if c == 0 {
+                    rows[i][0] + t * h
+                } else {
+                    h00 * rows[i][c] + h10 * h * slope(i, c) + h01 * rows[i + 1][c] + h11 * h * slope(i + 1, c)
+                }
+            }));
+        }
+    }
+    out.push(rows[n - 1]);
+    out
+}
+
+#[cfg(not(target_family = "wasm"))]
+/// Python's `stepped_bore_profile`: each `[length, radius]` step outward along
+/// the axis, then the bore of `bore_radius` back from `bore_length` to the origin.
+fn stepped_bore_profile(steps: &[[f64; 2]], depth: f64, bore_radius: f64) -> Vec<[f64; 2]> {
+    let mut axial = 0.;
+    let mut profile = Vec::new();
+    for [length, radius] in steps {
+        profile.extend([[axial, *radius], [axial + length, *radius]]);
+        axial += length;
+    }
+    if depth < axial {
+        profile.extend([[axial, 0.], [depth, 0.]]);
+    }
+    profile.extend([[depth, bore_radius], [0., bore_radius]]);
+    profile
 }
 
 /// A hole through the wall at a feature's resolved placement, `size` =

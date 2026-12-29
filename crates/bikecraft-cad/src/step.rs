@@ -5,9 +5,10 @@
 
 mod geometry;
 mod names;
+pub mod tasks;
 mod validation;
 
-use crate::{Bounds, Plan};
+use crate::{Bounds, Plan, Vector};
 use cadrum::{Color, Solid, Step, Unit, WriteAssembly};
 use serde::Serialize;
 use std::{collections::HashSet, fmt, sync::Mutex};
@@ -17,6 +18,44 @@ type Result<T> = std::result::Result<T, String>;
 
 // Serialize our STEP exchanges through the native OCCT translator.
 static STEP_EXCHANGE: Mutex<()> = Mutex::new(());
+
+/// Job-test barrier. Signal when a marked stage is reached and wait for release.
+#[cfg(feature = "worker-hold")]
+#[doc(hidden)]
+pub fn hold(stage: &str) {
+    use std::{fs, path::Path, thread, time::Duration};
+
+    if let Some(folder) = std::env::var_os("BIKECRAFT_CAD_WORKER_HOLD") {
+        let folder = Path::new(&folder);
+        let marker = folder.join(stage);
+        if marker.exists() {
+            let _ = fs::write(folder.join(format!("{stage}.reached")), b"");
+        }
+        while marker.exists() {
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[cfg(feature = "worker-hold")]
+#[derive(Default)]
+struct HeldStepWriter(Vec<u8>);
+
+#[cfg(feature = "worker-hold")]
+impl std::io::Write for HeldStepWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        // cadrum flushes its 8192-byte buffer while OCCT is still writing.
+        // Ignore the short tail, which can arrive when the stream is destroyed.
+        if self.0.is_empty() && data.len() == 8192 {
+            hold("step-write");
+        }
+        self.0.write(data)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
 
 /// STEP file contents and the checks completed before returning them.
 #[derive(Debug, Serialize)]
@@ -57,6 +96,8 @@ pub struct BodyValidation {
 #[serde(rename_all = "snake_case")]
 pub enum Measurement {
     KernelIntegral,
+    /// The kernel's adaptive integral, span by span (a loft through many sections).
+    AdaptiveIntegral,
     Tessellation,
 }
 
@@ -124,31 +165,11 @@ pub fn export(plan: &Plan, body_name: Option<&str>) -> Result<StepExport> {
         references.push(reference);
     }
 
-    let (step, reopened) = {
-        let _exchange = STEP_EXCHANGE
-            .lock()
-            .map_err(|_| "STEP exchange lock is poisoned")?;
-        let options = Step {
-            assembly: WriteAssembly::Off,
-            unit: Unit::Millimeter,
-        };
-        let mut bytes = Vec::new();
-        Solid::write_step(&solids, &mut bytes, options).map_err(kernel_error("write STEP"))?;
-        let text = String::from_utf8(bytes).map_err(kernel_error("decode STEP"))?;
-        let mut step = names::name_solids(&text, bodies.iter().map(|body| body.name.as_str()))?;
-        // Keep the warning in the exchange file even when separated from the report.
-        if !plan.omitted.is_empty() {
-            let at = step.find("HEADER;").ok_or("Missing STEP header")? + "HEADER;".len();
-            let ids = plan.omitted.join(", ").replace(
-                |c: char| !c.is_ascii_alphanumeric() && !matches!(c, ',' | '_'),
-                " ",
-            );
-            step.insert_str(at, &format!("\n/* Partial model. Omitted: {ids} */"));
-        }
-        let reopened =
-            Solid::read_step(&mut step.as_bytes(), options).map_err(kernel_error("reopen STEP"))?;
-        (step, reopened)
-    };
+    let (step, reopened) = write_named(
+        &solids,
+        bodies.iter().map(|body| body.name.as_str()),
+        &plan.omitted,
+    )?;
     if reopened.len() != rows.len() {
         return Err(format!(
             "STEP readback contains {} solids, expected {}",
@@ -186,10 +207,107 @@ pub fn export(plan: &Plan, body_name: Option<&str>) -> Result<StepExport> {
     Ok(StepExport { step, report })
 }
 
+const OPTIONS: Step = Step {
+    assembly: WriteAssembly::Off,
+    unit: Unit::Millimeter,
+};
+
+/// Millimetre STEP text of `solids` with their `names`, and the solids read back
+/// from it, under the exchange lock. A partial model (`omitted`) keeps its warning
+/// in the file's header even when the file is separated from the report. Both
+/// native STEP writers (the plan export and the tasks) go through here.
+fn write_named<'a>(
+    solids: impl IntoIterator<Item = &'a Solid>,
+    names: impl IntoIterator<Item = &'a str>,
+    omitted: &[String],
+) -> Result<(String, Vec<Solid>)> {
+    let _exchange = STEP_EXCHANGE
+        .lock()
+        .map_err(|_| "STEP exchange lock is poisoned")?;
+    #[cfg(not(feature = "worker-hold"))]
+    let mut bytes = Vec::new();
+    #[cfg(feature = "worker-hold")]
+    let mut bytes = HeldStepWriter::default();
+    Solid::write_step(solids, &mut bytes, OPTIONS).map_err(kernel_error("write STEP"))?;
+    #[cfg(feature = "worker-hold")]
+    let bytes = bytes.0;
+    let text = String::from_utf8(bytes).map_err(kernel_error("decode STEP"))?;
+    let mut step = names::name_solids(&text, names)?;
+    if !omitted.is_empty() {
+        let at = step.find("HEADER;").ok_or("Missing STEP header")? + "HEADER;".len();
+        let ids = omitted.join(", ").replace(
+            |c: char| !c.is_ascii_alphanumeric() && !matches!(c, ',' | '_'),
+            " ",
+        );
+        step.insert_str(at, &format!("\n/* Partial model. Omitted: {ids} */"));
+    }
+    let reopened =
+        Solid::read_step(&mut step.as_bytes(), OPTIONS).map_err(kernel_error("reopen STEP"))?;
+    Ok((step, reopened))
+}
+
+/// Read STEP text back in millimetres: each solid's kernel volume (mm³) and
+/// bounds, in file order. Callers that only received the text use it to check it.
+pub fn measure(step: &str) -> Result<Vec<(f64, Bounds)>> {
+    let _exchange = STEP_EXCHANGE
+        .lock()
+        .map_err(|_| "STEP exchange lock is poisoned")?;
+    let solids =
+        Solid::read_step(&mut step.as_bytes(), OPTIONS).map_err(kernel_error("read STEP"))?;
+    Ok(solids
+        .iter()
+        .map(|solid| (solid.volume(), solid.bounding_box().map(|p| p.to_array())))
+        .collect())
+}
+
+/// Read STEP text back and tessellate each solid finely: its surface points, in file
+/// order, for checks of where a cut lies (a bore's wall, a recess floor).
+pub fn surface_points(step: &str) -> Result<Vec<Vec<Vector>>> {
+    let _exchange = STEP_EXCHANGE
+        .lock()
+        .map_err(|_| "STEP exchange lock is poisoned")?;
+    let solids =
+        Solid::read_step(&mut step.as_bytes(), OPTIONS).map_err(kernel_error("read STEP"))?;
+    solids
+        .iter()
+        .map(|solid| {
+            let mesh = Solid::mesh(
+                [solid],
+                cadrum::Tessellation {
+                    deflection_linear: 0.002,
+                    deflection_angular: 0.05,
+                    relative_linear: false,
+                },
+            )
+            .map_err(kernel_error("tessellate readback"))?;
+            Ok(mesh.vertices.iter().map(|p| p.to_array()).collect())
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Shape;
+
+    #[test]
+    fn a_baseline_primitive_too_small_for_the_kernel_is_an_error_not_an_abort() {
+        // The cavity of this bucket is 1.8e-15 mm wide: positive, so the declared
+        // reference accepts it, but OCCT raises a C++ exception for such a box.
+        let bucket = Shape::OpenBucket {
+            min_mm: [0., 0., 0.],
+            max_mm: [10., 10., 10.],
+            wall_mm: 4.999999999999999,
+        };
+        let error = geometry::build(&bucket).unwrap_err();
+        assert!(error.contains("box extent"), "{error}");
+        let sound = Shape::OpenBucket {
+            min_mm: [0., 0., 0.],
+            max_mm: [10., 10., 10.],
+            wall_mm: 1.,
+        };
+        assert!(geometry::build(&sound).is_ok());
+    }
 
     #[test]
     fn refuses_an_oval_loft_with_an_incorrect_declared_volume() {

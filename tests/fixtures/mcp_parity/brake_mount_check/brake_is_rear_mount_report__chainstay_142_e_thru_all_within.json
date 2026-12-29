@@ -1,0 +1,241 @@
+{
+  "python_tool": "brake_is_rear_mount_report",
+  "arguments": {
+    "request": {
+      "mount": "chainstay",
+      "hub": "142_e_thru",
+      "spacing": {
+        "value_mm": 51.0,
+        "uncertainty_mm": 0.02,
+        "evidence": "caliper and surface plate"
+      },
+      "lug_m": {
+        "bore": {
+          "value_mm": 6.2,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "axle_radius": {
+          "value_mm": 78.1,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "thickness": {
+          "value_mm": 7.5,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "hub_face_offset": {
+          "value_mm": 3.0,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        }
+      },
+      "lug_n": {
+        "bore": {
+          "value_mm": 6.2,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "axle_radius": {
+          "value_mm": 39.9,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "thickness": {
+          "value_mm": 7.5,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        },
+        "hub_face_offset": {
+          "value_mm": 3.0,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate"
+        }
+      }
+    }
+  },
+  "expected": {
+    "check": "shimano_rear_is_mount_dimensions",
+    "source": {
+      "manufacturer": "Shimano",
+      "title": "2020–2021 Technical Information",
+      "revision": "3.4, 2020-08-19",
+      "figure": "C-074",
+      "host": "Alex Meade Bikeworks, archived manufacturer pages",
+      "url": "https://alexmeadetools.com/wp-content/uploads/2022/02/Website-Disc-Mount-Fixture-Instructions-with-Shimano-Drawings-2022-.pdf#page=8",
+      "pdf_sha256": "542278ea238c29f37b9176427b823b342e51ce943ffea2825d1736ee58784c58",
+      "page": 8
+    },
+    "mount": "chainstay",
+    "hub": "142_e_thru",
+    "dimensions": {
+      "spacing": {
+        "datum": "Centre spacing between holes M and N in the mounting side view.",
+        "published_range_mm": [
+          50.9,
+          51.1
+        ],
+        "measurement": {
+          "value_mm": 51.0,
+          "uncertainty_mm": 0.02,
+          "evidence": "caliper and surface plate",
+          "interval_mm": [
+            50.98,
+            51.02
+          ]
+        },
+        "status": "within"
+      },
+      "lug_m": {
+        "dimensions": {
+          "bore": {
+            "datum": "Through-bore diameter normal to its axis.",
+            "published_range_mm": [
+              6.1,
+              6.3
+            ],
+            "measurement": {
+              "value_mm": 6.2,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                6.18,
+                6.22
+              ]
+            },
+            "status": "within"
+          },
+          "axle_radius": {
+            "datum": "Bore centre to rear axle centre in the mounting side view.",
+            "published_range_mm": [
+              78.0,
+              78.2
+            ],
+            "measurement": {
+              "value_mm": 78.1,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                78.08,
+                78.12
+              ]
+            },
+            "status": "within"
+          },
+          "thickness": {
+            "datum": "Lug thickness along the bore axis.",
+            "published_range_mm": [
+              7.0,
+              8.0
+            ],
+            "measurement": {
+              "value_mm": 7.5,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                7.48,
+                7.52
+              ]
+            },
+            "status": "within"
+          },
+          "hub_face_offset": {
+            "datum": "Signed distance from hub-side datum K to caliper face J, in the direction shown by C-074.",
+            "published_range_mm": [
+              2.2,
+              3.8
+            ],
+            "measurement": {
+              "value_mm": 3.0,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                2.98,
+                3.02
+              ]
+            },
+            "status": "within"
+          }
+        },
+        "status": "within"
+      },
+      "lug_n": {
+        "dimensions": {
+          "bore": {
+            "datum": "Through-bore diameter normal to its axis.",
+            "published_range_mm": [
+              6.1,
+              6.3
+            ],
+            "measurement": {
+              "value_mm": 6.2,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                6.18,
+                6.22
+              ]
+            },
+            "status": "within"
+          },
+          "axle_radius": {
+            "datum": "Bore centre to rear axle centre in the mounting side view.",
+            "published_range_mm": [
+              39.8,
+              40.0
+            ],
+            "measurement": {
+              "value_mm": 39.9,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                39.88,
+                39.92
+              ]
+            },
+            "status": "within"
+          },
+          "thickness": {
+            "datum": "Lug thickness along the bore axis.",
+            "published_range_mm": [
+              7.0,
+              8.0
+            ],
+            "measurement": {
+              "value_mm": 7.5,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                7.48,
+                7.52
+              ]
+            },
+            "status": "within"
+          },
+          "hub_face_offset": {
+            "datum": "Signed distance from hub-side datum K to caliper face J, in the direction shown by C-074.",
+            "published_range_mm": [
+              2.2,
+              3.8
+            ],
+            "measurement": {
+              "value_mm": 3.0,
+              "uncertainty_mm": 0.02,
+              "evidence": "caliper and surface plate",
+              "interval_mm": [
+                2.98,
+                3.02
+              ]
+            },
+            "status": "within"
+          }
+        },
+        "status": "within"
+      }
+    },
+    "status": "within",
+    "clocking": null,
+    "scope": "Selected archived drawing dimensions and optional angle I with declared uncertainty. Face flatness, caliper envelope, rotor compatibility, adapter and safe installation require separate checks."
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "mode": "exact",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/assembly_drop.json"
+    },
+    "components": [
+      "stem"
+    ]
+  },
+  "expected": {
+    "filename": "bikecraft-components.csv",
+    "content_type": "text/csv",
+    "csv": "\"row_type\",\"id\",\"label\",\"category\",\"variant\",\"quantity\",\"status\",\"unit_mass_g\",\"known_mass_g\",\"mass_min_g\",\"mass_max_g\",\"center_x_mm\",\"center_y_mm\",\"center_z_mm\",\"record_json\"\n\"inventory\",\"stem\",\"Stem\",\"bike\",\"\",\"1\",\"missing\",\"\",\"0.0\",\"\",\"\",\"\",\"\",\"\",\"\"\n"
+  }
+}

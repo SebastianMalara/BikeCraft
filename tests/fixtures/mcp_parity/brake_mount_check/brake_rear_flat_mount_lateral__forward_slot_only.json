@@ -1,0 +1,101 @@
+{
+  "python_tool": "brake_rear_flat_mount_lateral",
+  "arguments": {
+    "hub_spacing_mm": 135,
+    "datums": {
+      "dropout_face": {
+        "point_mm": [
+          0,
+          0,
+          0
+        ],
+        "outward_normal": [
+          0,
+          1,
+          0
+        ]
+      },
+      "forward_slot": {
+        "point_mm": [
+          17,
+          7.05,
+          0
+        ],
+        "direction": [
+          0,
+          0,
+          1
+        ]
+      },
+      "rear_slot": null,
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate"
+    }
+  },
+  "expected": {
+    "check": "sram_rear_flat_mount_lateral",
+    "source": {
+      "manufacturer": "SRAM",
+      "title": "2024 MTB Components Frame Fit Specifications",
+      "document": "GEN.0000000007996",
+      "revision": "C",
+      "page": 131,
+      "url": "https://www.sram.com/globalassets/document-hierarchy/frame-fit-specifications/mtb/2024-mtb-frame-fit-specifications.pdf#page=131",
+      "pdf_sha256": "3653acb46a065a70aba9cacfc12656fd6e75f6133ae5fb29519d55defac7fe8b",
+      "year": 2026,
+      "figure": "Flat Mount Thru Bolt Frame Specification",
+      "dimension": "C"
+    },
+    "hub_spacing_mm": 135,
+    "nominal_offset_mm": 3.55,
+    "published_tolerance_mm": null,
+    "datums": {
+      "uncertainty_mm": 0.05,
+      "evidence": "caliper and surface plate",
+      "dropout_face": {
+        "point_mm": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "outward_normal": [
+          0.0,
+          1.0,
+          0.0
+        ]
+      },
+      "forward_slot": {
+        "point_mm": [
+          17.0,
+          7.05,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "rear_slot": null
+    },
+    "slots": {
+      "forward_slot": {
+        "parallel_for_projection": true,
+        "offset_mm": 7.05,
+        "deviation_mm": 3.5,
+        "interval_mm": [
+          7.0,
+          7.1
+        ]
+      },
+      "rear_slot": {
+        "parallel_for_projection": null,
+        "offset_mm": null,
+        "deviation_mm": null,
+        "interval_mm": null
+      }
+    },
+    "status": "unknown",
+    "scope": "Dimension C only: signed distance from the brake-side dropout hub seating face to each slot centreline, positive toward the hub. The drawing supplies no explicit dimensional tolerance on C. The rotor seating plane depends on the hub specification. Slot form, GD&T, compatibility and installation safety are outside this check."
+  }
+}

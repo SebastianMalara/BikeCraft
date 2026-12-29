@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
     env, fs,
-    fs::{File, OpenOptions},
+    fs::File,
     io::{self, Write},
     path::{Path, PathBuf},
 };
 
+use crate::write_paths::{temporary_file, WritePaths};
 use bikecraft_core::parts::{self, Profile};
 use bikecraft_host::parts::Records;
+use cap_std::{ambient_authority, fs::Dir};
 use serde_json::Value;
 use tempfile::NamedTempFile;
 
@@ -20,7 +22,7 @@ const IMPORT_JOURNAL: &str = ".import-pending.json";
 pub struct Store(pub Option<PathBuf>);
 
 pub struct Library<'a> {
-    root: &'a Path,
+    dir: Option<&'a Dir>,
     pub records: Records,
     unreadable: BTreeMap<String, String>,
 }
@@ -28,6 +30,15 @@ pub struct Library<'a> {
 impl Store {
     pub fn access<T>(
         &self,
+        write: bool,
+        action: impl FnOnce(Library<'_>) -> Result<T>,
+    ) -> Result<T> {
+        self.access_with_paths(None, write, action)
+    }
+
+    pub fn access_with_paths<T>(
+        &self,
+        paths: Option<&WritePaths>,
         write: bool,
         action: impl FnOnce(Library<'_>) -> Result<T>,
     ) -> Result<T> {
@@ -43,37 +54,56 @@ impl Store {
                 env::home_dir().map(|dir| dir.join("Documents").join("BikeCraft").join("Parts"))
             })
             .ok_or_else(|| Error::usage("Set --parts-dir or BIKECRAFT_PARTS_DIR."))?;
-        if write {
-            fs::create_dir_all(&root)?;
-        } else if !root.try_exists()? {
-            return action(Library {
-                root: &root,
-                records: Records::new(),
-                unreadable: BTreeMap::new(),
-            });
-        }
+        let dir = if let Some(paths) = paths.filter(|_| write) {
+            paths.create_dir(&root).map_err(Error::usage)?.0
+        } else {
+            if write {
+                fs::create_dir_all(&root)?;
+            }
+            match Dir::open_ambient_dir(&root, ambient_authority()) {
+                Ok(dir) => dir,
+                Err(error) if !write && error.kind() == io::ErrorKind::NotFound => {
+                    return action(Library {
+                        dir: None,
+                        records: Records::new(),
+                        unreadable: BTreeMap::new(),
+                    });
+                }
+                Err(error) => return Err(error.into()),
+            }
+        };
 
         // CLI and MCP share this lock. The file stays in place after unlock so
         // all waiters keep locking the same file, including after a crash.
-        let lock = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(false)
-            .open(root.join(".lock"))?;
-        lock.lock()?;
-        recover(&root)?;
+        let can_recover = paths.is_none() || write;
+        let mut open = cap_std::fs::OpenOptions::new();
+        open.read(true).write(can_recover).create(can_recover);
+        let lock = match dir.open_with(".lock", &open) {
+            Ok(lock) => Some(lock.into_std()),
+            Err(error) if !can_recover && error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error.into()),
+        };
+        if can_recover {
+            lock.as_ref().expect("writable lock").lock()?;
+            recover(&dir)?;
+        } else {
+            if let Some(lock) = &lock {
+                lock.lock_shared()?;
+            }
+            if dir.try_exists(IMPORT_JOURNAL)? {
+                return Err(Error::usage("An interrupted import needs recovery. Open the library with the local Parts CLI."));
+            }
+        }
         let mut records = Records::new();
         let mut unreadable = BTreeMap::new();
-        for entry in fs::read_dir(&root)? {
-            let entry = entry?;
-            let filename = entry.file_name();
-            let filename = filename.to_string_lossy();
+        for entry in dir.entries()? {
+            let path = entry?.file_name();
+            let filename = path.to_string_lossy();
             let Some(id) = filename.strip_suffix(SUFFIX) else {
                 continue;
             };
             let part = if parts::is_slug(id) {
-                read(&entry.path()).and_then(|part| {
+                read(&dir, Path::new(&path)).and_then(|part| {
                     if parts::validate(&part, Profile::Draft).valid
                         && parts::part_id(&part) == Some(id)
                     {
@@ -99,7 +129,7 @@ impl Store {
             }
         }
         action(Library {
-            root: &root,
+            dir: Some(&dir),
             records,
             unreadable,
         })
@@ -107,14 +137,18 @@ impl Store {
 }
 
 impl Library<'_> {
+    fn dir(&self) -> Result<&Dir> {
+        self.dir.ok_or_else(missing)
+    }
+
     pub fn ensure_readable(&self, id: &str) -> Result<()> {
         if let Some(message) = self.unreadable.get(id) {
             return Err(Error::usage(message));
         }
-        if !self.records.contains_key(id) {
+        if let Some(dir) = self.dir.filter(|_| !self.records.contains_key(id)) {
             // On case-insensitive file systems a differently cased name can
             // resolve to the same path. Preserve it even if it was skipped.
-            match fs::symlink_metadata(part_path(self.root, id)) {
+            match dir.symlink_metadata(part_path(id)) {
                 Ok(_) => {
                     return Err(Error::usage(format!(
                         "Cannot use part file {id}{SUFFIX}. Check its filename."
@@ -141,7 +175,10 @@ impl Library<'_> {
             Some(current) => current,
             None => {
                 let prefix = format!("{id}@");
-                let dir = match fs::read_dir(self.root.join(".deleted")) {
+                let Some(dir) = self.dir else {
+                    return Ok(1);
+                };
+                let dir = match dir.read_dir(".deleted") {
                     Ok(dir) => dir,
                     Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(1),
                     Err(error) => return Err(error.into()),
@@ -167,14 +204,15 @@ impl Library<'_> {
     }
 
     pub fn save(&self, id: &str, part: &Value) -> Result<()> {
-        atomic_json(&part_path(self.root, id), part)
+        atomic_json_in(self.dir()?, &part_path(id), part)
     }
 
     pub fn delete(&self, id: &str, part: &Value) -> Result<()> {
-        let archived = archive_path(self.root, id, part)?;
-        fs::rename(part_path(self.root, id), &archived)?;
-        sync_dir(&self.root.join(".deleted"))?;
-        sync_dir(self.root)?;
+        let dir = self.dir()?;
+        let (archive, archived) = archive_entry(dir, id, part)?;
+        dir.rename(part_path(id), &archive, archived)?;
+        crate::write_paths::sync_dir(&archive)?;
+        crate::write_paths::sync_dir(dir)?;
         Ok(())
     }
 
@@ -185,33 +223,32 @@ impl Library<'_> {
         // Persist the whole validated batch before any replacements. If the
         // process stops mid-batch, the next locked access finishes the same
         // writes with the same revisions before exposing the library.
-        atomic_json(
-            &self.root.join(IMPORT_JOURNAL),
-            &serde_json::to_value(writes)?,
-        )?;
-        recover(self.root)
+        let dir = self.dir()?;
+        atomic_json_in(dir, IMPORT_JOURNAL, &serde_json::to_value(writes)?)?;
+        recover(dir)
     }
 }
 
-fn part_path(root: &Path, id: &str) -> PathBuf {
-    root.join(format!("{id}{SUFFIX}"))
+fn part_path(id: &str) -> String {
+    format!("{id}{SUFFIX}")
 }
 
-fn read(path: &Path) -> Result<Value> {
-    if !fs::symlink_metadata(path)?.is_file() {
+fn read(dir: &Dir, path: impl AsRef<Path>) -> Result<Value> {
+    let path = path.as_ref();
+    if !dir.symlink_metadata(path)?.is_file() {
         return Err(Error::usage("Expected a regular part file."));
     }
-    Ok(serde_json::from_reader(io::BufReader::new(File::open(
-        path,
-    )?))?)
+    Ok(serde_json::from_reader(io::BufReader::new(
+        dir.open(path)?,
+    ))?)
 }
 
-fn recover(root: &Path) -> Result<()> {
-    let path = root.join(IMPORT_JOURNAL);
-    if !path.try_exists()? {
+fn recover(dir: &Dir) -> Result<()> {
+    let path = IMPORT_JOURNAL;
+    if !dir.try_exists(path)? {
         return Ok(());
     }
-    let pending: Records = serde_json::from_value(read(&path)?)?;
+    let pending: Records = serde_json::from_value(read(dir, path)?)?;
     for (id, part) in &pending {
         if !parts::is_slug(id)
             || parts::part_id(part) != Some(id)
@@ -223,13 +260,13 @@ fn recover(root: &Path) -> Result<()> {
         }
     }
     for (id, part) in &pending {
-        let target = part_path(root, id);
-        match fs::symlink_metadata(&target) {
+        let target = part_path(id);
+        match dir.symlink_metadata(&target) {
             Ok(meta) if meta.is_file() => {
-                let current = read(&target)?;
+                let current = read(dir, &target)?;
                 if current != *part {
-                    let archive = archive_path(root, id, &current)?;
-                    atomic_json(&archive, &current)?;
+                    let (archive, name) = archive_entry(dir, id, &current)?;
+                    atomic_json_in(&archive, &name, &current)?;
                 }
             }
             Ok(_) => return Err(Error::usage("An import target is not a regular part file.")),
@@ -238,20 +275,37 @@ fn recover(root: &Path) -> Result<()> {
         }
     }
     for (id, part) in pending {
-        atomic_json(&part_path(root, &id), &part)?;
+        atomic_json_in(dir, &part_path(&id), &part)?;
     }
-    fs::remove_file(path)?;
-    sync_dir(root)?;
+    dir.remove_file(path)?;
+    crate::write_paths::sync_dir(dir)?;
     Ok(())
 }
 
-fn archive_path(root: &Path, id: &str, part: &Value) -> Result<PathBuf> {
-    let dir = root.join(".deleted");
-    fs::create_dir_all(&dir)?;
+fn archive_entry(root: &Dir, id: &str, part: &Value) -> Result<(Dir, String)> {
+    root.create_dir_all(".deleted")?;
+    let dir = root.open_dir(".deleted")?;
     let revision = part["revision"]
         .as_u64()
         .ok_or_else(|| Error::usage("Invalid stored revision."))?;
-    Ok(dir.join(format!("{id}@{revision}{SUFFIX}")))
+    Ok((dir, format!("{id}@{revision}{SUFFIX}")))
+}
+
+fn atomic_json_in(dir: &Dir, path: &str, value: &Value) -> Result<()> {
+    let (mut file, stage) = temporary_file(dir, ".part-")?;
+    let result = (|| -> Result<()> {
+        serde_json::to_writer_pretty(&mut file, value)?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
+        drop(file);
+        dir.rename(&stage, dir, path)?;
+        crate::write_paths::sync_dir(dir)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = dir.remove_file(&stage);
+    }
+    result
 }
 
 pub fn atomic_json(path: &Path, value: &Value) -> Result<()> {

@@ -1,0 +1,11 @@
+{
+  "python_tool": "brake_is_fork_hole_check",
+  "arguments": {
+    "configuration": "sram_is_fork_mount",
+    "spacing": {
+      "value_mm": "wide"
+    }
+  },
+  "expected": null,
+  "expected_error": "BikeCraft tool failed. Check the inputs or local server log and retry."
+}

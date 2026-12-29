@@ -1,0 +1,13 @@
+{
+  "python_tool": "project_task_mount_catalog_reference",
+  "rust_tool": "project_task_mount_catalog_reference",
+  "mode": "tolerance",
+  "arguments": {
+    "document": {
+      "$file": "tests/fixtures/core_contract/v1/road.json"
+    },
+    "component_id": "openframe-dl0009-v02"
+  },
+  "reference": "crates/bikecraft-host/tests/fixtures/cad_tasks/python.json",
+  "case": "catalog_reference"
+}
