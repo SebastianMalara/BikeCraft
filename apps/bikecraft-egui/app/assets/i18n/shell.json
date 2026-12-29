@@ -1071,6 +1071,14 @@
     "fr": "Cotes",
     "pt": "Cotas"
   },
+  "dimensions.ground": {
+    "it": "Quote riferite al suolo",
+    "en": "Ground-referenced dimensions",
+    "de": "Bodenbezogene Maße",
+    "es": "Cotas referidas al suelo",
+    "fr": "Cotes rapportées au sol",
+    "pt": "Cotas referidas ao solo"
+  },
   "discard": {
     "it": "Scarta",
     "en": "Discard",

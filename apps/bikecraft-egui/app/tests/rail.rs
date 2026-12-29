@@ -97,7 +97,7 @@ fn icon(h: &mut Harness<'static, State>, label: &str) -> Option<(egui::accesskit
 
 fn names() -> [String; 5] {
     let t = |k| Lang::En.t(k).to_string();
-    [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions")]
+    [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions.ground")]
 }
 
 fn focus(h: &mut Harness<'static, State>, node: egui::accesskit::NodeId) {
@@ -900,8 +900,40 @@ fn every_rail_icon_is_named_in_every_language() {
         app(&mut h).settings.lang = lang;
         settle(&mut h);
         let t = |k| lang.t(k).to_string();
-        for name in [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions")] {
+        for name in [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions.ground")] {
             assert!(icon(&mut h, &name).is_some(), "{}: no {name}", lang.code());
+        }
+    }
+}
+
+#[test]
+fn piece_h_ground_heading_keeps_its_full_name_and_clears_the_eye_and_reset() {
+    for (lang, name) in Lang::ALL.into_iter().zip([
+        "Quote riferite al suolo", "Ground-referenced dimensions", "Bodenbezogene Maße",
+        "Cotas referidas al suelo", "Cotes rapportées au sol", "Cotas referidas ao solo",
+    ]) {
+        let mut h = project(vec2(1440.0, 900.0), 1.0, 0);
+        let a = app(&mut h);
+        a.settings.lang = lang;
+        let mut prefs = a.prefs();
+        prefs.tree_collapsed = false;
+        a.set_prefs(prefs);
+        for moved in [false, true] {
+            if moved {
+                let doc = app(&mut h).doc_mut();
+                doc.document = bikecraft_presentation::standard_dimensions::with_step(&doc.document, "reach", 2);
+            }
+            settle(&mut h);
+            let [(_, heading)] = nodes(&h, Role::DisclosureTriangle, name).try_into().expect("full name on the disclosure");
+            let controls = if moved { "readings_reset" } else { "readings_hide" };
+            let [(_, button)] = nodes(&h, Role::Button, lang.t(controls)).try_into().expect("header control");
+            let drawn = h.output().shapes.iter().find_map(|s| {
+                let egui::Shape::Text(text) = &s.shape else { return None };
+                let drawn = text.galley.text().trim_end_matches('…');
+                let rect = text.galley.rect.translate(text.pos.to_vec2());
+                (!drawn.is_empty() && name.starts_with(drawn) && heading.contains(rect.center())).then_some(rect)
+            }).expect("one-row heading is painted");
+            assert!(drawn.right() < button.left(), "{name}: {drawn:?} covers {button:?}");
         }
     }
 }
