@@ -1407,8 +1407,12 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     ui.data_mut(|d| {
         let key = Id::NULL.with(("panel-focused", opened));
         match focused {
-            Some(i) => d.insert_temp(key, i),
-            None => d.remove_temp::<usize>(key),
+            Some(i) => {
+                d.insert_temp(key, i);
+            }
+            None => {
+                d.remove_temp::<usize>(key);
+            }
         }
     });
     let before_id = Id::NULL.with("primary-focus");
