@@ -1471,6 +1471,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 (_, false, false) => Some(compat_values(c, &required, &actual)),
             };
             let has_mark = !matches!(key.as_str(), "mount" | "shift_ecosystem")
+                && (!req_missing || !cat_missing)
                 && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));
             let mark = if let Some((proj, cat)) = rear_old_shown {
                 Some((CompatKind::Comparison, proj, cat))

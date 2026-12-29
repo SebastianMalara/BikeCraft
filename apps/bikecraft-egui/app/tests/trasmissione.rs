@@ -2615,3 +2615,37 @@ fn derailleur_mount_direction_follows_control_availability() {
     let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveWizard.mount")).expect("rx822 mount row");
     assert!(mount[2].contains(Lang::En.t("cmd.derailleurs")), "model with mounts keeps direction: {mount:?}");
 }
+
+#[test]
+fn operandless_legacy_mark_is_omitted_while_text_array_comparison_stays_marked() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["chainrings"] = json!([{"teeth": 34, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    doc["drivetrain"]["selected_chainring"] = json!(0);
+    doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "schlumpf-speed-drive-34t"}});
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows), _ => None }).expect("compat table");
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    let chainline_label = Lang::En.t("driveWizard.chainline");
+    let chainline = rows.iter().find(|r| r[0] == chainline_label).expect("schlumpf chainline row");
+    assert_eq!(chainline[1], "Unverified");
+    assert_eq!(chainline[2], "Schlumpf Speed Drive 34T integrated ring", "row must have no values or direction: {chainline:?}");
+    assert!(marks.iter().all(|f| f.label != chainline_label), "operandless chainline must not emit a mark: {marks:?}");
+
+    // Text-array chain-family comparison keeps its mark because both operands exist.
+    app.doc_mut().drawing.scene["drivetrain"]["catalog"]["chain"] = json!({
+        "id": null,
+        "checks": {
+            "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
+        }
+    });
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    assert!(marks.iter().all(|f| f.label != chainline_label), "chainline remains unmarked: {marks:?}");
+    let cc = marks.iter().find(|f| f.label == Lang::En.t("driveWizard.cassetteChain")).expect("cassette_chain mark");
+    assert_eq!(cc.value, "HG+");
+    assert_eq!(cc.hint.as_deref(), Some("LG"));
+}
