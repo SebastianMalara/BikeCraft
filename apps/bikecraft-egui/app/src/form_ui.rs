@@ -2863,9 +2863,23 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 Kind::PanelDiagram(_) => (),
                 Kind::Diagram { svg, height, marks } => {
                     if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
+                        let linked = |letter| form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled);
+                        let target = |index: usize| Id::NULL.with(("form-field", &form.fields[index].key));
+                        let profile = f.key == "body_guide";
+                        let marked = || marks.iter().filter_map(|&(letter, _)| Some((letter, linked(letter)?)));
+                        let mut active = if profile {
+                            ui.memory(|m| marked().find(|&(letter, index)| m.has_focus(target(index)) || m.has_focus(id.with(letter))))
+                                .or_else(|| {
+                                    marked().find(|&(_, index)| {
+                                        ui.ctx().read_response(target(index)).is_some_and(|r| r.enabled() && r.hovered())
+                                    })
+                                })
+                        } else {
+                            None
+                        };
+                        let mut hover = None;
                         for &(letter, [x, y]) in marks {
-                            let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
-                            let target = Id::NULL.with(("form-field", &form.fields[index].key));
+                            let Some(index) = linked(letter) else { continue };
                             let center = img.min + vec2(x * img.width(), y * img.height());
                             let draggable = f.key == "sketch" && matches!(letter, 'W' | 'H');
                             let handle_name = if draggable && lang.has("diagram.tube_profile.drag_handle") {
@@ -2879,7 +2893,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                                 img,
                                 center,
                                 (&letter.to_string(), &handle_name, true),
-                                ui.memory(|m| m.has_focus(target)),
+                                if profile { active == Some((letter, index)) } else { ui.memory(|m| m.has_focus(target(index))) },
                                 draggable,
                             );
                             if draggable && (response.dragged() || response.drag_stopped()) {
@@ -2887,6 +2901,32 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             }
                             if response.clicked() {
                                 focus_next_frame(app, ui, index);
+                            }
+                            if profile && response.hovered() {
+                                hover = Some((letter, index));
+                            }
+                        }
+                        if profile {
+                            active = active.or(hover);
+                            let mut caption_height: f32 = 0.0;
+                            let mut caption = None;
+                            for (_, index) in marked() {
+                                let Some(hint) = &form.fields[index].hint else { continue };
+                                let galley =
+                                    ui.painter().layout(hint.clone(), theme::font(size::FONT_SMALL), t.text_dim, ui.available_width());
+                                caption_height = caption_height.max(galley.size().y);
+                                if active.is_some_and(|(_, active)| active == index) {
+                                    caption = Some(galley);
+                                }
+                            }
+                            let (space, _) = ui.allocate_exact_size(vec2(ui.available_width(), caption_height), Sense::hover());
+                            if let Some(caption) = caption {
+                                let rect = Rect::from_min_size(space.min, caption.size());
+                                if ui.clip_rect().contains_rect(rect) {
+                                    ui.interact(rect, id.with("method"), Sense::hover())
+                                        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, caption.text()));
+                                    ui.painter().galley(rect.min, caption, t.text_dim);
+                                }
                             }
                         }
                     }

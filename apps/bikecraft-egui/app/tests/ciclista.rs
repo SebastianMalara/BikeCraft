@@ -305,6 +305,56 @@ fn body_guide_tracks_prefill_edits_and_saved_sources() {
 }
 
 #[test]
+fn piece_h_rider_caption_follows_hover_and_gives_focus_priority() {
+    use egui::{Event, Id, Role};
+    use egui_kittest::kittest::Queryable;
+
+    let mut h = Harness::builder().with_size(Vec2::new(1440.0, 900.0)).with_max_steps(16)
+        .build_ui_state(|ui, a: &mut State| {
+            let a = a.get_or_insert_with(|| {
+                let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, ..Settings::default() }, false);
+                a.load(equipped(), None, "opened", true);
+                a.open_command("rider_profile");
+                a
+            });
+            a.ui(ui);
+        }, None);
+    for _ in 0..6 { h.step(); }
+    let fields = h.state().as_ref().unwrap().form().unwrap();
+    let height = fields.field("height_mm").unwrap();
+    let inseam = fields.field("inseam_mm").unwrap();
+    let (a, b) = (height.hint.as_deref().unwrap(), inseam.hint.as_deref().unwrap());
+    let guide = h.get_by_role_and_label(Role::Image, Lang::En.t("riderGuide.body")).rect();
+    let h_id = Id::NULL.with(("form-field", "height_mm"));
+    let b_id = Id::NULL.with(("form-field", "inseam_mm"));
+    let badge = Id::NULL.with(("form-field", "body_guide")).with('A');
+    let above = guide.bottom() + 6.0;
+    let caption = |h: &Harness<'static, State>, want: &str| {
+        h.output().shapes.iter().any(|s| match &s.shape {
+            egui::Shape::Text(t) => t.galley.text() == want && t.pos.y >= above - 1.0 && t.pos.y < above + 55.0,
+            _ => false,
+        })
+    };
+    h.event(Event::PointerMoved(h.ctx.read_response(badge).unwrap().rect.center()));
+    h.step();
+    h.step();
+    assert!(caption(&h, a), "hovered badge supplies its method");
+    h.ctx.memory_mut(|m| m.request_focus(b_id));
+    h.step();
+    h.step();
+    assert!(caption(&h, b) && !caption(&h, a), "focused field wins over the hovered badge");
+    h.ctx.memory_mut(|m| m.surrender_focus(b_id));
+    h.event(Event::PointerGone);
+    h.step();
+    h.step();
+    assert!(!caption(&h, a) && !caption(&h, b));
+    h.event(Event::PointerMoved(h.ctx.read_response(h_id).unwrap().rect.center()));
+    h.step();
+    h.step();
+    assert!(caption(&h, a), "hovered field supplies its method");
+}
+
+#[test]
 fn shoe_guide_matches_resolved_feet_and_zero_platform_stack() {
     let mut app = app();
     app.open_command("shoes");
