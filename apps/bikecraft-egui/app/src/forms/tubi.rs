@@ -156,20 +156,6 @@ pub(super) fn catalog_code_label(lang: Lang, code: &str) -> String {
     nominal.replace('x', "×").replace('.', if lang.code() == "en" { "." } else { "," })
 }
 
-/// Collapsed closed-control label for narrow tube choosers: code/name and stock length.
-pub(crate) fn closed_tube_label(full: &str) -> String {
-    let mut parts = full.split(" · ");
-    let Some(first) = parts.next() else { return full.to_owned() };
-    let rest: Vec<&str> = parts.collect();
-    if rest.len() < 2 {
-        return full.to_owned();
-    }
-    match rest.iter().copied().find(|p| p.ends_with(" mm") || p.ends_with(" in")) {
-        Some(length) => format!("{first} · {length}"),
-        None => full.to_owned(),
-    }
-}
-
 /// Original-code search alias for generic catalogue tubes only. The query is
 /// already lowercased by the shared choice filter.
 pub(crate) fn catalog_code_search(panel: &str, key: &str, code: &str, query: &str) -> bool {
