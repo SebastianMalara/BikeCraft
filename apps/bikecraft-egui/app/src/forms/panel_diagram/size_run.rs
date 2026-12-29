@@ -621,6 +621,19 @@ pub(crate) fn window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, (foot, 
                     }
                 }
             }
+            let geometry = crate::engine::geometry(&app.doc().document);
+            let family_note = if geometry["tandem_variant"].is_string() {
+                Some("run.sizeRun.special.tandem")
+            } else if geometry["front_cargo"].is_object() {
+                Some("run.sizeRun.special.frontCargo")
+            } else if geometry["longtail"].is_object() {
+                Some("run.sizeRun.special.longtail")
+            } else {
+                None
+            };
+            if let Some(key) = family_note {
+                ui.label(lang.t(key));
+            }
             state.comparison(ui, lang, &app.tubes(), app.engine.svg_options());
             inspect_now = state.panel_diagram_inspect_action(app, ui);
             sentence = state.said_at.or(caption);

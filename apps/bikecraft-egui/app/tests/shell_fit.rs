@@ -70,6 +70,26 @@ fn piece_f_dirty_motor_keeps_its_named_save_button() {
     assert!(h.ctx.content_rect().contains_rect(button.rect()));
 }
 
+#[test]
+fn piece_f_size_run_explains_material_family_dimensions() {
+    let mut h = harness();
+    window(&mut h, vec2(1440.0, 900.0), 1.0);
+    for (family, caption) in [
+        ("tandem", "Movimento e cima piantone anteriori restano quelli della taglia base: verifica la posizione di entrambi i ciclisti."),
+        ("long_john", "Pianale, colonna di sterzo e rinvio restano quelli della taglia base: verifica gli ingombri."),
+        ("wheel_deck", "Pianale, colonna di sterzo e rinvio restano quelli della taglia base: verifica gli ingombri."),
+        ("longtail", "Il pianale resta della taglia base: verifica la luce sopra la ruota."),
+    ] {
+        let a = app(&mut h);
+        let frame = a.engine.operation("project.special_frame.apply", json!({"family":family,"variant":"diamond"})).unwrap();
+        assert!(a.load(frame, None, "opened", true));
+        a.open_command("size_run");
+        settle(&mut h);
+        assert!(h.query_by_label(caption).is_some(), "{family}");
+        app(&mut h).close_panel();
+    }
+}
+
 /// Give the app a window of `size` screen points at the interface scale `scale`.
 fn window(hs: &mut Harness<'static, State>, size: Vec2, scale: f32) {
     app(hs).settings.ui_scale = scale;
