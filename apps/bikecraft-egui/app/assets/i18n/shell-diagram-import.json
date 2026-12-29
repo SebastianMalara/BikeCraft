@@ -54,12 +54,12 @@
   "pt": "Comprimento do tubo do selim: distância do centro do movimento pedaleiro ao topo do tubo."
  },
  "diagram.import_frame.chainstay": {
-  "it": "Foderi bassi: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
-  "en": "Chainstay: straight distance from the BB centre to the rear axle centre.",
-  "de": "Kettenstreben: gerader Abstand von der Tretlagermitte zur Hinterachsmitte.",
-  "es": "Vainas: distancia en línea recta del centro del pedalier al centro del eje trasero.",
-  "fr": "Bases : distance en ligne droite du centre du boîtier au centre de l’axe arrière.",
-  "pt": "Escoras inferiores: distância em linha reta do centro do movimento ao centro do eixo traseiro."
+  "it": "Carro diretto: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
+  "en": "Direct chainstay length: straight distance from the BB centre to the rear axle centre.",
+  "de": "Direkte Kettenstrebenlänge: gerader Abstand von der Tretlagermitte zur Hinterachsmitte.",
+  "es": "Longitud directa de las vainas: distancia en línea recta del centro del pedalier al centro del eje trasero.",
+  "fr": "Longueur directe des bases : distance en ligne droite du centre du boîtier au centre de l’axe arrière.",
+  "pt": "Comprimento direto das escoras inferiores: distância em linha reta do centro do movimento ao centro do eixo traseiro."
  },
  "diagram.import_frame.bb_drop": {
   "it": "Drop movimento: distanza verticale dalla linea dell’asse posteriore al centro del movimento.",
@@ -86,12 +86,12 @@
   "pt": "Desvio da dobra do tubo do selim: deslocamento horizontal da dobra em relação ao eixo."
  },
  "diagram.import_frame.seat_joint_inset": {
-  "it": "Arretramento nodo piantone: distanza dalla sommità del piantone al nodo del tubo orizzontale.",
-  "en": "Seat-tube joint inset: distance from the seat-tube top down to the top-tube junction.",
-  "de": "Oberrohr-Absenkung am Sitzrohr: Abstand von der Sitzrohroberkante zum Oberrohrknoten.",
-  "es": "Inserción en tubo del sillín: distancia desde el extremo superior del tubo hasta el nudo del superior.",
-  "fr": "Retrait du nœud de selle : distance du sommet du tube de selle à la jonction du tube supérieur.",
-  "pt": "Recuo da junta do selim: distância do topo do tubo do selim à junção do tubo superior."
+  "it": "Risalto del piantone: distanza dalla sommità del piantone al nodo del tubo orizzontale.",
+  "en": "Seat tube extension: distance from the seat-tube top down to the top-tube junction.",
+  "de": "Sitzrohrüberstand: Abstand von der Sitzrohroberkante zum Oberrohrknoten.",
+  "es": "Prolongación del tubo del sillín: distancia desde el extremo superior del tubo hasta el nudo del superior.",
+  "fr": "Prolongement du tube de selle : distance du sommet du tube de selle à la jonction du tube supérieur.",
+  "pt": "Prolongamento do tubo do selim: distância do topo do tubo do selim à junção do tubo superior."
  },
  "diagram.import_frame.seat_stay_drop": {
   "it": "Ribassamento foderi alti: distanza lungo il piantone dall’attacco del tubo orizzontale a quello dei foderi alti.",

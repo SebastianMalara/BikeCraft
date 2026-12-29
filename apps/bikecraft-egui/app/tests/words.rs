@@ -421,6 +421,29 @@ fn import_sketch_insets_and_drop_end_on_base_tube_endpoints() {
     }
 }
 
+#[test]
+fn import_sketch_captions_match_row_names_in_all_six_languages() {
+    let import: serde_json::Value = serde_json::from_str(include_str!("../assets/i18n/shell-diagram-import.json")).unwrap();
+    for code in ["it", "en", "de", "es", "fr", "pt"] {
+        let studio: serde_json::Value = match code {
+            "it" => serde_json::from_str(include_str!("../assets/i18n/studio.it.json")).unwrap(),
+            "en" => serde_json::from_str(include_str!("../assets/i18n/studio.en.json")).unwrap(),
+            "de" => serde_json::from_str(include_str!("../assets/i18n/studio.de.json")).unwrap(),
+            "es" => serde_json::from_str(include_str!("../assets/i18n/studio.es.json")).unwrap(),
+            "fr" => serde_json::from_str(include_str!("../assets/i18n/studio.fr.json")).unwrap(),
+            _ => serde_json::from_str(include_str!("../assets/i18n/studio.pt.json")).unwrap(),
+        };
+        for field in ["chainstay", "seat_joint_inset"] {
+            let row = studio[format!("geometry.field.{field}")].as_str().unwrap();
+            let caption = import[format!("diagram.import_frame.{field}")][code].as_str().unwrap();
+            assert!(
+                caption.starts_with(row),
+                "{code} {field}: caption {caption:?} must start with row name {row:?}"
+            );
+        }
+    }
+}
+
 /// `some_id` outside a `{placeholder}`.
 fn shows_an_id(text: &str) -> bool {
     // A drawing names its own parts.
