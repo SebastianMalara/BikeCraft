@@ -811,7 +811,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         guide || matches!(id, "chainrings" | "chainrings-cassette" | "cranks" | "chain" | "pedals") || derailleur || accessory || tubes_sc2;
     let tube_profile = id.starts_with("tube_profile-");
     let on_drawing = !spec.badges_below
-        && (matches!(id, "stem" | "add_tube" | "wheels")
+        && (matches!(id, "stem" | "add_tube" | "wheels" | "drive_compat")
             || handlebar
             || cable
             || seating

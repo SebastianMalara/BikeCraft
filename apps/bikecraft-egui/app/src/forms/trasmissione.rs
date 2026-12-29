@@ -2422,4 +2422,17 @@ mod check_label_tests {
         let open_row = rows.iter().find(|r| r[0] == Lang::It.t("driveCheck.frame_opening")).unwrap();
         assert!(open_row[2].contains(Lang::It.t(&format!("cmd.{}", configurator::CMD))), "frame_opening points to Configurator: {:?}", open_row[2]);
     }
+
+    #[test]
+    fn drive_compat_hub_pictogram_lights_only_inner_face_dimension() {
+        let raw = include_str!("../../assets/i18n/shell-diagram-sc2-home.json");
+        let table: Value = serde_json::from_str(raw).unwrap();
+        let svg = table["diagram.drive_compat.svg"]["*"].as_str().unwrap();
+        let marks = table["diagram.drive_compat.marks"]["*"].as_str().unwrap();
+        // Neutral dropouts and hub carry no data-d; only the inner-face dimension is tagged comparison.
+        assert!(svg.contains("<path d=\"M22 12h6v34h-6zM82 12h6v34h-6z"), "missing neutral dropouts/hub");
+        assert_eq!(svg.matches("data-d=\"comparison\"").count(), 1, "only the dimension line may light: {svg}");
+        assert!(svg.contains("<path data-d=\"comparison\" d=\"M28 46v12M82 46v12M28 52h54"), "dimension must span inner faces");
+        assert!(marks.contains("comparison 0.153 0.289"), "mark must sit on the inner-face dimension: {marks}");
+    }
 }
