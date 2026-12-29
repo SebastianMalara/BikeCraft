@@ -112,12 +112,12 @@
   "pt": "Espessura da parede da superfície interior à exterior ao longo de um raio."
  },
  "diagram.seatstay_section.seat_stay_drop": {
-  "it": "Lungo l’asse del piantone, dall’attacco del tubo orizzontale a quello dei foderi verticali.",
+  "it": "Lungo l’asse del piantone, dall’attacco del tubo orizzontale a quello dei foderi alti.",
   "en": "Along the seat-tube axis, from the top-tube junction to the seatstay junction.",
   "de": "Entlang der Sitzrohrachse vom Oberrohranschluss bis zum Sitzstrebenanschluss.",
   "es": "A lo largo del eje del tubo del sillín, desde la unión del tubo superior hasta la de los tirantes.",
   "fr": "Le long de l’axe du tube de selle, de la jonction du tube supérieur à celle des haubans.",
-  "pt": "Ao longo do eixo do tubo do selim, da união do tubo superior à união dos tirantes."
+  "pt": "Ao longo do eixo do tubo do selim, da união do tubo superior à união das escoras superiores."
  },
  "diagram.chainstay_section.rear_old": {
   "it": "Vista posteriore. Distanza tra le facce interne dei forcellini su cui appoggia il mozzo.",
@@ -230,7 +230,7 @@
   "de": "Tretlager",
   "es": "Pedalier",
   "fr": "Pédalier",
-  "pt": "Movimento central"
+  "pt": "Movimento pedaleiro"
  },
  "diagram.cable_guide.joint_bb_short": {
   "it": "MC",
@@ -364,7 +364,7 @@
   "de": "Schemazeichnung (Beispielbogen; neue Linien starten mit zwei kollinearen Punkten). Ursprung freier Punkte: Tretlager (0, 0, 0).",
   "es": "Esquema ilustrativo (curva de ejemplo; una ruta nueva parte con dos puntos alineados). Origen de puntos libres: pedalier (0, 0, 0).",
   "fr": "Schéma illustratif (courbe d’exemple ; un nouveau parcours de câble démarre avec deux points alignés). Origine des points libres : pédalier (0, 0, 0).",
-  "pt": "Esquema ilustrativo (curva de exemplo; um novo percurso começa com dois pontos alinhados). Origem dos pontos livres: movimento central (0, 0, 0)."
+  "pt": "Esquema ilustrativo (curva de exemplo; um novo percurso começa com dois pontos alinhados). Origem dos pontos livres: movimento pedaleiro (0, 0, 0)."
  },
  "diagram.cable_route.bb": {
   "it": "MC (0,0,0)",
@@ -404,7 +404,7 @@
   "de": "Waagerechte Koordinate X des freien Punkts P ab Tretlager (0, 0, 0): positiv nach vorn, negativ nach hinten.",
   "es": "Coordenada X del punto libre P desde el pedalier (0, 0, 0): positiva hacia delante, negativa hacia atrás.",
   "fr": "Coordonnée X du point libre P depuis le pédalier (0, 0, 0) : positive vers l’avant, négative vers l’arrière.",
-  "pt": "Coordenada X do ponto livre P a partir do movimento central (0, 0, 0): positiva para a frente, negativa para trás."
+  "pt": "Coordenada X do ponto livre P a partir do movimento pedaleiro (0, 0, 0): positiva para a frente, negativa para trás."
  },
  "diagram.cable_route.route_y": {
   "it": "Coordinata Y del punto libero P dal piano medio del telaio al movimento centrale (0, 0, 0): positiva a sinistra, negativa a destra.",
@@ -412,7 +412,7 @@
   "de": "Seitliche Koordinate Y des freien Punkts P ab Rahmenmittelebene am Tretlager (0, 0, 0): positiv nach links, negativ nach rechts.",
   "es": "Coordenada Y del punto libre P desde el plano medio del cuadro en el pedalier (0, 0, 0): positiva a la izquierda, negativa a la derecha.",
   "fr": "Coordonnée Y du point libre P depuis le plan médian du cadre au pédalier (0, 0, 0) : positive à gauche, négative à droite.",
-  "pt": "Coordenada Y do ponto livre P a partir do plano médio do quadro no movimento central (0, 0, 0): positiva à esquerda, negativa à direita."
+  "pt": "Coordenada Y do ponto livre P a partir do plano médio do quadro no movimento pedaleiro (0, 0, 0): positiva à esquerda, negativa à direita."
  },
  "diagram.cable_route.route_z": {
   "it": "Coordinata Z del punto libero P dal movimento centrale (0, 0, 0): positiva verso l’alto, negativa verso il basso.",
@@ -420,7 +420,7 @@
   "de": "Senkrechte Koordinate Z des freien Punkts P ab Tretlager (0, 0, 0): positiv nach oben, negativ nach unten.",
   "es": "Coordenada Z del punto libre P desde el pedalier (0, 0, 0): positiva hacia arriba, negativa hacia abajo.",
   "fr": "Coordonnée Z du point libre P depuis le pédalier (0, 0, 0) : positive vers le haut, négative vers le bas.",
-  "pt": "Coordenada Z do ponto livre P a partir do movimento central (0, 0, 0): positiva para cima, negativa para baixo."
+  "pt": "Coordenada Z do ponto livre P a partir do movimento pedaleiro (0, 0, 0): positiva para cima, negativa para baixo."
  },
  "diagram.cable_route.route_channel": {
   "it": "Canale numerato sulla guida scelta da 1 a 4 (canali 1 e 2 nello schema come esempio); il punto segue il centro del canale.",

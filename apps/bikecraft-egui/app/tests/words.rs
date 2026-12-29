@@ -209,10 +209,6 @@ fn a_project_file_the_app_cannot_read_is_refused_in_words() {
 
 // ---- Terms and form of address (L5) ----
 
-/// Files L6 rewrites; L6 removes this list.
-const HELD_FOR_L6: [&str; 5] =
-    ["shell-telaio.json", "shell-studi.json", "shell-diagrams-tubes.json", "shell-diagram-import.json", "shell-diagram-stays-sc2.json"];
-
 /// Lowercase whole words; accented letters stay inside their word.
 fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
@@ -241,7 +237,7 @@ const OTHER_SHEET_NAMES: [(&str, &[&str]); 4] = [
 ];
 
 /// The phrase that must not be there, if one is.
-fn wrong(lang: &str, text: &str) -> Option<&'static str> {
+fn wrong(lang: &str, key: &str, text: &str) -> Option<&'static str> {
     let all = words(text);
     let sheets = OTHER_SHEET_NAMES.iter().filter(|(l, _)| *l == lang).flat_map(|(_, names)| names.iter());
     if let Some(name) = sheets.into_iter().find(|name| holds(&all, name)) {
@@ -267,6 +263,7 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
             "do forqueta",
             "movimento central",
             "junção dos tirantes",
+            "avanço da forqueta",
         ],
         "fr" => &[
             "tube de direction",
@@ -274,6 +271,7 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
             "portée de cuvette",
             "portée de la bague de fourche",
             "boîte de pédalier",
+            "à empiècement",
             "tu",
             "ta",
             "tes",
@@ -284,6 +282,12 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
     };
     if let Some(phrase) = banned.iter().find(|p| holds(&all, p)) {
         return Some(phrase);
+    }
+    if lang == "pt" && key == "diagram.seatstay_section.seat_stay_drop" && holds(&all, "união dos tirantes") {
+        return Some("união dos tirantes");
+    }
+    if lang == "pt" && clauses(text).iter().any(|c| c.starts_with(&["bloqueia".into(), "o".into(), "quadro".into()])) {
+        return Some("bloqueia o quadro");
     }
     // One cadence unit per language: giri/min, U/min, tr/min; "{rpm}" is a placeholder.
     if matches!(lang, "it" | "de" | "fr") && self::words(&text.replace("{rpm}", "")).iter().any(|w| w == "rpm") {
@@ -307,7 +311,7 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
         }
         "fr" => clauses(text)
             .iter()
-            .any(|c| c.first().is_some_and(|w| ["choisis", "saisis", "ajoute", "sélectionne", "vérifie", "prends"].contains(&w.as_str())))
+            .any(|c| c.first().is_some_and(|w| ["choisis", "saisis", "ajoute", "sélectionne", "vérifie", "prends", "verrouille"].contains(&w.as_str())))
             .then_some("informal address"),
         "de" => {
             // "Prüfen Sie": a verb in -en or -ern, then the capitalised address.
@@ -362,10 +366,19 @@ fn the_phrase_rules_catch_what_they_must_and_no_more() {
         ("de", "Sitz des Gabelkonus", "Außendurchmesser des Gabelkonus"),
         ("de", "Prüfen Sie die Werte.", "Prüfe die Werte."),
         ("de", "Ändern Sie den Wert.", "Eine Eigenschaft des Rohrs: Sie ergibt eine Masse."),
+        ("it", "Foderi orizzontali · vista dall’alto", "Foderi bassi · vista dall’alto"),
+        ("fr", "Verrouille le cadre pour empêcher les modifications.", "Verrouillez le cadre pour empêcher les modifications."),
+        ("fr", "Vue en plan indisponible pour le montage à empiècement", "Vue en plan indisponible avec le yoke de bases"),
+        ("pt", "Bloqueia o quadro para impedir alterações.", "Bloqueie o quadro para impedir alterações."),
+        ("pt", "Bloqueia o quadro para impedir alterações.", "O quadro bloqueia as alterações."),
+        ("pt", "com o avanço da forqueta", "com o desvio da forqueta"),
     ] {
-        assert!(wrong(lang, catch).is_some(), "{lang} must catch: {catch}");
-        assert_eq!(wrong(lang, pass), None, "{lang} must pass: {pass}");
+        assert!(wrong(lang, "", catch).is_some(), "{lang} must catch: {catch}");
+        assert_eq!(wrong(lang, "", pass), None, "{lang} must pass: {pass}");
     }
+    assert!(wrong("pt", "diagram.seatstay_section.seat_stay_drop", "à união dos tirantes.").is_some());
+    assert_eq!(wrong("pt", "diagram.seatstay_section.seat_stay_drop", "à união das escoras superiores."), None);
+    assert_eq!(wrong("pt", "other.key", "união dos tirantes"), None);
 }
 
 /// `some_id` outside a `{placeholder}`.
@@ -415,7 +428,7 @@ fn texts() -> Vec<(String, String, String, String)> {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         let file = path.file_name().unwrap().to_string_lossy().into_owned();
-        if !file.ends_with(".json") || HELD_FOR_L6.contains(&file.as_str()) {
+        if !file.ends_with(".json") {
             continue;
         }
         let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -448,7 +461,13 @@ fn the_tables_use_one_name_per_part_and_one_form_of_address() {
         .filter_map(|(file, key, lang, text)| {
             // tubeBom.note quotes the codes the CSV itself writes.
             let id = key != "tubeBom.note" && shows_an_id(&text);
-            let why = wrong(&lang, &text)
+            // The two Spanish Tandem tube names share one Rust name with printed sheets.
+            let checked = if lang == "es" && matches!(key.as_str(), "shop.memberLabels.captain-seat" | "shop.memberLabels.stoker-seat") {
+                text.replace("Tubo de sillín", "Tubo del sillín").replace("tubo de sillín", "tubo del sillín")
+            } else {
+                text.clone()
+            };
+            let why = wrong(&lang, &key, &checked)
                 .or_else(|| id.then_some("an id"))
                 // A backtick is a table note copied in as text.
                 .or_else(|| (!text.starts_with("<svg") && text.contains('`')).then_some("a note"));

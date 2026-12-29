@@ -54,7 +54,7 @@
   "pt": "Comprimento do tubo do selim: distância do centro do movimento pedaleiro ao topo do tubo."
  },
  "diagram.import_frame.chainstay": {
-  "it": "Foderi orizzontali: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
+  "it": "Foderi bassi: distanza in linea retta dal centro del movimento al centro dell’asse posteriore.",
   "en": "Chainstay: straight distance from the BB centre to the rear axle centre.",
   "de": "Kettenstreben: gerader Abstand von der Tretlagermitte zur Hinterachsmitte.",
   "es": "Vainas: distancia en línea recta del centro del pedalier al centro del eje trasero.",
@@ -94,7 +94,7 @@
   "pt": "Recuo da junta do selim: distância do topo do tubo do selim à junção do tubo superior."
  },
  "diagram.import_frame.seat_stay_drop": {
-  "it": "Abbassamento foderi verticali: distanza dalla sommità del piantone all’attacco dei foderi alti.",
+  "it": "Ribassamento foderi alti: distanza dalla sommità del piantone all’attacco dei foderi alti.",
   "en": "Seat-stay drop: distance from the seat-tube top down to the seat-stay attachment.",
   "de": "Sitzstreben-Absenkung: Abstand von der Sitzrohroberkante zum Sitzstrebenansatz.",
   "es": "Descenso de tirantes: distancia desde el extremo del tubo del sillín hasta la unión de los tirantes.",
