@@ -841,9 +841,9 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
         assert_eq!(panel.draft, draft_before, "{lang:?}: draft");
 
         let expected = match lang {
-            Lang::En => "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".to_owned(),
+            Lang::En => "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. To see other tubes, open Tubes › Tube catalog and choose another supplier.".to_owned(),
             Lang::It => "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura. Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore.".to_owned(),
-            Lang::De => "Das Rohr ZONA12750 (Unterrohr) ist zu kurz. Verfügbar sind 750 mm. Du brauchst mindestens 762,3 mm einschließlich Beschnitt. Für weitere Rohre öffne Rohre › Rohrkatalog und ändere Hersteller.".to_owned(),
+            Lang::De => "Das Rohr ZONA12750 (Unterrohr) ist zu kurz. Verfügbar sind 750 mm. Du brauchst mindestens 762,3 mm einschließlich Beschnitt. Weitere Rohre findest du unter Rohre › Rohrkatalog bei einem anderen Hersteller.".to_owned(),
             _ => unreachable!(),
         };
         assert_eq!(error, expected, "{lang:?}: actual refusal = {error:?}");
@@ -1004,6 +1004,20 @@ fn stock_short_pair_never_prints_equal_or_non_finite_values() {
     ] {
         assert!(lang.t("tube.stockShort.withTrim").starts_with(prefix), "{lang:?} withTrim: {}", lang.t("tube.stockShort.withTrim"));
         assert!(lang.t("tube.stockShort.noTrim").starts_with(prefix), "{lang:?} noTrim: {}", lang.t("tube.stockShort.noTrim"));
+    }
+    // Refusal endings are natural sentences with no spliced capitalized field name.
+    for (lang, change, open) in [
+        (Lang::It, "Per vedere altri tubi, cambia fornitore.", "e cambia fornitore."),
+        (Lang::En, "To see other tubes, choose another supplier.", "and choose another supplier."),
+        (Lang::De, "Weitere Rohre findest du bei einem anderen Hersteller.", "bei einem anderen Hersteller."),
+        (Lang::Es, "Para ver otros tubos, elige otro proveedor.", "y elige otro proveedor."),
+        (Lang::Fr, "Pour voir d’autres tubes, choisissez un autre fournisseur.", "et choisissez un autre fournisseur."),
+        (Lang::Pt, "Para ver outros tubos, escolha outro fornecedor.", "e escolha outro fornecedor."),
+    ] {
+        assert_eq!(lang.t("tube.stockShort.changeSupplier"), change, "{lang:?}");
+        assert!(lang.t("tube.stockShort.openCatalog").ends_with(open), "{lang:?}: {}", lang.t("tube.stockShort.openCatalog"));
+        assert!(!lang.t("tube.stockShort.openCatalog").contains("{supplier}"), "{lang:?}");
+        assert!(!lang.t("tube.stockShort.changeSupplier").contains("{supplier}"), "{lang:?}");
     }
 }
 

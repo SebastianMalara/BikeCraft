@@ -1062,26 +1062,17 @@ fn stock_short_message(app: &BikeCraftApp, fail: &crate::engine::Fail, refusal: 
     let tube = lang.t(&format!("geometry.field.{member}"));
     let key = if has_trim { "tube.stockShort.withTrim" } else { "tube.stockShort.noTrim" };
     let mut text = lang.f(key, &[("tube", tube), ("stock", &stock), ("available", &available), ("required", &required)]);
-    let supplier = if lang == Lang::It {
-        lang.t("catalog.tubeSupplier").to_lowercase()
-    } else {
-        lang.t("catalog.tubeSupplier").to_owned()
-    };
     if !include_advice {
         return text;
     }
     if app.panel().is_some_and(|p| p.cmd == "tube_catalog") {
         text.push(' ');
-        text.push_str(&lang.f("tube.stockShort.changeSupplier", &[("supplier", &supplier)]));
+        text.push_str(lang.t("tube.stockShort.changeSupplier"));
     } else if app.has_doc() {
         text.push(' ');
         text.push_str(&lang.f(
             "tube.stockShort.openCatalog",
-            &[
-                ("tubes", lang.t("group.tubi")),
-                ("catalog", lang.t("cmd.tube_catalog")),
-                ("supplier", &supplier),
-            ],
+            &[("tubes", lang.t("group.tubi")), ("catalog", lang.t("cmd.tube_catalog"))],
         ));
     }
     text
@@ -1290,7 +1281,7 @@ mod tests {
         let en = make(Lang::En, Units::Millimetres, true);
         assert_eq!(
             localize_refusal_in(&en, &f, None),
-            (None, "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".into())
+            (None, "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. To see other tubes, open Tubes › Tube catalog and choose another supplier.".into())
         );
 
         // Without start trim, omit the trim phrase.
@@ -1305,7 +1296,7 @@ mod tests {
         assert!(localize_refusal_in(&cat, &f, None).1.ends_with("Per vedere altri tubi, cambia fornitore."));
         let mut cat_en = make(Lang::En, Units::Millimetres, true);
         cat_en.open_command("tube_catalog");
-        assert!(localize_refusal_in(&cat_en, &f, None).1.ends_with("Change Supplier to see more choices for this tube."));
+        assert!(localize_refusal_in(&cat_en, &f, None).1.ends_with("To see other tubes, choose another supplier."));
 
         // Without an open frame, diagnosis alone.
         let bare = make(Lang::En, Units::Millimetres, false);

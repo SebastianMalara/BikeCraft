@@ -774,19 +774,19 @@
     "pt": "O tubo {stock} ({tube}) é demasiado curto. Tem {available}, precisa de pelo menos {required}."
   },
   "tube.stockShort.openCatalog": {
-    "en": "For more stock choices, open {tubes} › {catalog} and change {supplier}.",
-    "it": "Per vedere altri tubi, apri {tubes} › {catalog} e cambia {supplier}.",
-    "de": "Für weitere Rohre öffne {tubes} › {catalog} und ändere {supplier}.",
-    "es": "Para ver más tubos, abre {tubes} › {catalog} y cambia {supplier}.",
-    "fr": "Pour voir d’autres tubes, ouvrez {tubes} › {catalog} et changez {supplier}.",
-    "pt": "Para ver mais tubos, abra {tubes} › {catalog} e altere {supplier}."
+    "en": "To see other tubes, open {tubes} › {catalog} and choose another supplier.",
+    "it": "Per vedere altri tubi, apri {tubes} › {catalog} e cambia fornitore.",
+    "de": "Weitere Rohre findest du unter {tubes} › {catalog} bei einem anderen Hersteller.",
+    "es": "Para ver otros tubos, abre {tubes} › {catalog} y elige otro proveedor.",
+    "fr": "Pour voir d’autres tubes, ouvrez {tubes} › {catalog} et choisissez un autre fournisseur.",
+    "pt": "Para ver outros tubos, abra {tubes} › {catalog} e escolha outro fornecedor."
   },
   "tube.stockShort.changeSupplier": {
-    "en": "Change {supplier} to see more choices for this tube.",
-    "it": "Per vedere altri tubi, cambia {supplier}.",
-    "de": "Ändere {supplier}, um mehr Auswahl für dieses Rohr zu sehen.",
-    "es": "Cambia {supplier} para ver más opciones para este tubo.",
-    "fr": "Changez {supplier} pour voir plus de choix pour ce tube.",
-    "pt": "Altere {supplier} para ver mais opções para este tubo."
+    "en": "To see other tubes, choose another supplier.",
+    "it": "Per vedere altri tubi, cambia fornitore.",
+    "de": "Weitere Rohre findest du bei einem anderen Hersteller.",
+    "es": "Para ver otros tubos, elige otro proveedor.",
+    "fr": "Pour voir d’autres tubes, choisissez un autre fournisseur.",
+    "pt": "Para ver outros tubos, escolha outro fornecedor."
   }
 }
