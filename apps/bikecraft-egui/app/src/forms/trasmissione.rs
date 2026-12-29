@@ -1439,7 +1439,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             let shown = |v: &Value| if key == "mount" { mount_value(c, v) } else { fit_value(v) };
             let required = shown(&check["required"]);
             let actual = shown(&check["component"]);
-            // Rear hub spacing checks compare actual inputs without writing badge-driving fields.
+            // Rear hub spacing compares actual inputs in the chosen unit.
             let rear_old_pair = if key == "rear_old" && req_missing && cat_missing {
                 if let Some(cat_old) = rec["dimensions_mm"]["hub_spacing"].as_f64() {
                     c.app.doc().document["wheels"]["rear"]["hub_old_mm"].as_f64().map(|proj| (proj, cat_old))
@@ -1451,8 +1451,9 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             } else {
                 None
             };
-            let values = match (rear_old_pair, req_missing, cat_missing) {
-                (Some((proj, cat)), true, true) => Some(compat_values(c, &c.mm(Some(proj)), &c.mm(Some(cat)))),
+            let rear_old_shown = rear_old_pair.map(|(proj, cat)| (c.mm(Some(proj)), c.mm(Some(cat))));
+            let values = match (&rear_old_shown, req_missing, cat_missing) {
+                (Some((proj, cat)), true, true) => Some(compat_values(c, proj, cat)),
                 (_, true, true) => None,
                 (_, true, false) => Some(format!("{}: {actual}", c.t("driveCompat.catalog"))),
                 (_, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
@@ -1460,15 +1461,19 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             };
             let has_mark = !matches!(key.as_str(), "mount" | "shift_ecosystem")
                 && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));
-            let mark = has_mark.then(|| {
-                let kind = match key.as_str() {
-                    "chainline" => CompatKind::ChainlineSpec,
-                    "capacity" if component_kind == "front_derailleur" => CompatKind::CapacityFront,
-                    "capacity" => CompatKind::CapacityRear,
-                    _ => CompatKind::Comparison,
-                };
-                (kind, required.clone(), actual.clone())
-            });
+            let mark = if let Some((proj, cat)) = rear_old_shown {
+                Some((CompatKind::Comparison, proj, cat))
+            } else {
+                has_mark.then(|| {
+                    let kind = match key.as_str() {
+                        "chainline" => CompatKind::ChainlineSpec,
+                        "capacity" if component_kind == "front_derailleur" => CompatKind::CapacityFront,
+                        "capacity" => CompatKind::CapacityRear,
+                        _ => CompatKind::Comparison,
+                    };
+                    (kind, required.clone(), actual.clone())
+                })
+            };
             let mut details = Vec::new();
             if !part.is_empty() {
                 details.push(part.clone());
@@ -2330,7 +2335,7 @@ mod check_label_tests {
         let rows = table_rows(&form);
         let old_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("legacy rear_old row");
         assert!(old_row[2].contains("142 mm") && old_row[2].contains("135 mm"), "legacy OLD: {:?}", old_row[2]);
-        assert!(form.fields.iter().all(|f| !f.key.starts_with("compat_row:")), "no badge on rear_old");
+        assert!(form.fields.iter().any(|f| f.key.starts_with("compat_row:") && f.key.ends_with(":comparison") && f.label == Lang::En.t("driveCheck.rear_old")), "comparison mark on legacy rear_old");
 
         // Modern hub path: rear wheel hub_old_mm (148) vs catalog hub_spacing (142).
         let mut modern = base_doc.clone();
@@ -2342,7 +2347,7 @@ mod check_label_tests {
         let rows = table_rows(&form);
         let old_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("modern rear_old row");
         assert!(old_row[2].contains("148 mm") && old_row[2].contains("142 mm"), "modern OLD: {:?}", old_row[2]);
-        assert!(form.fields.iter().all(|f| !f.key.starts_with("compat_row:")), "no badge on rear_old");
+        assert!(form.fields.iter().any(|f| f.key.starts_with("compat_row:") && f.key.ends_with(":comparison") && f.label == Lang::En.t("driveCheck.rear_old")), "comparison mark on modern rear_old");
 
         // Legacy hub in inches.
         let inch_app = make(Lang::En, crate::settings::Units::Inches, legacy);

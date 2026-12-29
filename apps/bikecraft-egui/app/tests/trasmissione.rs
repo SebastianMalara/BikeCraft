@@ -2538,3 +2538,48 @@ fn effigear_mount_and_gates_application_omit_false_guidance() {
     let app_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.application")).unwrap_or_else(|| panic!("missing gates application row in {rows:?}"));
     assert_eq!(app_row, &vec!["Intended use (Gates)".to_owned(), "Unverified".to_owned(), String::new()], "{app_row:?}");
 }
+
+#[test]
+fn rear_old_gets_comparison_mark_for_legacy_and_modern_hubs() {
+    use bikecraft_egui::{i18n::Lang, settings::Units};
+
+    let base_doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    let make = |units, doc: Value| {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, units, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        app
+    };
+
+    // Legacy hub (mm and inches).
+    let mut legacy = base_doc.clone();
+    legacy["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    legacy["drivetrain"]["selected_chainring"] = json!(0);
+    legacy["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    legacy["drivetrain"]["selected_cog"] = json!(0);
+    legacy["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "kindernay-vii-135-integrated"}});
+    for (units, req, act) in [(Units::Millimetres, "142 mm", "135 mm"), (Units::Inches, "5.59 in", "5.31 in")] {
+        let app = make(units, legacy.clone());
+        let form = forms::build(&app, "drive_compat", &Default::default());
+        let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+        let old = marks.iter().find(|f| f.label == Lang::En.t("driveCheck.rear_old")).expect("legacy rear_old mark");
+        assert!(old.key.ends_with(":comparison"), "expected comparison kind: {}", old.key);
+        assert_eq!(old.letter, Some('A'));
+        assert_eq!(old.value, req);
+        assert_eq!(old.hint.as_deref(), Some(act));
+        // Numberless rows stay without marks.
+        assert!(marks.iter().all(|f| f.label != Lang::En.t("driveCheck.rear_dropout") && f.label != Lang::En.t("driveCheck.rear_axle")));
+    }
+
+    // Modern hub (mm).
+    let mut modern = base_doc;
+    modern["frame"]["geometry"]["rear_old"] = json!(148.0);
+    modern["wheels"]["rear"]["hub_old_mm"] = json!(148.0);
+    modern["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "classified-powershift-hub-142-cd27"}});
+    let app = make(Units::Millimetres, modern);
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    let old = marks.iter().find(|f| f.label == Lang::En.t("driveCheck.rear_old")).expect("modern rear_old mark");
+    assert!(old.key.ends_with(":comparison"), "expected comparison kind: {}", old.key);
+    assert_eq!(old.value, "148 mm");
+    assert_eq!(old.hint.as_deref(), Some("142 mm"));
+}
