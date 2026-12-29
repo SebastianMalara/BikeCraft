@@ -1,4 +1,8 @@
 {
+  "diagram.special.preview.other": {"it":"Altri dati del progetto","en":"Other project data","de":"Weitere Projektdaten","es":"Otros datos del proyecto","fr":"Autres données du projet","pt":"Outros dados do projeto"},
+  "diagram.special.preview.previousDrive": {"it":"Trasmissione precedente","en":"Previous drivetrain","de":"Vorheriger Antrieb","es":"Transmisión anterior","fr":"Transmission précédente","pt":"Transmissão anterior"},
+  "diagram.special.preview.pinnedParts": {"it":"Parti di libreria salvate","en":"Pinned library parts","de":"Hinterlegte Bibliotheksteile","es":"Piezas de biblioteca guardadas","fr":"Pièces de bibliothèque enregistrées","pt":"Peças da biblioteca guardadas"},
+  "diagram.special.preview.markerSettings": {"it":"Impostazioni dello studio della variante","en":"Variant study settings","de":"Einstellungen der Variantenstudie","es":"Ajustes del estudio de la variante","fr":"Réglages de l’étude de la variante","pt":"Configurações do estudo da variante"},
   "diagram.special.preview.calculating": {"it":"Calcolo dell’anteprima…","en":"Calculating preview…","de":"Vorschau wird berechnet…","es":"Calculando vista previa…","fr":"Calcul de l’aperçu…","pt":"A calcular a pré-visualização…"},
   "diagram.special.preview.title": {"it": "Cosa cambia", "en": "What will change", "de": "Was sich ändert", "es": "Qué cambia", "fr": "Ce qui change", "pt": "O que muda"},
   "diagram.special.preview.parts": {"it": "Componenti montati", "en": "Mounted parts", "de": "Montierte Teile", "es": "Componentes montados", "fr": "Composants montés", "pt": "Componentes montados"},

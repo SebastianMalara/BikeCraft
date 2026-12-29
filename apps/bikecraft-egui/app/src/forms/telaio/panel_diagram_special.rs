@@ -1,6 +1,7 @@
 //! The conversion solve and preview body, loaded with the panel drawings Online.
 
 use super::*;
+use std::collections::BTreeSet;
 
 fn present(value: &Value) -> bool {
     match value {
@@ -58,6 +59,8 @@ fn construction_label(key: &str) -> Option<&'static str> {
         "tube_overrides" => "cmd.profile",
         "chainstay_layout" => "geometry.field.chainstay_layout",
         "headset_standard" => "cmd.headset",
+        "joining" => "cmd.joints",
+        "parts_used" => "diagram.special.preview.pinnedParts",
         "bb_standard" => "features.bb.standard",
         "top_tube" => "geometry.field.top_tube",
         "down_tube" => "geometry.field.down_tube",
@@ -65,11 +68,114 @@ fn construction_label(key: &str) -> Option<&'static str> {
     })
 }
 
-macro_rules! covered {
-    ($delta:ident, $($arg:tt)*) => {
+// Paths already explained by the chooser, or belonging to storage or the solve.
+const INTERNAL: &[(&str, &str)] = &[
+    ("root/assembly_version", "storage envelope"),
+    ("frame/schema_version", "storage version"),
+    ("frame/units", "storage units"),
+    ("frame/conventions", "model coordinate conventions"),
+    ("frame/origin_format", "file provenance"),
+    ("frame/evidence", "metadata for the values themselves"),
+    ("geometry/source_id", "starter provenance"),
+    ("geometry/tandem_variant", "chosen variant"),
+    ("geometry/front_cargo/family", "chosen family"),
+    ("geometry/front_cargo/variant", "chosen variant"),
+    ("geometry/topology/joints", "named variant's solved joints"),
+    ("geometry/topology/omit_top_tube", "named variant topology"),
+    ("geometry/topology/omit_down_tube", "named variant topology"),
+    ("geometry/topology/omit_seat_tube", "named variant topology"),
+    ("frame/special_frame/family", "chosen family"),
+    ("frame/special_frame/variant", "chosen variant"),
+];
+
+#[derive(Default)]
+struct Unlisted {
+    found: bool,
+    removed: bool,
+    #[cfg(test)]
+    paths: Vec<String>,
+}
+
+impl Unlisted {
+    fn add(&mut self, _path: &str, removed: bool) {
+        self.found = true;
+        self.removed |= removed;
         #[cfg(test)]
-        $delta.covered.insert(format!($($arg)*));
-    };
+        self.paths.push(_path.into());
+    }
+
+    fn walk(&mut self, path: &str, old: &Value, new: &Value, covered: &BTreeSet<String>, app: &BikeCraftApp) {
+        if !present(old) || old == new || covered.contains(path) || INTERNAL.iter().any(|(key, _)| *key == path) {
+            return;
+        }
+        match (path, old) {
+            ("geometry/topology/extra_tubes", Value::Array(tubes)) => {
+                for (i, tube) in tubes.iter().enumerate() {
+                    if let Some(id) = tube["id"].as_str() {
+                        let next = new.as_array().into_iter().flatten().find(|row| row["id"] == id);
+                        self.walk(&format!("{path}/{id}"), tube, next.unwrap_or(&Value::Null), covered, app);
+                    } else {
+                        self.walk(&format!("{path}/{i}"), tube, &new[i], covered, app);
+                    }
+                }
+            }
+            (_, Value::Object(_)) => {
+                if !matches!(path, "root" | "frame" | "geometry" | "root/wheels" | "frame/studies"
+                    | "geometry/member_materials" | "geometry/topology" | "geometry/topology/step_through"
+                    | "geometry/front_cargo" | "geometry/longtail" | "frame/special_frame" | "frame/special_frame/configuration")
+                    && new.as_object().is_some_and(|fields| fields.iter().any(|(key, value)| !present(&old[key]) && present(value)))
+                {
+                    self.add(path, false);
+                }
+                for (key, before, after) in changed(old, new) {
+                    let (child, after) = match (path, key) {
+                        ("root", "frame") => ("frame".into(), engine::frame(new)),
+                        ("frame", "geometry") => ("geometry".into(), after),
+                        _ => (format!("{path}/{key}"), after),
+                    };
+                    self.walk(&child, before, after, covered, app);
+                }
+            }
+            (_, Value::Array(elements)) => {
+                if new.as_array().is_some_and(|next| next.len() > elements.len()) {
+                    self.add(path, false);
+                }
+                for (i, element) in elements.iter().enumerate() {
+                    self.walk(&format!("{path}/{i}"), element, &new[i], covered, app);
+                }
+            }
+            _ => {
+                if path.strip_prefix("geometry/").filter(|key| !key.contains('/')).is_some_and(|key| {
+                    old.as_f64().zip(new.as_f64()).is_some_and(|(x, y)| {
+                        let shown = |n| format(app.lang(), app.settings.units, dimension_unit(key), n);
+                        shown(x) == shown(y)
+                    })
+                }) {
+                    return;
+                }
+                self.add(path, !present(new));
+            }
+        }
+    }
+}
+
+fn rear_settings(geometry: &Value) -> Value {
+    let mut rear = geometry["rear_triangle"].clone();
+    if let Some(fields) = rear.as_object_mut() {
+        fields.remove("clearance");
+        if let Some(dropouts) = fields.get_mut("dropouts").and_then(Value::as_object_mut) {
+            dropouts.remove("interface_check");
+            if let Some(old) = geometry["rear_old"].as_f64() {
+                for (key, reference) in [("left_reference_y_mm", old / 2.), ("drive_reference_y_mm", -old / 2.)] {
+                    if dropouts.get(key).and_then(Value::as_f64) == Some(reference) {
+                        dropouts.remove(key);
+                    }
+                }
+            }
+        }
+        fields.retain(|_, value| present(value));
+    }
+    rear
 }
 
 fn dimension_unit(key: &str) -> Unit {
@@ -93,6 +199,7 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
     };
     let lang = app.lang();
     let units = app.settings.units;
+    let mut covered = BTreeSet::new();
     let number = |value: &Value, unit| value.as_f64()
         .map(|v| crate::forms::with_unit(lang, units, unit, format(lang, units, unit, v)))
         .unwrap_or_else(|| "—".into());
@@ -102,7 +209,7 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
         if !present(old) || old == new {
             continue;
         }
-        covered!(delta, "root/wheels/{side}");
+        covered.insert(format!("root/wheels/{side}"));
         let wheel_size = |wheel: &Value| {
             format!("{} × {}", number(&wheel["tire_bsd_mm"], Unit::Mm), number(&wheel["tire_width_mm"], Unit::Mm))
         };
@@ -137,17 +244,21 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
     for (key, _, new) in changed(source, next) {
         if let Some(label) = component_label(key) {
             delta.parts.push(SpecialRow { removed: !present(new), text: lang.t(label).into() });
-            covered!(delta, "root/{key}");
+            covered.insert(format!("root/{key}"));
         }
-    }
-    if present(&source["suspension_kinematics"]) && source["suspension_kinematics"] != next["suspension_kinematics"] {
-        delta.frame.push(SpecialRow { removed: !present(&next["suspension_kinematics"]), text: lang.t("cmd.kinematics").into() });
-        covered!(delta, "root/suspension_kinematics");
+        let label = match key {
+            "previous_drivetrain" => "diagram.special.preview.previousDrive",
+            "drivetrain_lab" => "drivetrainLab.title",
+            "suspension_kinematics" => "cmd.kinematics",
+            _ => continue,
+        };
+        delta.frame.push(SpecialRow { removed: !present(new), text: lang.t(label).into() });
+        covered.insert(format!("root/{key}"));
     }
     for (key, _, new) in changed(before, after) {
         if let Some(label) = project_label(key) {
             delta.frame.push(SpecialRow { removed: !present(new), text: lang.t(label).into() });
-            covered!(delta, "frame/{key}");
+            covered.insert(format!("frame/{key}"));
         }
     }
     if present(&before["headset_standard"]) && before["headset_standard"] != after["headset_standard"] {
@@ -155,7 +266,7 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
         let detail = [standard["upper"].as_str(), standard["lower"].as_str()].into_iter().flatten().collect::<Vec<_>>().join(" / ");
         let text = if detail.is_empty() { lang.t("cmd.headset").into() } else { format!("{} · {detail}", lang.t("cmd.headset")) };
         delta.frame.push(SpecialRow { removed: !present(&after["headset_standard"]), text });
-        covered!(delta, "frame/headset_standard");
+        covered.insert("frame/headset_standard".into());
     }
     for (key, member) in [
         ("head_tube", "head_tube"), ("chain_left", "chainstay_left"), ("chain_drive", "chainstay_drive"),
@@ -170,26 +281,26 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
             let old = localized(material);
             let detail = new.as_str().map_or_else(|| old.clone(), |m| format!("{old} → {}", localized(m)));
             delta.frame.push(SpecialRow { removed: !present(new), text: format!("{} · {tube} · {detail}", lang.t("cmd.material")) });
-            covered!(delta, "geometry/member_materials/{key}");
+            covered.insert(format!("geometry/member_materials/{key}"));
         }
     }
     if before["special_frame"].is_object() && !after["special_frame"].is_object() {
         delta.frame.push(SpecialRow { removed: true, text: lang.t("diagram.special.preview.markerLost").into() });
-        covered!(delta, "frame/special_frame");
+        covered.insert("frame/special_frame".into());
     }
     for (key, study) in before["studies"].as_object().into_iter().flatten() {
         let next_study = &after["studies"][key];
         if present(study) && study != next_study {
             let label = lang.find(&format!("cmd.{key}")).unwrap_or_else(|| lang.t("tab.studi"));
             delta.frame.push(SpecialRow { removed: !present(next_study), text: label.into() });
-            covered!(delta, "frame/studies/{key}");
+            covered.insert(format!("frame/studies/{key}"));
         }
     }
     if old_geo["name"] != new_geo["name"] {
         let old = old_geo["name"].as_str().unwrap_or("—");
         let new = new_geo["name"].as_str().unwrap_or("—");
         delta.frame.push(SpecialRow { removed: false, text: format!("{} · {old} → {new}", lang.t("project.name")) });
-        covered!(delta, "geometry/name");
+        covered.insert("geometry/name".into());
     }
     let tubes = app.tubes();
     for old in old_geo["topology"]["extra_tubes"].as_array().into_iter().flatten() {
@@ -197,7 +308,7 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
             let new = new_geo["topology"]["extra_tubes"].as_array().into_iter().flatten().find(|row| row["id"] == id);
             if new != Some(old) {
                 delta.frame.push(SpecialRow { removed: new.is_none(), text: extra_tube_label(lang, &tubes, id) });
-                covered!(delta, "geometry/topology/extra_tubes/{id}");
+                covered.insert(format!("geometry/topology/extra_tubes/{id}"));
             }
         }
     }
@@ -209,12 +320,53 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
                 let letter = field.letter.unwrap_or(' ');
                 delta.dimensions.push(format!("{letter} · {} · {old} → {new}", field.label));
             }
+            if before["special_frame"].is_object() && after["special_frame"].is_object() {
+                covered.insert(format!("frame/special_frame/configuration/{key}"));
+            }
+            if old_family == "longtail" && new_family == "longtail" {
+                covered.insert(format!("geometry/longtail/{key}"));
+            }
         }
+    }
+    if before["special_frame"].is_object() && after["special_frame"].is_object() {
+        let remaining = changed(&old_config, &new_config)
+            .filter(|(key, _, _)| form.field(&format!("cfg.{key}")).is_none())
+            .fold(None, |removed, (_, _, new)| Some(removed.unwrap_or(false) || !present(new)));
+        if let Some(removed) = remaining {
+            delta.frame.push(SpecialRow { removed, text: lang.t("diagram.special.preview.markerSettings").into() });
+            covered.insert("frame/special_frame/configuration".into());
+        }
+    }
+    if present(&old_geo["longtail"]) && changed(&old_geo["longtail"], &new_geo["longtail"])
+        .any(|(key, _, _)| new_family != "longtail" || form.field(&format!("cfg.{key}")).is_none())
+    {
+        delta.frame.push(SpecialRow { removed: !present(&new_geo["longtail"]), text: lang.t("cmd.longtail").into() });
+        covered.insert("geometry/longtail".into());
+    }
+    let (old_step, new_step) = (&old_geo["topology"]["step_through"], &new_geo["topology"]["step_through"]);
+    let mut step_change = None;
+    for (key, default) in [("spacing_diameters", 1.5), ("head_offset_mm", 0.), ("seat_offset_mm", 0.)] {
+        let old = old_step[key].as_f64().unwrap_or(default);
+        let new = new_step[key].as_f64().unwrap_or(default);
+        if old != new {
+            step_change = Some(step_change.unwrap_or(false) || !present(new_step));
+        }
+        covered.insert(format!("geometry/topology/step_through/{key}"));
+    }
+    if let Some(removed) = step_change {
+        delta.frame.push(SpecialRow { removed, text: lang.t("stepThrough.layout").into() });
+    }
+    if old_geo["rear_triangle"] != new_geo["rear_triangle"] && present(&old_geo["rear_triangle"]) {
+        let (old, new) = (rear_settings(old_geo), rear_settings(new_geo));
+        if present(&old) && old != new {
+            delta.frame.push(SpecialRow { removed: !present(&new), text: lang.t("cmd.rear").into() });
+        }
+        covered.insert("geometry/rear_triangle".into());
     }
     for (key, old, new) in changed(old_geo, new_geo) {
         if let Some(label) = construction_label(key) {
             delta.frame.push(SpecialRow { removed: !present(new), text: lang.t(label).into() });
-            covered!(delta, "geometry/{key}");
+            covered.insert(format!("geometry/{key}"));
         } else if old.is_number() {
             let unit = dimension_unit(key);
             let (old, new) = (number(old, unit), number(new, unit));
@@ -228,9 +380,23 @@ pub(in crate::forms) fn delta(app: &BikeCraftApp, form: &Form, next: &Value) -> 
                 if !lettered {
                     delta.dimensions.push(format!("{label} · {old} → {new}"));
                 }
-                covered!(delta, "geometry/{key}");
+                covered.insert(format!("geometry/{key}"));
             }
         }
+    }
+    let mut unlisted = Unlisted::default();
+    if source["frame"].is_object() {
+        unlisted.walk("root", source, next, &covered, app);
+    } else {
+        unlisted.walk("frame", before, after, &covered, app);
+    }
+    if unlisted.found {
+        delta.frame.push(SpecialRow { removed: unlisted.removed, text: lang.t("diagram.special.preview.other").into() });
+    }
+    #[cfg(test)]
+    {
+        delta.covered = covered;
+        delta.unlisted = unlisted.paths;
     }
     let rows = delta.parts.iter().chain(&delta.frame);
     let removed = rows.clone().filter(|row| row.removed).count();
@@ -359,63 +525,82 @@ pub(in crate::forms) fn tandem_schematic(app: &BikeCraftApp, ui: &mut egui::Ui, 
 mod tests {
     use super::*;
 
-    // The preview groups a whole user-facing setting in a row. These are the
-    // exceptions to that rule: storage metadata, derived geometry, and the
-    // family or variant already named by the chooser and schematic.
-    const INTERNAL: &[(&str, &str)] = &[
-        ("root/assembly_version", "storage envelope"),
-        ("frame/schema_version", "storage version"),
-        ("frame/units", "storage units"),
-        ("frame/conventions", "model coordinate conventions"),
-        ("frame/origin_format", "file provenance"),
-        ("frame/evidence", "metadata for the values themselves"),
-        ("geometry/source_id", "starter provenance"),
-        ("geometry/rear_triangle", "derived rear-triangle representation"),
-        ("geometry/tandem_variant", "chosen variant"),
-        ("geometry/front_cargo", "chosen family and variant"),
-        ("geometry/longtail", "family and launch dimensions"),
-        ("geometry/topology/joints", "named variant's solved joints"),
-        ("geometry/topology/omit_top_tube", "named variant topology"),
-        ("geometry/topology/omit_down_tube", "named variant topology"),
-        ("geometry/topology/step_through", "named variant topology"),
-    ];
+    fn preview_fixture(ctx: &egui::Context) -> BikeCraftApp {
+        let mut app = BikeCraftApp::new(ctx, Default::default(), false);
+        let doc = serde_json::from_str(include_str!("../../../../../../examples/gravel-drivetrain.json")).unwrap();
+        assert!(app.load(doc, None, "opened", true));
+        app.open_command("special");
+        app
+    }
 
-    fn check_changes(
-        scope: &str, old: &Value, new: &Value, delta: &SpecialDelta, app: &BikeCraftApp, missing: &mut Vec<String>,
-    ) {
-        for (key, before, after) in changed(old, new) {
-            let path = format!("{scope}/{key}");
-            match path.as_str() {
-                "root/frame" | "frame/geometry" | "root/wheels" | "frame/studies" | "geometry/member_materials" | "geometry/topology" => {
-                    if before.is_object() {
-                        let scope = match path.as_str() {
-                            "root/frame" => "frame",
-                            "frame/geometry" => "geometry",
-                            _ => &path,
-                        };
-                        let destination = if path == "root/frame" { engine::frame(new) } else { after };
-                        check_changes(scope, before, destination, delta, app, missing);
-                    }
-                }
-                "geometry/topology/extra_tubes" => {
-                    for tube in before.as_array().unwrap() {
-                        let id = tube["id"].as_str().unwrap();
-                        let next = after.as_array().into_iter().flatten().find(|row| row["id"] == id);
-                        let path = format!("{path}/{id}");
-                        if next != Some(tube) && !delta.covered.contains(&path) {
-                            missing.push(path);
-                        }
-                    }
-                }
-                "frame/special_frame" if after.is_object() => {} // Variant and shown launch dimensions.
-                _ if INTERNAL.iter().any(|(key, _)| *key == path) || delta.covered.contains(&path) => {}
-                _ if scope == "geometry" && before.as_f64().zip(after.as_f64()).is_some_and(|(x, y)| {
-                    let shown = |n| format(app.lang(), app.settings.units, dimension_unit(key), n);
-                    shown(x) == shown(y)
-                }) => {} // Sub-display precision.
-                _ => missing.push(path),
-            }
+    #[test]
+    fn r3_unknown_losses_and_replacements_share_one_row() {
+        let mut app = preview_fixture(&egui::Context::default());
+        let mut doc = app.doc().document.clone();
+        doc["future_root"] = json!(42);
+        doc["frame"]["geometry"]["future_geometry"] = json!({"part": "brace"});
+        // A future payload may be present even before the app has a label for it.
+        app.doc_mut().document = doc.clone();
+        doc["future_root"] = json!(43);
+        let changes = delta(&app, &app.form().unwrap(), &doc);
+        assert_eq!(changes.frame.len(), 1);
+        assert!(!changes.frame[0].removed);
+        doc["frame"]["geometry"].as_object_mut().unwrap().remove("future_geometry");
+        let losses = delta(&app, &app.form().unwrap(), &doc);
+        assert_eq!(losses.frame.len(), 1);
+        assert!(losses.frame[0].removed);
+        assert_eq!(losses.frame[0].text, "Altri dati del progetto");
+    }
+
+    #[test]
+    fn r3_named_drivetrain_and_construction_losses() {
+        let mut app = preview_fixture(&egui::Context::default());
+        let original = app.doc().document.clone();
+        let mut doc = original.clone();
+        doc["previous_drivetrain"] = json!({"name":"old"});
+        doc["drivetrain_lab"] = json!({"name":"study"});
+        doc["frame"]["geometry"]["joining"] = json!("brazing");
+        doc["frame"]["geometry"]["parts_used"] = json!([{"id":"tube"}]);
+        app.doc_mut().document = doc;
+        let losses = delta(&app, &app.form().unwrap(), &original);
+        for key in ["diagram.special.preview.previousDrive", "drivetrainLab.title", "cmd.joints", "diagram.special.preview.pinnedParts"] {
+            assert!(losses.frame.iter().any(|row| row.removed && row.text == app.lang().t(key)), "{key}");
         }
+        assert!(losses.unlisted.is_empty());
+    }
+
+    #[test]
+    fn r3_retained_marker_accounts_for_settings_outside_launch_fields() {
+        let mut app = preview_fixture(&egui::Context::default());
+        let configuration: Value = serde_json::from_str(include_str!("../../../../../../examples/tandem-two-station-study.json")).unwrap();
+        let marker = app.engine.operation("project.special_frame.apply", json!({
+            "family":"tandem", "variant":"diamond", "configuration":configuration
+        })).unwrap();
+        assert!(app.load(marker, None, "opened", true));
+        app.open_command("special");
+        let mut next = app.doc().document.clone();
+        next["special_frame"]["configuration"]["timing_captain_teeth"] = json!(44);
+        let changes = delta(&app, &app.form().unwrap(), &next);
+        assert!(changes.frame.iter().any(|row| !row.removed && row.text == app.lang().t("diagram.special.preview.markerSettings")));
+        assert!(changes.unlisted.is_empty());
+    }
+
+    #[test]
+    fn r3_only_authored_rear_triangle_changes_need_a_row() {
+        let mut app = preview_fixture(&egui::Context::default());
+        let mut source = app.doc().document.clone();
+        source["frame"]["geometry"]["rear_triangle"] = json!({
+            "dropouts":{"plate_thickness_mm":9,"interface_check":{"width":11}},
+            "clearance":{"width":10}
+        });
+        app.doc_mut().document = source.clone();
+        source["frame"]["geometry"]["rear_triangle"]["clearance"]["width"] = json!(12);
+        source["frame"]["geometry"]["rear_triangle"]["dropouts"]["interface_check"]["width"] = json!(13);
+        assert!(delta(&app, &app.form().unwrap(), &source).frame.is_empty());
+        source["frame"]["geometry"].as_object_mut().unwrap().remove("rear_triangle");
+        let losses = delta(&app, &app.form().unwrap(), &source);
+        assert!(losses.frame.iter().any(|row| row.removed && row.text == app.lang().t("cmd.rear")));
+        assert!(losses.unlisted.is_empty());
     }
 
     #[test]
@@ -433,6 +618,15 @@ mod tests {
         boost = app.engine.operation("project.kinematics.apply", json!({
             "document":boost, "study":crate::kinematics::Preset::Horst.study()
         })).unwrap();
+        let mut pinned = fixture("gravel-drivetrain");
+        pinned["previous_drivetrain"] = json!({"drivetrain":pinned["drivetrain"]});
+        pinned = app.engine.query("project.drivetrain_lab.save", json!({
+            "document":pinned, "study":{"personal_margin_percent":9}
+        })).unwrap()["document"].clone();
+        let fork = serde_json::from_str(include_str!("../../../../../../tests/fixtures/parts/v1/fork-measured.bcpart.json")).unwrap();
+        let pinned = bikecraft_core::parts::apply(
+            &pinned, "fork", &fork, bikecraft_core::parts::Origin::User, &Value::Null, app.engine.resources(),
+        ).unwrap()["document"].clone();
         let mut built = fixture("braced-diamond-study");
         let mut road = app.engine.new_project("road", "en").unwrap();
         road["geometry"]["topology"] = built["topology"].take();
@@ -452,6 +646,14 @@ mod tests {
         road["constraints"]["bb_mode"] = json!("bb_height");
         let mut yoke = app.engine.new_project("road", "en").unwrap();
         yoke["geometry"]["chainstay_layout"] = json!("legacy_yoke");
+        yoke["geometry"]["joining"] = json!({"default":{"method":"tig","gap_mm":0.2}});
+        let mut step = app.engine.new_project("road", "en").unwrap();
+        step["geometry"]["topology"] = json!({"step_through":{"spacing_diameters":1.6,"head_offset_mm":1,"seat_offset_mm":2}});
+        let mut rear = fixture("rear-chain-braced-study");
+        rear["rear_triangle"]["dropouts"]["plate_thickness_mm"] = json!(9);
+        let marker = app.engine.operation("project.special_frame.apply", json!({
+            "family":"tandem", "variant":"diamond", "configuration":fixture("tandem-two-station-study")
+        })).unwrap();
         let mut samples = std::collections::VecDeque::from([
             ("gravel-drivetrain", fixture("gravel-drivetrain")),
             ("gravel-seating", fixture("gravel-seating")),
@@ -462,6 +664,10 @@ mod tests {
             ("built Road", road),
             ("graded Road", graded),
             ("legacy yoke", yoke),
+            ("pinned fork and drivetrain studies", pinned),
+            ("tuned step-through", step),
+            ("authored rear triangle", rear),
+            ("marker Tandem", marker),
         ].map(|(name, document)| (name.to_owned(), document)));
         let mut exercised = std::collections::BTreeSet::new();
         let mut coverage = std::collections::BTreeSet::new();
@@ -488,15 +694,11 @@ mod tests {
                     if exercised.insert((id, variant)) {
                         samples.push_back((format!("converted {id}/{variant}"), candidate.document.clone()));
                     }
-                    let source = &app.doc().document;
                     let delta = delta(&app, &form, &candidate.document);
-                    let mut paths = Vec::new();
-                    if source["frame"].is_object() {
-                        check_changes("root", source, &candidate.document, &delta, &app, &mut paths);
-                    } else {
-                        check_changes("frame", source, engine::frame(&candidate.document), &delta, &app, &mut paths);
+                    if name == "marker Tandem" && id == "tandem" && variant != "diamond" {
+                        assert!(candidate.document["special_frame"].is_object());
                     }
-                    missing.extend(paths.into_iter().map(|path| format!("{name}: {path}")));
+                    missing.extend(delta.unlisted.into_iter().map(|path| format!("{name} → {id}/{variant}: {path}")));
                     coverage.extend(delta.covered);
                 }
                 app.close_panel();
@@ -505,7 +707,8 @@ mod tests {
         assert_eq!(exercised.len(), families().map(|f| f["variants"].as_array().unwrap().len()).sum::<usize>());
         for key in ["root/wheels/front", "root/suspension_kinematics", "frame/constraints", "geometry/chainstay_layout",
             "geometry/seat_sleeve", "geometry/seat_sleeve_lower", "geometry/seat_slot", "geometry/gussets", "geometry/tube_overrides",
-            "geometry/topology/extra_tubes/traverso-diamante", "frame/size_family"] {
+            "geometry/topology/extra_tubes/traverso-diamante", "frame/size_family",
+            "root/previous_drivetrain", "root/drivetrain_lab", "geometry/parts_used", "geometry/rear_triangle"] {
             assert!(coverage.contains(key), "fixture never changed {key}");
         }
         assert!(missing.is_empty(), "{missing:#?}");

@@ -948,6 +948,8 @@ pub(super) struct SpecialDelta {
     summary: String,
     #[cfg(test)]
     covered: std::collections::BTreeSet<String>,
+    #[cfg(test)]
+    unlisted: Vec<String>,
 }
 
 pub(super) struct SpecialRow {
