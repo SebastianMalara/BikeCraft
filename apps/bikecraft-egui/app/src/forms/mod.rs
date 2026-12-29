@@ -1290,7 +1290,7 @@ mod tests {
         let en = make(Lang::En, Units::Millimetres, true);
         assert_eq!(
             localize_refusal_in(&en, &f, None),
-            (None, "Down tube (ZONA12750) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".into())
+            (None, "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".into())
         );
 
         // Without start trim, omit the trim phrase.
@@ -1311,7 +1311,7 @@ mod tests {
         let bare = make(Lang::En, Units::Millimetres, false);
         assert_eq!(
             localize_refusal_in(&bare, &f, None).1,
-            "Down tube (ZONA12750) is too short. Stock is 750 mm. You need at least 762.3 mm including trim."
+            "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim."
         );
 
         // Inches round minimum up to 0.01 in and repeat the unit.

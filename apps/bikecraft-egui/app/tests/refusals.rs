@@ -841,9 +841,9 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
         assert_eq!(panel.draft, draft_before, "{lang:?}: draft");
 
         let expected = match lang {
-            Lang::En => "Down tube (ZONA12750) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".to_owned(),
+            Lang::En => "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. For more stock choices, open Tubes › Tube catalog and change Supplier.".to_owned(),
             Lang::It => "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura. Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore.".to_owned(),
-            Lang::De => "Unterrohr (ZONA12750) ist zu kurz. Verfügbar sind 750 mm. Du brauchst mindestens 762,3 mm einschließlich Beschnitt. Für weitere Rohre öffne Rohre › Rohrkatalog und ändere Hersteller.".to_owned(),
+            Lang::De => "Das Rohr ZONA12750 (Unterrohr) ist zu kurz. Verfügbar sind 750 mm. Du brauchst mindestens 762,3 mm einschließlich Beschnitt. Für weitere Rohre öffne Rohre › Rohrkatalog und ändere Hersteller.".to_owned(),
             _ => unreachable!(),
         };
         assert_eq!(error, expected, "{lang:?}: actual refusal = {error:?}");
@@ -991,7 +991,18 @@ fn stock_short_pair_never_prints_equal_or_non_finite_values() {
     assert_eq!(it.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), Lang::It.t("tube.stockError"));
     assert_eq!(en.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), "Tube stock is too short for this cut");
 
-    // French and Portuguese trim suffixes name the initial trim explicitly.
+    // French and Portuguese trim suffixes name the initial trim explicitly, and all 6 languages lead with article + tube + stock code + (place).
     assert!(Lang::Fr.t("tube.stockShort.withTrim").ends_with("en comptant la recoupe initiale."));
     assert!(Lang::Pt.t("tube.stockShort.withTrim").ends_with("incluindo o corte inicial."));
+    for (lang, prefix) in [
+        (Lang::En, "The tube {stock} ({tube}) is too short."),
+        (Lang::It, "Il tubo {stock} ({tube}) è troppo corto."),
+        (Lang::De, "Das Rohr {stock} ({tube}) ist zu kurz."),
+        (Lang::Es, "El tubo {stock} ({tube}) es demasiado corto."),
+        (Lang::Fr, "Le tube {stock} ({tube}) est trop court."),
+        (Lang::Pt, "O tubo {stock} ({tube}) é demasiado curto."),
+    ] {
+        assert!(lang.t("tube.stockShort.withTrim").starts_with(prefix), "{lang:?} withTrim: {}", lang.t("tube.stockShort.withTrim"));
+        assert!(lang.t("tube.stockShort.noTrim").starts_with(prefix), "{lang:?} noTrim: {}", lang.t("tube.stockShort.noTrim"));
+    }
 }
