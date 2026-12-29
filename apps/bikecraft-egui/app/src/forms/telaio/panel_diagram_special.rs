@@ -349,6 +349,12 @@ pub(in crate::forms) fn draw(app: &BikeCraftApp, ui: &mut egui::Ui, delta: &Spec
     }
 }
 
+#[inline(never)]
+pub(in crate::forms) fn tandem_schematic(app: &BikeCraftApp, ui: &mut egui::Ui, height: f32) {
+    let svg = app.lang().t("diagram.special_tandem.svg");
+    crate::form_ui::form_svg(ui, app.engine.svg_options(), "", svg, height, false);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

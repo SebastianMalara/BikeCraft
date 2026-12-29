@@ -18,6 +18,7 @@ use bikecraft_egui::{
 };
 use egui::Vec2;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use serde_json::{json, Value};
 
 const EXAMPLES: &[&str] = &["albarda-m", "step-through-study", "mixte-rear-stay-study"];
@@ -62,6 +63,20 @@ fn file(a: &mut BikeCraftApp, key: &str) -> (String, Vec<u8>) {
 
 fn error(a: &BikeCraftApp) -> Option<String> {
     a.panel().unwrap().error.clone()
+}
+
+#[test]
+fn piece_f_r2_missing_tube_sheets_are_named_above_the_drawing() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings { lang: Lang::It, ..Settings::default() }, false);
+    let a = state(&mut h);
+    let document = a.engine.operation("project.special_frame.apply", json!({"family":"longtail", "variant":"diamond"})).unwrap();
+    open(a, document);
+    a.open_command("cut_list");
+    a.choose_form_selector("view", "tube_sheets".into());
+    settle(&mut h);
+    let note = h.get_by_label_contains("Scheda di taglio non disponibile per");
+    let preview = h.get_by_role_and_label(egui::Role::Image, Lang::It.t("shop.tubeSheets"));
+    assert!(note.rect().bottom() <= preview.rect().top());
 }
 
 #[test]

@@ -474,7 +474,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let sheet = mode == ParamsMode::Sheet && !split_columns(app, ui, &mut body);
     let special_locked = cmd_id == "special" && crate::forms::telaio::special_locked(app);
     let tube_locked = cmd_id == "add_tube" && app.doc().drawing.scene["constraints"]["frame_locked"] == true;
-    let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| form.fields.is_empty());
+    let tube_loading = cmd_id == "add_tube" && form.as_ref().is_some_and(|form| !form.read_only && form.fields.is_empty());
     let error = app.panel().and_then(|p| p.error.as_deref());
     // One refusal presentation for every panel: the reason shows above the footer, in view
     // whatever the body scrolls to, and the marked field is described by it.
@@ -502,9 +502,19 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let unsaid =
         reason.as_deref().filter(|reason| footer_status.is_none() && !beside_footer(app, ui, rect, (foot, foot_inner), labels, reason));
     let (spare, unsaid) = split_reason(ui, lang, unsaid);
-    if let Some((message, ink)) = footer_status.or(unsaid.map(|reason| (reason, t.text_dim))) {
-        status_strip(ui, &t, &mut body, message, ink);
-    }
+    let special_strip = footer_status.or(unsaid.map(|reason| (reason, t.text_dim))).and_then(|(message, ink)| {
+        let line = summary_row.and_then(|row| {
+            let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, row.width());
+            (text.size().y <= row.height()).then(|| {
+                let area = Rect::from_min_size(pos2(row.left(), row.center().y - text.size().y * 0.5), vec2(row.width(), text.size().y));
+                (area, text, ink)
+            })
+        }).unwrap_or_else(|| status_line(ui, &mut body, message, ink));
+        if special { Some((message.to_owned(), line)) } else {
+            paint_status(ui, &t, message, line);
+            None
+        }
+    });
     let is_primary = cmd_id == "primary";
     let mut child = ui.new_child(
         egui::UiBuilder::new().max_rect(body).layout(egui::Layout::top_down(egui::Align::Min)).sense(Sense::focusable_noninteractive()),
@@ -618,6 +628,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         had_focus,
     );
     card::resize_handles(app, ui, rect, false);
+    if let Some((message, line)) = special_strip.filter(|_| !crate::forms::telaio::special_confirm_ready(app)) {
+        paint_status(ui, &t, &message, line);
+    }
     let mut f = footer_row(ui, foot_inner, foot.height() > panels::FOOTER_HEIGHT);
     if closes {
         // Compatibility keeps its inline header Close, including while collapsed.
@@ -635,8 +648,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
         let button = if special_touch { widgets::touch_button } else { widgets::fitted_button };
         let confirm = button(&mut f, apply_label, widgets::Kind::Primary, enabled);
         if !enabled {
-            let reason = special_status.as_ref().map_or_else(|| crate::forms::telaio::special_calculating(lang), |(message, _)| message.as_str());
-            why_disabled(app, &f, &confirm, reason);
+            if let Some((message, _)) = crate::forms::telaio::special_status(app) {
+                why_disabled(app, &f, &confirm, &message);
+            } else {
+                f.ctx().accesskit_node_builder(confirm.id, |node| node.set_description(crate::forms::telaio::special_calculating(lang)));
+            }
         }
         if confirm.clicked() {
             if app.pending_repair {
@@ -1179,15 +1195,24 @@ fn apply_form_panel(app: &mut BikeCraftApp, form: Option<&crate::forms::Form>) {
 
 /// A line of text at the foot of the body, which gives up its height.
 pub(crate) fn status_strip(ui: &mut Ui, t: &Tokens, body: &mut Rect, message: &str, ink: Color32) {
+    let line = status_line(ui, body, message, ink);
+    paint_status(ui, t, message, line);
+}
+
+fn status_line(ui: &Ui, body: &mut Rect, message: &str, ink: Color32) -> (Rect, std::sync::Arc<egui::Galley>, Color32) {
     let text = ui.painter().layout(message.to_owned(), theme::font(size::FONT_SMALL), ink, body.width());
     let height = text.size().y.min(body.height() * 0.4);
     let status = Rect::from_min_size(pos2(body.left(), body.bottom() - height), vec2(body.width(), height));
+    body.max.y = status.top() - 6.0;
+    (status, text, ink)
+}
+
+fn paint_status(ui: &mut Ui, t: &Tokens, message: &str, (status, text, ink): (Rect, std::sync::Arc<egui::Galley>, Color32)) {
     ui.painter().rect_filled(status, 0.0, t.panel);
     ui.painter().with_clip_rect(status).galley(status.min, text, ink);
     let response = ui.interact(status, refusal_id(), Sense::hover());
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, message));
     response.on_hover_text(message);
-    body.max.y = status.top() - 6.0;
 }
 
 /// A grey button says why: on hover, to assistive technology, and in a short
@@ -2273,7 +2298,13 @@ fn form_diagram(
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
         state: &state_text,
     };
-    let draw = |ui: &mut Ui| diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots);
+    let draw = |ui: &mut Ui| {
+        if id == "special_tandem" && form.read_only {
+            diagram::read_only_tandem(app, ui, height)
+        } else {
+            diagram::show(ui, app.engine.svg_options(), app.lang(), &spec, &slots)
+        }
+    };
     let shown = if grouped {
         ui.push_id(start, draw).inner
     } else if driving || id.starts_with("beam") {
@@ -2816,6 +2847,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     photo_point = crate::forms::compare_door::draw_photo_picker(app, ui, &f.label, svg, *height);
                 }
                 Kind::Svg { svg, height } => {
+                    if f.key == "tube_sheet" {
+                        form_notes(ui, &t, &form.notes);
+                    }
                     let placed =
                         form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, f.key == crate::forms::genera::APPEARANCE_PREVIEW);
                     if f.key == "template" && crate::forms::componenti::deferred::module_here() {
@@ -3066,9 +3100,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     if let Some(pixel) = photo_point {
         crate::forms::compare_door::pick_photo_point(app, pixel);
     }
-    for note in &form.notes {
-        ui.add_space(6.0);
-        ui.label(egui::RichText::new(note).size(size::FONT_SMALL).color(t.text_dim));
+    if form.field("tube_sheet").is_none() {
+        form_notes(ui, &t, &form.notes);
     }
     if gear_grid && dimensions_first {
         if let Some(action) = crate::forms::trasmissione::draw_grid(app, ui) {
@@ -3104,6 +3137,13 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             FormEvent::Apply if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
             FormEvent::Apply => apply_form_panel(app, Some(form)),
         }
+    }
+}
+
+fn form_notes(ui: &mut Ui, t: &Tokens, notes: &[String]) {
+    for note in notes {
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(note).size(size::FONT_SMALL).color(t.text_dim));
     }
 }
 

@@ -99,6 +99,22 @@ fn check_number(app: &BikeCraftApp, row: usize, expected: &Value, tolerance: f64
 }
 
 #[test]
+fn piece_f_r2_tandem_recovery_has_no_letter_instruction() {
+    let mut h = harness(Vec2::new(1440.0, 900.0), Settings::default(), false);
+    let a = h.state_mut().as_mut().unwrap();
+    let tandem = a.engine.operation("project.special_frame.apply", json!({
+        "family":"tandem", "variant":"diamond", "configuration":{"boom_x_mm":755}
+    })).unwrap();
+    assert!(a.load(tandem, None, "opened", true));
+    a.open_command("tandem");
+    settle(&mut h);
+    let a = h.state().as_ref().unwrap();
+    let hint = a.lang().t("letter_hint");
+    assert!(h.query_by_label(a.lang().t("diagram.tandem.openRoad")).is_some());
+    assert!(h.query_by_label(hint).is_none());
+}
+
+#[test]
 fn piece_f_material_tandem_opens_the_study_on_a_separate_road_tab() {
     let mut a = app();
     a.new_from_starter("road");

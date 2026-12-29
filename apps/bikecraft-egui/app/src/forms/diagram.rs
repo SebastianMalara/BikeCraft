@@ -564,6 +564,15 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in: true }
 }
 
+#[inline(never)]
+pub(crate) fn read_only_tandem(app: &BikeCraftApp, ui: &mut Ui, height: f32) -> Shown {
+    let stand_in = ready(ui, app.lang()).is_some();
+    if !stand_in {
+        super::telaio::panel_diagram_special::tandem_schematic(app, ui, height);
+    }
+    Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled: None, stand_in }
+}
+
 /// Keep Size Run’s editor out of startup along with its diagram assets.
 #[inline(never)]
 pub(crate) fn size_run_window(app: &mut BikeCraftApp, body: &mut Ui, ui: &mut Ui, foot: (Rect, Rect, Option<Rect>), inset: f32) {
@@ -742,7 +751,7 @@ pub(super) fn add_tube(c: &Ctx) -> Form {
         panel_diagram::add_tube::form(c)
     } else {
         let read_only = super::telaio::fixed_tube_marker(&c.app.doc().document).is_some();
-        Form { diagram: Some("add_tube"), read_only, ..Form::default() }
+        Form { diagram: (!read_only).then_some("add_tube"), read_only, ..Form::default() }
     }
 }
 
@@ -873,4 +882,36 @@ pub fn miter_quarter_words(lang: Lang) -> [String; 5] {
 #[cfg(not(target_family = "wasm"))]
 pub fn miter_quarter_words_for_joint(lang: Lang, scene: &Value, joint: &str) -> [String; 5] {
     panel_diagram::tubes::quarter_words_for_joint(lang, scene, joint)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn fixed_tubes_have_no_diagram_to_load() {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Default::default(), false);
+        let configuration: Value = serde_json::from_str(include_str!("../../../../../examples/tandem-two-station-study.json")).unwrap();
+        let marker = app.engine.operation("project.special_frame.apply", json!({
+            "family": "tandem", "variant": "diamond", "configuration": configuration,
+        })).unwrap();
+        let road = app.engine.new_project("road", "en").unwrap();
+        assert!(app.load(road, None, "opened", true));
+        app.open_command("add_tube");
+        deferred::MODULE.set(Status::Loading);
+        let ordinary = app.form().unwrap();
+        deferred::MODULE.set(Status::Ready);
+        assert_eq!(ordinary.diagram, Some("add_tube"));
+
+        app.close_panel();
+        assert!(app.load(marker, None, "opened", true));
+        app.open_command("add_tube");
+        deferred::MODULE.set(Status::Loading);
+        let cold = app.form().unwrap();
+        deferred::MODULE.set(Status::Ready);
+        assert!(cold.read_only);
+        assert!(cold.diagram.is_none());
+        assert!(!app.form().unwrap().notes.is_empty());
+    }
 }

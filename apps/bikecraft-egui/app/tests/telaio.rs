@@ -557,6 +557,41 @@ fn piece_f_r2_invalid_conversion_keeps_its_caption() {
 }
 
 #[test]
+fn piece_f_r2_calculating_does_not_leave_a_toast() {
+    let mut h = with_sample();
+    app(&mut h).open_command("special");
+    app(&mut h).form_select("family", "tandem".into());
+    settle(&mut h);
+    set(app(&mut h), "cfg.boom_x_mm", "765");
+    h.input_mut().time = Some(1.0);
+    h.step();
+    let button = h.get_by_label("Conferma conversione").rect().center();
+    for pressed in [true, false] {
+        h.event(egui::Event::PointerButton { pos: button, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        h.step();
+    }
+    h.input_mut().time = Some(1.31);
+    settle(&mut h);
+    assert!(h.query_by_label("Cosa cambia").is_some());
+    assert!(!app(&mut h).toasts.iter().any(|toast| toast.text.contains("Calcolo dell")));
+}
+
+#[test]
+fn piece_f_r2_fixed_tubes_show_no_loading() {
+    let mut h = with_sample();
+    let a = app(&mut h);
+    let config: Value = serde_json::from_str(include_str!("../../../../examples/tandem-two-station-study.json")).unwrap();
+    let marker = a.engine.operation("project.special_frame.apply", json!({
+        "family":"tandem", "variant":"diamond", "configuration":config
+    })).unwrap();
+    assert!(a.load(marker, None, "opened", true));
+    a.open_command("add_tube");
+    settle(&mut h);
+    assert!(h.query_by_label_contains("tubi fissi").is_some());
+    assert!(h.query_by_label("Caricamento dello schema…").is_none());
+}
+
+#[test]
 fn piece_f_r2_construction_losses_are_named() {
     let mut h = harness();
     assert!(app(&mut h).load(serde_json::from_str(include_str!("../../../../examples/advanced-tubing.json")).unwrap(), None, "opened", true));
