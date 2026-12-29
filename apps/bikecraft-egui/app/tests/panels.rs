@@ -459,6 +459,10 @@ fn round3_special_refusal_reveals_the_required_field() {
         let field = a.panel().unwrap().draft_keys.iter().position(|key| key == "cfg.deck_length_mm").unwrap();
         let before = a.doc().document.clone();
         a.panel_mut().unwrap().draft[field].clear();
+        h.step();
+        h.input_mut().time = Some(h.ctx.input(|input| input.time) + 0.301);
+        h.step();
+        let a = app(&mut h);
         assert!(!if size.x < 500.0 { a.finish_panel() } else { a.apply_panel() });
         settle(&mut h);
         assert_eq!(app(&mut h).doc().document, before);

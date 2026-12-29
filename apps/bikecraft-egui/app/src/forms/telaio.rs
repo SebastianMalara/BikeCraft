@@ -15,6 +15,8 @@ use crate::engine::{self, Engine, REFERENCE_FIELDS};
 use crate::forms::{format, unit_text};
 use crate::i18n::Lang;
 
+pub(super) mod panel_diagram_special;
+
 pub const PANELS: &[Panel] = &[
     Panel { cmd: "rear", frame_lock: true, build: rear, apply: apply_fields, instant: rear_instant, action: no_action },
     Panel { cmd: "references", frame_lock: false, build: references, apply: apply_none, instant: no_instant, action: no_action },
@@ -884,17 +886,22 @@ pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
     if !app.panel_pending() {
         return true;
     }
-    let p = app.panel().unwrap();
-    let Some(form) = app.form() else { return false };
-    if form.fields.len() != p.draft.len() {
-        app.reset_draft();
-        return false;
+    if special_locked(app) {
+        return app.refuse_panel(None, app.lang().t("special.catalog.locked").into());
     }
-    let draft =
-        Draft { app, cmd: "special", form: &form, draft: &p.draft, sel: &p.sel, edits: Vec::new(), error_field: Default::default() };
-    match special_result(&draft) {
-        Ok(Some((next, summary, dropped, headset_dropped))) => {
-            app.commit_special(next, &summary, dropped, headset_dropped);
+    if !special_preview(app).is_some_and(|preview| preview.drawn) {
+        return app.refuse_panel(None, special_review(app.lang()).into());
+    }
+    let preview = special_preview(app).unwrap();
+    if let Err(error) = &preview.result {
+        let (field, error) = (preview.field, error.clone());
+        app.engine.put_back(&preview.failure);
+        return app.refuse_panel(field, error);
+    }
+    let preview = app.panel_mut().unwrap().special_preview.take().unwrap();
+    match preview.result {
+        Ok(Some(candidate)) => {
+            app.commit_special(candidate.document, &candidate.summary, candidate.dropped, candidate.headset_dropped);
             true
         }
         Ok(None) => {
@@ -903,78 +910,197 @@ pub(crate) fn apply_special_panel(app: &mut BikeCraftApp) -> bool {
             true
         }
         Err(error) => {
-            if draft.error_field.get().is_some() && app.engine.failure(error.clone()).core.is_none() {
-                app.engine.boxed(&error);
-            }
-            let field =
-                draft.error_field.get().or_else(|| p.draft.iter().zip(&p.draft_base).position(|(text, base)| text.trim() != base.trim()));
-            app.refuse_panel(field, error)
+            unreachable!("{error}")
         }
     }
 }
 
-fn special_result(d: &Draft) -> Result<Option<(Value, String, bool, bool)>, String> {
-    let app = d.app;
+pub(super) struct SpecialCandidate {
+    document: Value,
+    summary: String,
+    dropped: bool,
+    headset_dropped: bool,
+}
+
+#[derive(Default)]
+pub(super) struct SpecialDelta {
+    conversion: bool,
+    parts: Vec<String>,
+    frame: Vec<String>,
+    dimensions: Vec<String>,
+}
+
+pub(crate) struct SpecialPreview {
+    key: egui::Id,
+    drawn: bool,
+    result: Result<Option<SpecialCandidate>, String>,
+    field: Option<usize>,
+    failure: Option<engine::Fail>,
+    delta: SpecialDelta,
+}
+
+pub(crate) struct SpecialSchedule {
+    key: egui::Id,
+    numbers: egui::Id,
+    choices: egui::Id,
+    first_frame: u64,
+    deadline: f64,
+}
+
+pub(crate) fn special_calculating(lang: Lang) -> &'static str {
+    super::studi::study_text(lang, "diagram.special.preview.calculating", "diagram.loading")
+}
+
+pub(crate) fn special_review(lang: Lang) -> &'static str {
+    super::studi::study_text(lang, "diagram.special.preview.review", "diagram.loading")
+}
+
+fn special_key(app: &BikeCraftApp) -> Option<egui::Id> {
+    let p = app.panel().filter(|p| p.cmd == "special")?;
+    let doc = app.doc();
+    Some(egui::Id::NULL.with((
+        doc.id, p.opened, doc.history.revision(), app.generation, app.lang(), app.settings.units, crate::i18n::revision(),
+        special_locked(app), &p.sel, &p.draft_keys, &p.draft,
+    )))
+}
+
+fn special_preview(app: &BikeCraftApp) -> Option<&SpecialPreview> {
+    let preview = app.panel()?.special_preview.as_deref()?;
+    (special_key(app) == Some(preview.key)).then_some(preview)
+}
+
+pub(crate) fn update_special_preview(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
+    if !app.panel_pending() {
+        let panel = app.panel_mut().unwrap();
+        panel.special_preview = None;
+        panel.special_schedule = None;
+        panel.special_flush = false;
+        return;
+    }
+    let key = special_key(app).unwrap();
+    let panel = app.panel_mut().unwrap();
+    let flush = std::mem::take(&mut panel.special_flush);
+    if panel.special_preview.as_ref().is_some_and(|preview| preview.key == key) {
+        draw_special_preview(app, ui);
+        return;
+    }
+    panel.special_preview = None;
+    let time = ui.input(|input| input.time);
+    let frame = ui.ctx().cumulative_frame_nr();
+    let mut numbers = egui::Id::NULL;
+    let mut choices = egui::Id::NULL.with(&panel.sel);
+    for ((field, value), base) in panel.draft_keys.iter().zip(&panel.draft).zip(&panel.draft_base) {
+        if field.starts_with("cfg.") && value.trim() != base.trim() {
+            numbers = numbers.with((field, value));
+        } else if field == "variant" {
+            choices = choices.with(value);
+        }
+    }
+    let schedule = panel.special_schedule.get_or_insert(SpecialSchedule {
+        key: egui::Id::NULL, numbers: egui::Id::NULL, choices, first_frame: frame, deadline: time,
+    });
+    let picked = schedule.choices != choices || schedule.key == egui::Id::NULL && numbers == egui::Id::NULL;
+    if schedule.key != key {
+        ui.ctx().request_repaint();
+        let typed = !picked && schedule.numbers != numbers;
+        *schedule = SpecialSchedule {
+            key, numbers, choices, first_frame: frame,
+            deadline: if typed { time + 0.3 } else { time },
+        };
+    }
+    if flush && !picked {
+        schedule.deadline = time;
+        schedule.first_frame = frame.saturating_sub(1);
+    }
+    let delay = schedule.deadline - time;
+    if delay > 0.0 {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(delay));
+        return;
+    }
+    if schedule.first_frame == frame {
+        ui.ctx().request_repaint();
+        return;
+    }
+    if !super::diagram::special_ready(app.lang()) {
+        return;
+    }
+    let Some(form) = app.form() else { return };
+    prepare_special_preview(app, &form, key);
+    draw_special_preview(app, ui);
+    ui.ctx().request_repaint();
+}
+
+fn prepare_special_preview(app: &mut BikeCraftApp, form: &Form, key: egui::Id) {
+    let p = app.panel().unwrap();
+    let draft = Draft {
+        app, cmd: "special", form, draft: &p.draft, sel: &p.sel, edits: Vec::new(), error_field: Default::default(),
+    };
+    let result = if p.draft_keys.len() == form.fields.len()
+        && p.draft.len() == form.fields.len()
+        && p.draft_keys.iter().zip(&form.fields).all(|(key, field)| *key == field.key)
+    {
+        let Some(result) = super::diagram::special_result(&draft) else { return };
+        result
+    } else {
+        Err(special_review(app.lang()).into())
+    };
+    if let Err(error) = &result {
+        if draft.error_field.get().is_some() && app.engine.failure(error.clone()).core.is_none() {
+            app.engine.boxed(error);
+        }
+    }
+    let failure = app.engine.taken(&result);
+    let field = draft.error_field.get()
+        .or_else(|| p.draft.iter().zip(&p.draft_base).position(|(text, base)| text.trim() != base.trim()));
+    let delta = result.as_ref().ok().and_then(Option::as_ref)
+        .and_then(|candidate| super::diagram::special_delta(app, form, &candidate.document)).unwrap_or_default();
+    app.panel_mut().unwrap().special_preview = Some(Box::new(SpecialPreview {
+        key, drawn: false, result, field, failure, delta,
+    }));
+}
+
+pub(crate) fn special_caption(app: &BikeCraftApp) -> &'static str {
+    let lang = app.lang();
+    if special_preview(app).is_none_or(|p| p.delta.conversion) {
+        super::studi::study_text(lang, "diagram.special.preview.confirm", "apply")
+    } else {
+        super::studi::study_text(lang, "diagram.special.preview.apply", "apply")
+    }
+}
+
+pub(crate) fn special_confirm_ready(app: &BikeCraftApp) -> bool {
+    special_preview(app).is_some_and(|p| p.drawn && matches!(p.result, Ok(Some(_)))) && !special_locked(app)
+}
+
+pub(crate) fn special_status(app: &BikeCraftApp) -> Option<(String, egui::Color32)> {
     let lang = app.lang();
     if special_locked(app) {
-        return Err(lang.t("special.catalog.locked").into());
+        return Some((lang.t("special.catalog.locked").into(), app.tokens.error));
     }
-    let source = &app.doc().document;
-    let (active, active_variant, config) = current_special(source);
-    let family = d.sel.get("family").map_or(active, String::as_str);
-    let fam = family_def(family).ok_or_else(|| lang.t("special.choose").to_string())?;
-    let variant = d.text("variant").unwrap_or_default();
-    let mut configuration =
-        if family == "longtail" && active == family { config.as_object().cloned().unwrap_or_default() } else { Map::new() };
-    for field in fam["launch_fields"].as_array().into_iter().flatten() {
-        let key = field["key"].as_str().unwrap_or("");
-        let range = (field["min"].as_f64().unwrap_or(f64::MIN), field["max"].as_f64().unwrap_or(f64::MAX));
-        let exact = config[key].as_f64().filter(|_| active == family).or(field["default"].as_f64());
-        configuration.insert(key.into(), json!(read_number(d, &format!("cfg.{key}"), exact, range)?));
-    }
-    if let Some(presets) = fam["cargo_presets"].as_array().filter(|a| !a.is_empty()) {
-        let inputs = cargo_inputs(presets, d.sel, active == family, &config);
-        for (key, range) in cargo_bounds(family) {
-            configuration.insert(key.into(), json!(read_number(d, &format!("cfg.{key}"), inputs[key].as_f64(), range)?));
+    let preview = special_preview(app)?;
+    match &preview.result {
+        Err(error) => {
+            let failure = preview.failure.as_ref()?;
+            let message = app.worded(Some(failure)).1.unwrap_or_else(|| error.clone());
+            Some((message, app.tokens.error))
         }
-    }
-    if family == active && variant == active_variant && configuration.iter().all(|(key, value)| value.as_f64() == config[key].as_f64()) {
-        return Ok(None);
-    }
-    let mut payload = json!({"document": source, "family": family, "variant": variant, "change_type": true});
-    if !configuration.is_empty() {
-        payload["configuration"] = Value::Object(configuration);
-    }
-    let result = app.engine.query("project.special_frame.apply", payload).map_err(|e| {
-        if e.contains("behind the rear axle") {
-            lang.t("longtail.error.deckBehind").into()
-        } else {
-            e
+        Ok(None) if lang.has("diagram.special.preview.noChange") => {
+            Some((lang.t("diagram.special.preview.noChange").into(), app.tokens.text_dim))
         }
-    })?;
-    let mut next = result["document"].clone();
-    if active != family && generated_frame_name(app, source, active) {
-        let path = if next["frame"].is_object() { &mut next["frame"] } else { &mut next };
-        path["geometry"]["name"] = json!(lang.t(fam["label_key"].as_str().unwrap_or_default()));
-        path["evidence"]["name"] = engine::frame(source)["evidence"]["name"].clone();
+        Ok(_) => None,
     }
-    let next = app.engine.settle(&next)?;
-    let (family, variant, _) = current_special(&next);
-    let label = family_def(family).and_then(|f| f["label_key"].as_str()).map_or(family, |k| lang.t(k));
-    let summary = format!("{label} ({})", variant_label(lang, variant));
-    let removed_wheel =
-        ["front", "rear"].into_iter().any(|side| !source["wheels"][side].is_null() && source["wheels"][side] != next["wheels"][side]);
-    let dropped = source["assembly_version"].is_number()
-        && (removed_wheel
-            || result["reset"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .any(|key| key.as_str().is_some_and(|key| source.get(key).is_some_and(|part| !part.is_null()) && next[key].is_null())));
-    // D12: a conversion that drops the saved headset standard must say so,
-    // on frame-only documents too (the parts notice above needs an assembly).
-    let headset_dropped = result["reset"].as_array().into_iter().flatten().any(|key| key.as_str() == Some("headset_standard"));
-    Ok(Some((next, summary, dropped, headset_dropped)))
+}
+
+fn draw_special_preview(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
+    let Some(preview) = special_preview(app) else {
+        return;
+    };
+    if matches!(preview.result, Ok(Some(_))) && !super::diagram::draw_special(app, ui, &preview.delta) {
+        return;
+    }
+    if !ui.ctx().will_discard() {
+        app.panel_mut().unwrap().special_preview.as_mut().unwrap().drawn = true;
+    }
 }
 
 /// Starter titles carry assumed-name provenance. Imported and explicitly named

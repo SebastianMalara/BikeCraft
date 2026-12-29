@@ -147,7 +147,9 @@ fn inline_drawing(kind: &Kind) -> bool {
 /// fields: take its column off `body`, for [`widgets::beside_fields`].
 fn split_columns(app: &BikeCraftApp, ui: &Ui, body: &mut Rect) -> bool {
     const FIELDS: f32 = 284.0;
-    let column = app.probe.layout.filter(|l| l.params_columns).map(|_| {
+    let columns = app.probe.layout.is_some_and(|l| l.params_columns)
+        || app.panel().is_some_and(|p| p.cmd == "special" && body.width() >= 560.0);
+    let column = columns.then(|| {
         let split = (body.right() - FIELDS).min(body.left() + 282.0);
         let left = Rect::from_min_max(body.min, pos2(split - 12.0, body.bottom()));
         body.min.x = split;
@@ -373,6 +375,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     widgets::paint_card(ui, rect, &t);
     ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
     let collapsed = mode == ParamsMode::Collapsed;
+    let special = cmd_id == "special";
+    let special_dirty = special && app.typed_panel_pending_in(form.as_ref());
+    let special_ready = special && crate::forms::telaio::special_confirm_ready(app);
     // Footer, always visible. Balance horizontal padding (left + right = 24 pt) against
     // viewport edge proximity so 24 pt resize handles never overlap body or footer buttons.
     let pads @ (left_pad, right_pad) = card::side_pads(app.probe.layout, rect, mode == ParamsMode::Sheet);
@@ -386,11 +391,21 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                     .panel()
                     .is_some_and(|p| diagram::cockpit_headset_mode(app, form, &p.draft, &p.sel) == crate::forms::HeadsetMode::Catalogue)
         });
-    let apply_label = lang.t(if shis_reapply && !apply { "catalogPreset.apply" } else { "apply" });
+    let apply_label = if special {
+        crate::forms::telaio::special_caption(app)
+    } else {
+        lang.t(if shis_reapply && !apply { "catalogPreset.apply" } else { "apply" })
+    };
     // Nothing to edit (a result table, a list of checks): one Close button.
-    let closes = !app.pending_repair && !apply && (matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only));
+    let closes = if special {
+        !special_dirty && !app.pending_repair
+    } else {
+        !app.pending_repair && !apply && (matches!(cmd_id, "add_dim" | "add_note") || form.as_ref().is_some_and(|f| f.read_only))
+    };
+    let special_touch = special && !closes && mode == ParamsMode::Sheet;
     let labels: &[&str] = match cmd_id {
         _ if closes => &[lang.t("common.close")],
+        "special" => &[apply_label, lang.t("cancel")],
         "add_tube" if !app.pending_repair && !apply => &[lang.t("done"), lang.t("cancel")],
         _ => &[lang.t(done_label), apply_label, lang.t("cancel")],
     };
@@ -399,7 +414,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let (foot, foot_inner, recovery) = if collapsed || bare {
         (Rect::from_min_max(rect.left_bottom(), rect.max), rect, None)
     } else {
-        footer_rows(app, ui, rect, pads, labels)
+        footer_rows_with_height(app, ui, rect, pads, labels, if special_touch { size::BENCH_HEIGHT } else { size::CONTROL_HEIGHT })
     };
     header_beside(ui, &t, rect, foot_inner, icon, title);
 
@@ -448,17 +463,20 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     // whatever the body scrolls to, and the marked field is described by it.
     // A field's own error already stands beside that field.
     let error = error.filter(|e| !form.iter().any(|form| form.fields.iter().any(|f| f.error.as_deref() == Some(e))));
+    let special_status = special.then(|| crate::forms::telaio::special_status(app)).flatten();
     let footer_status = match cmd_id {
+        "special" => special_status.as_ref().map(|(message, ink)| (message.as_str(), *ink))
+            .or_else(|| (special_dirty && !crate::forms::telaio::special_confirm_ready(app))
+                .then(|| (crate::forms::telaio::special_calculating(lang), t.text_dim)))
+            .or_else(|| app.pending_repair.then(|| (crate::forms::telaio::special_review(lang), t.text_dim))),
         _ if app.pending_repair && error.is_none() => Some((lang.t("pending_title"), t.text_dim)),
-        "special" if special_locked => Some((lang.t("special.catalog.locked"), t.error)),
-        "special" => Some(error.map_or((lang.t("special.replace"), t.text_dim), |message| (message, t.error))),
         _ => error.map(|message| (message, t.error)),
     };
     // E2: a disabled action says why, visibly, beside it. An error, the special
     // lock and the extra tube lock already say it on screen.
     let blocked = crate::forms::componenti::cockpit_blocked(app);
     let disabled = if cmd_id == "add_tube" && !apply { tube_loading } else { !closes && !(apply || shis_reapply && !blocked) };
-    let reason = (disabled && footer_status.is_none() && !tube_locked && !crate::forms::componenti::deferred::parked(app))
+    let reason = (!special && disabled && footer_status.is_none() && !tube_locked && !crate::forms::componenti::deferred::parked(app))
         .then(|| disabled_apply_reason(app, form.as_ref(), blocked, tube_locked, tube_loading, special_locked))
         .flatten();
     if let (Some(reason), Some(form)) = (&reason, &mut form) {
@@ -507,7 +525,7 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     } else {
         card::focus_on_open(app, &child, &child.response());
     }
-    let crowded = pinned_scrolls(&child, opened);
+    let crowded = special && sheet || pinned_scrolls(&child, opened);
     let mut drawing =
         form.as_ref().filter(|_| !crowded).and_then(|form| pinned_drawing(app, &mut child, form, opened, body.height(), sheet));
     if !crowded && (sheet || short_of_height(app, rect)) {
@@ -541,6 +559,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                     drawing = pinned_drawing(app, ui, form, opened, body.height(), sheet);
                 }
                 form_panel(app, ui, form, sheet, drawing);
+                if special {
+                    crate::forms::telaio::update_special_preview(app, ui);
+                }
                 // On a phone stay-plan sheet the pinned schematic leaves a very short
                 // scroll viewport; egui's focus scroll aligns against min_rect() rather
                 // than the clip rect, so the last control (Aggiungi piega) can stop just
@@ -590,6 +611,33 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     }
     if crate::forms::componenti::deferred::parked(app) {
         stop_button(app, &mut f);
+        return;
+    }
+    if special {
+        let enabled = special_ready && crate::forms::telaio::special_confirm_ready(app);
+        let confirm = if special_touch {
+            let width = footer_label_width(&f, apply_label, t.text).min(f.max_rect().width());
+            f.allocate_ui(vec2(width, size::BENCH_HEIGHT), |ui| widgets::bench_button(ui, apply_label, enabled)).inner
+        } else {
+            widgets::button(&mut f, apply_label, widgets::Kind::Primary, enabled)
+        };
+        if !enabled {
+            let reason = special_status.as_ref().map_or_else(|| crate::forms::telaio::special_calculating(lang), |(message, _)| message.as_str());
+            why_disabled(app, &f, &confirm, reason);
+        }
+        if confirm.clicked() {
+            if app.pending_repair {
+                app.answer_pending(Some(true));
+            } else {
+                app.apply_panel();
+            }
+            return;
+        }
+        if widgets::button(&mut f, lang.t("cancel"), widgets::Kind::Quiet, true).clicked() {
+            app.close_panel();
+            return;
+        }
+        pending_stay(app, &mut f, recovery);
         return;
     }
     let pending = apply || shis_reapply;
@@ -1006,10 +1054,21 @@ pub(crate) fn footer_rows(
     app: &BikeCraftApp,
     ui: &Ui,
     rect: Rect,
-    (left, right): (f32, f32),
+    pads: (f32, f32),
     labels: &[&str],
 ) -> (Rect, Rect, Option<Rect>) {
-    if short_screen(ui.ctx()) || crowded_check(app, ui.ctx()) {
+    footer_rows_with_height(app, ui, rect, pads, labels, size::CONTROL_HEIGHT)
+}
+
+fn footer_rows_with_height(
+    app: &BikeCraftApp,
+    ui: &Ui,
+    rect: Rect,
+    (left, right): (f32, f32),
+    labels: &[&str],
+    button_height: f32,
+) -> (Rect, Rect, Option<Rect>) {
+    if button_height == size::CONTROL_HEIGHT && (short_screen(ui.ctx()) || crowded_check(app, ui.ctx())) {
         // Height is what a phone on its side lacks: the buttons go beside the title when they fit.
         let stay = app.pending_repair.then(|| app.lang().t("panel.stay"));
         let used: f32 = labels.iter().copied().chain(stay).map(|l| footer_label_width(ui, l, app.tokens.text) + FOOTER_GAP).sum();
@@ -1025,10 +1084,11 @@ pub(crate) fn footer_rows(
             return (Rect::from_min_max(rect.left_bottom(), rect.max), row, None);
         }
     }
-    let mut foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - panels::FOOTER_HEIGHT), rect.max);
+    let height = panels::FOOTER_HEIGHT + button_height - size::CONTROL_HEIGHT;
+    let mut foot = Rect::from_min_max(pos2(rect.left(), rect.bottom() - height), rect.max);
     let mut row = Rect::from_min_max(foot.min + vec2(left, 10.0), foot.max - vec2(right, 10.0));
     // Buttons that do not fit side by side take more rows ([`footer_row`] wraps them).
-    let extra = size::CONTROL_HEIGHT + FOOTER_GAP;
+    let extra = button_height + FOOTER_GAP;
     let mut used = 0.0;
     for label in labels {
         let width = footer_label_width(ui, label, app.tokens.text);
@@ -1039,7 +1099,7 @@ pub(crate) fn footer_rows(
         }
         if width > row.width() {
             // A single long label wraps inside its button.
-            let taller = widgets::button_size(ui, label, Some(row.width())).y - size::CONTROL_HEIGHT;
+            let taller = (widgets::button_size(ui, label, Some(row.width())).y - button_height).max(0.0);
             foot.min.y -= taller;
             row.min.y -= taller;
         }
@@ -1397,6 +1457,7 @@ enum FormEvent {
     Action(String),
     Apply,
     Preview,
+    SpecialFlush,
 }
 
 /// Keep the thumbnail above the scrolling fields at every card height.
@@ -2466,7 +2527,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                             n.set_description(lang.f("field_invalid", &[("field", &f.label), ("text", text.trim())]));
                         });
                     }
-                    if out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                    if app.panel().is_some_and(|p| p.cmd == "special") && (out.committed || out.focused && enter) {
+                        events.push(FormEvent::SpecialFlush);
+                    } else if out.committed && enter {
                         if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
                             events.push(FormEvent::Preview);
                         } else {
@@ -2992,6 +3056,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             FormEvent::Preview => {
                 crate::workspace::plan_door::preview_stay_numeric(app);
             }
+            FormEvent::SpecialFlush => {
+                if let Some(panel) = app.panel_mut().filter(|p| p.cmd == "special") {
+                    panel.special_flush = true;
+                }
+            }
+            FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "special") => {}
             FormEvent::Apply if !app.pending_repair && app.panel().is_some_and(|p| p.cmd == "add_tube") => {
                 if app.apply_panel() {
                     crate::workspace::close_add_tube(app, ui.ctx());

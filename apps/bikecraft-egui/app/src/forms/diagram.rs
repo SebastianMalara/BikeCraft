@@ -46,6 +46,29 @@ use crate::i18n::Lang;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+pub(super) fn special_ready(lang: Lang) -> bool {
+    deferred::status_for(lang) == Status::Ready
+}
+
+#[inline(never)]
+pub(super) fn special_result(draft: &Draft) -> Option<Result<Option<super::telaio::SpecialCandidate>, String>> {
+    special_ready(draft.app.lang()).then(|| super::telaio::panel_diagram_special::result(draft))
+}
+
+#[inline(never)]
+pub(super) fn special_delta(app: &BikeCraftApp, form: &Form, next: &Value) -> Option<super::telaio::SpecialDelta> {
+    special_ready(app.lang()).then(|| super::telaio::panel_diagram_special::delta(app, form, next))
+}
+
+#[inline(never)]
+pub(super) fn draw_special(app: &BikeCraftApp, ui: &mut Ui, delta: &super::telaio::SpecialDelta) -> bool {
+    if !special_ready(app.lang()) {
+        return false;
+    }
+    super::telaio::panel_diagram_special::draw(app, ui, delta);
+    true
+}
+
 /// Localized `Nuova` heading for the row identified by the lazy stay editor.
 /// Until its module and active-language text are ready, the ordinary B label stays.
 #[inline(never)]
