@@ -2107,3 +2107,98 @@ fn hidden_measured_draft_obeys_cancel_discard_and_apply() {
         assert_eq!(a.doc().history.current(), project_step);
     }
 }
+
+#[test]
+fn tube_chooser_collapses_closed_label_at_390_and_uses_inches_for_my_tubes() {
+    use bikecraft_egui::settings::Units;
+    use egui_kittest::kittest::{NodeT, Queryable};
+
+    let part = fixture("tube-datasheet.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+    let digest = bikecraft_core::parts::digest(&part).unwrap();
+    let pin_key = format!("user:{id}@{digest}");
+    // Keep tube_summary in mm elsewhere.
+    assert!(my_parts::tube_summary(&part).contains("700 mm"), "{}", my_parts::tube_summary(&part));
+
+    // Library choice in inches shows 27.56 in (not 700 mm).
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, units: Units::Inches, ..Settings::default() }, false);
+    a.store = Box::new(Memory::default());
+    assert!(a.load(example("albarda-m"), None, "opened", true));
+    a.store.set(KEY, &stored(std::slice::from_ref(&part))).unwrap();
+    a.open_command("tube_catalog");
+    choose(&mut a, "down_tube.supplier", "mine");
+    let Kind::Choice(options) = &field(&a, "down_tube").kind else { panic!("down_tube choice") };
+    let mine_label = options.iter().find(|(v, _)| v == &format!("mine:{id}")).map(|(_, l)| l.clone()).expect("mine option");
+    assert!(mine_label.contains("27.56 in") && !mine_label.contains("700 mm"), "mine label in inches: {mine_label}");
+
+    // At 390 px wide in inches, closed combobox collapses to code + stock length; open list shows full text.
+    let mut doc = example("albarda-m");
+    doc["down_tube"] = json!({"code": pin_key, "trim_start": 0.0, "reverse": false, "revision": 1});
+    doc["parts_used"] = json!({pin_key.clone(): {"origin": "user", "part": part}});
+    let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).build_ui_state(
+        |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| {
+                BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, units: Units::Inches, ..Settings::default() }, false)
+            });
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.store = Box::new(Memory::default());
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("tube_catalog");
+    }
+    for _ in 0..4 {
+        h.step();
+    }
+    let combo_text = |n: &egui_kittest::Node<'_>| {
+        let node = n.accesskit_node();
+        node.value().or_else(|| node.label()).unwrap_or_default()
+    };
+    let closed_pin = format!("user:{id} · 27.56 in");
+    let combos: Vec<String> = h.query_all_by_role(egui::Role::ComboBox).map(|n| combo_text(&n)).collect();
+    let combo = h
+        .query_all_by_role(egui::Role::ComboBox)
+        .find(|n| combo_text(n).contains("user:"))
+        .unwrap_or_else(|| panic!("pinned tube combobox missing in {combos:?}"));
+    let closed_text = combo_text(&combo);
+    assert_eq!(closed_text, closed_pin, "closed pinned choice at 390px: {closed_text:?}");
+
+    // Switch to library option in inches and check closed text collapses to name + stock length while open list keeps full.
+    let lib_closed = {
+        let a = h.state_mut().as_mut().unwrap();
+        a.store.set(KEY, &stored(&[fixture("tube-datasheet.bcpart.json")])).unwrap();
+        choose(a, "down_tube.supplier", "mine");
+        typ(a, "down_tube", &format!("mine:{id}"));
+        let name = my_parts::name(&fixture("tube-datasheet.bcpart.json"));
+        format!("{name} · 27.56 in")
+    };
+    for _ in 0..4 {
+        h.step();
+    }
+    let full_mine = {
+        let a = h.state_mut().as_mut().unwrap();
+        let Kind::Choice(opts) = &field(a, "down_tube").kind else { panic!("down_tube choice") };
+        opts.iter().find(|(v, _)| v == &format!("mine:{id}")).unwrap().1.clone()
+    };
+    let combos: Vec<String> = h.query_all_by_role(egui::Role::ComboBox).map(|n| combo_text(&n)).collect();
+    let lib_combo = h
+        .query_all_by_role(egui::Role::ComboBox)
+        .find(|n| combo_text(n).contains("27.56 in"))
+        .unwrap_or_else(|| panic!("library tube combobox missing in {combos:?}"));
+    assert_eq!(combo_text(&lib_combo), lib_closed, "closed library choice at 390px");
+    lib_combo.focus();
+    h.key_press(egui::Key::Enter);
+    for _ in 0..4 {
+        h.step();
+    }
+    let found = h.query_all_by(|n| n.label().as_deref() == Some(full_mine.as_str()) || n.value().as_deref() == Some(full_mine.as_str())).next().is_some();
+    assert!(
+        found,
+        "open dropdown must keep full label: {full_mine:?}; expanded={:?}",
+        h.query_all_by_role(egui::Role::ComboBox).find(|n| combo_text(n).contains("27.56 in")).map(|n| n.accesskit_node().data().is_expanded()),
+    );
+}

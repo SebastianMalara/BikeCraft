@@ -246,7 +246,15 @@ pub fn my_tubes(c: &Ctx) -> Vec<(String, String)> {
         .filter_map(|p| {
             let id = parts::part_id(p)?;
             let rev = p["revision"].to_string();
-            Some((format!("mine:{id}"), format!("{} · {} · {}", name(p), tube_summary(p), c.lang.f("parts.rev", &[("revision", &rev)]))))
+            let r = &p["record"];
+            let mut walls: Vec<String> = r["thickness"].as_array().into_iter().flatten().map(|w| w.as_f64().map_or("?".into(), num)).collect();
+            walls.dedup();
+            let dims = format!("Ø{} × {}", r["od"].as_f64().map_or("?".into(), num), walls.join("/"));
+            let length = r["length"].as_f64().filter(|v| v.is_finite() && *v > 0.0).map(|v| c.mm(Some(v))).unwrap_or_else(|| "? mm".into());
+            Some((
+                format!("mine:{id}"),
+                format!("{} · {dims} · {length} · {}", name(p), c.lang.f("parts.rev", &[("revision", &rev)])),
+            ))
         })
         .collect()
 }

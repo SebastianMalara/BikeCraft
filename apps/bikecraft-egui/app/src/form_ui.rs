@@ -2668,10 +2668,22 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     let mut show_combo = |ui: &mut Ui, label: Id| {
                         // The chosen text wraps in the box; the list is as wide as its longest option.
                         let full = options.iter().find(|(v, _)| *v == chosen).map_or(chosen.clone(), |(_, l)| l.clone());
-                        let combo = egui::ComboBox::from_id_salt(id).selected_text(full).width(ui.available_width() - 2.0).wrap();
+                        let panel = app.panel().map(|p| p.cmd).unwrap_or("");
+                        let combo_w = ui.available_width() - 2.0;
+                        let selected = if panel == "tube_catalog" && matches!(f.key.as_str(), "top_tube" | "down_tube") {
+                            let font = egui::TextStyle::Button.resolve(ui.style());
+                            let full_w = ui.painter().layout_no_wrap(full.clone(), font, t.text).size().x;
+                            if full_w > (combo_w - 28.0).max(0.0) {
+                                crate::forms::tubi::closed_tube_label(&full)
+                            } else {
+                                full
+                            }
+                        } else {
+                            full
+                        };
+                        let combo = egui::ComboBox::from_id_salt(id).selected_text(selected).width(combo_w).wrap();
                         let long = options.len() > LONG_CHOICE || f.key == "slide.pair";
                         let hint = long.then(|| lang.t("driveConfig.filter"));
-                        let panel = app.panel().map(|p| p.cmd).unwrap_or("");
                         let result = widgets::drop_down(ui, combo, hint, &mut |ui, filter| {
                             for (v, l) in options.iter().filter(|(v, l)| {
                                 v.is_empty()
