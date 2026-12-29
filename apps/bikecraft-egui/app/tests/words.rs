@@ -280,14 +280,15 @@ fn wrong(lang: &str, key: &str, text: &str) -> Option<&'static str> {
         "de" => &["sitz des gabelkonus"],
         _ => &[],
     };
-    if let Some(phrase) = banned.iter().find(|p| holds(&all, p)) {
+    let skip_es_seat = lang == "es" && matches!(key, "shop.memberLabels.captain-seat" | "shop.memberLabels.stoker-seat");
+    if let Some(phrase) = banned.iter().find(|p| !(skip_es_seat && **p == "tubo de sillín") && holds(&all, p)) {
         return Some(phrase);
     }
     if lang == "pt" && key == "diagram.seatstay_section.seat_stay_drop" && holds(&all, "união dos tirantes") {
         return Some("união dos tirantes");
     }
-    if lang == "pt" && clauses(text).iter().any(|c| c.starts_with(&["bloqueia".into(), "o".into(), "quadro".into()])) {
-        return Some("bloqueia o quadro");
+    if lang == "pt" && key == "geometry.lockFormHelp" && clauses(text).iter().any(|c| c.first().is_some_and(|w| w == "bloqueia")) {
+        return Some("bloqueia");
     }
     // One cadence unit per language: giri/min, U/min, tr/min; "{rpm}" is a placeholder.
     if matches!(lang, "it" | "de" | "fr") && self::words(&text.replace("{rpm}", "")).iter().any(|w| w == "rpm") {
@@ -368,14 +369,21 @@ fn the_phrase_rules_catch_what_they_must_and_no_more() {
         ("de", "Ändern Sie den Wert.", "Eine Eigenschaft des Rohrs: Sie ergibt eine Masse."),
         ("it", "Foderi orizzontali · vista dall’alto", "Foderi bassi · vista dall’alto"),
         ("fr", "Verrouille le cadre pour empêcher les modifications.", "Verrouillez le cadre pour empêcher les modifications."),
+        ("fr", "Verrouille le cadre.", "Verrouillez le cadre."),
         ("fr", "Vue en plan indisponible pour le montage à empiècement", "Vue en plan indisponible avec le yoke de bases"),
-        ("pt", "Bloqueia o quadro para impedir alterações.", "Bloqueie o quadro para impedir alterações."),
-        ("pt", "Bloqueia o quadro para impedir alterações.", "O quadro bloqueia as alterações."),
         ("pt", "com o avanço da forqueta", "com o desvio da forqueta"),
     ] {
         assert!(wrong(lang, "", catch).is_some(), "{lang} must catch: {catch}");
         assert_eq!(wrong(lang, "", pass), None, "{lang} must pass: {pass}");
     }
+    assert!(wrong("pt", "geometry.lockFormHelp", "Bloqueia este quadro.").is_some());
+    assert!(wrong("pt", "geometry.lockFormHelp", "Bloqueia o quadro para impedir alterações.").is_some());
+    assert_eq!(wrong("pt", "geometry.lockFormHelp", "Bloqueie este quadro."), None);
+    assert_eq!(wrong("pt", "other.key", "Quando ativa, bloqueia o quadro."), None);
+    assert_eq!(wrong("pt", "other.key", "O quadro bloqueia as alterações."), None);
+    assert_eq!(wrong("es", "shop.memberLabels.captain-seat", "Tubo\u{00a0}de sillín delantero"), None);
+    assert!(wrong("es", "shop.memberLabels.captain-seat", "Tubo de la pipa").is_some());
+    assert!(wrong("es", "other.key", "Tubo de sillín").is_some());
     assert!(wrong("pt", "diagram.seatstay_section.seat_stay_drop", "à união dos tirantes.").is_some());
     assert_eq!(wrong("pt", "diagram.seatstay_section.seat_stay_drop", "à união das escoras superiores."), None);
     assert_eq!(wrong("pt", "other.key", "união dos tirantes"), None);
@@ -421,7 +429,7 @@ fn every_drawn_part_of_every_starter_has_a_name() {
     assert!(seen > 0 && raw.is_empty(), "{raw:#?}");
 }
 
-/// Every text of the locale files outside L6's, as (file, key, language, text).
+/// Every text of the locale files except recorded program text, as (file, key, language, text).
 fn texts() -> Vec<(String, String, String, String)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/i18n");
     let mut out = Vec::new();
@@ -461,13 +469,7 @@ fn the_tables_use_one_name_per_part_and_one_form_of_address() {
         .filter_map(|(file, key, lang, text)| {
             // tubeBom.note quotes the codes the CSV itself writes.
             let id = key != "tubeBom.note" && shows_an_id(&text);
-            // The two Spanish Tandem tube names share one Rust name with printed sheets.
-            let checked = if lang == "es" && matches!(key.as_str(), "shop.memberLabels.captain-seat" | "shop.memberLabels.stoker-seat") {
-                text.replace("Tubo de sillín", "Tubo del sillín").replace("tubo de sillín", "tubo del sillín")
-            } else {
-                text.clone()
-            };
-            let why = wrong(&lang, &key, &checked)
+            let why = wrong(&lang, &key, &text)
                 .or_else(|| id.then_some("an id"))
                 // A backtick is a table note copied in as text.
                 .or_else(|| (!text.starts_with("<svg") && text.contains('`')).then_some("a note"));

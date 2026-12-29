@@ -812,8 +812,20 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
 
     for lang in [Lang::En, Lang::It, Lang::De] {
         let mut a = app(lang, ALBARDA);
+        // Create nontrivial history with both undo and redo available.
+        let step1 = a.engine.set_fields(&a.doc().document, &a.doc().drawing.scene, &[("reach", serde_json::json!(384.0))], false).unwrap();
+        a.commit(step1, "edit", "reach 1");
+        let step2 = a.engine.set_fields(&a.doc().document, &a.doc().drawing.scene, &[("reach", serde_json::json!(386.0))], false).unwrap();
+        a.commit(step2, "edit", "reach 2");
+        a.go_to(1);
+        assert!(a.doc().history.can_undo() && a.doc().history.can_redo(), "{lang:?}: nontrivial history");
+
         let before = bikecraft_host::project::save(&a.doc().document);
         let steps = a.doc().history.steps().len();
+        let current = a.doc().history.current();
+        let revision = a.doc().history.revision().to_owned();
+        let can_undo = a.doc().history.can_undo();
+        let can_redo = a.doc().history.can_redo();
         a.open_command("longtail");
         let draft_before = a.panel().unwrap().draft.clone();
         a.form_action("apply_project");
@@ -821,7 +833,11 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
         let panel = a.panel().expect("panel stays open on refusal");
         let error = panel.error.clone().expect("longtail apply refuses short stock");
         assert_eq!(bikecraft_host::project::save(&a.doc().document), before, "{lang:?}: document");
-        assert_eq!(a.doc().history.steps().len(), steps, "{lang:?}: history");
+        assert_eq!(a.doc().history.steps().len(), steps, "{lang:?}: history len");
+        assert_eq!(a.doc().history.current(), current, "{lang:?}: history cursor");
+        assert_eq!(a.doc().history.revision(), revision, "{lang:?}: history revision");
+        assert_eq!(a.doc().history.can_undo(), can_undo, "{lang:?}: can_undo");
+        assert_eq!(a.doc().history.can_redo(), can_redo, "{lang:?}: can_redo");
         assert_eq!(panel.draft, draft_before, "{lang:?}: draft");
 
         let expected = match lang {

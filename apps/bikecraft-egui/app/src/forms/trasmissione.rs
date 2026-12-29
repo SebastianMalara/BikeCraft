@@ -1464,9 +1464,9 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 (_, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
                 (_, false, false) => Some(compat_values(c, &required, &actual)),
             };
-            let numeric = !matches!(key.as_str(), "mount" | "shift_ecosystem")
+            let has_mark = !matches!(key.as_str(), "mount" | "shift_ecosystem")
                 && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));
-            let mark = numeric.then(|| {
+            let mark = has_mark.then(|| {
                 let kind = match key.as_str() {
                     "chainline" => CompatKind::ChainlineSpec,
                     "capacity" if component_kind == "front_derailleur" => CompatKind::CapacityFront,

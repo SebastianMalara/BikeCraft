@@ -2451,4 +2451,60 @@ fn explicit_mark_set_preserves_old_marks_and_skips_new_checks() {
     assert_eq!(marks[1].label, app.lang().t("driveWizard.capacity"));
     assert_eq!(marks[1].value, "40");
     assert_eq!(marks[1].hint.as_deref(), Some("35"));
+
+    // Activate the non-numeric chip inside the UI harness and verify row focus + caption.
+    let mut h = harness();
+    let cassette_label = {
+        let a = self::app(&mut h);
+        let scene = &mut a.doc_mut().drawing.scene["drivetrain"];
+        scene["catalog"] = json!({
+            "chain": {"id": null, "checks": {
+                "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
+            }},
+            "rear": {"id": null, "checks": {
+                "capacity": {"status": "incompatible", "required": 40, "component": 35}
+            }},
+            "gearbox": {"id": null, "checks": {
+                "gearbox_mount": {"status": "unknown", "required": ["pinion_classic"], "component": null}
+            }}
+        });
+        scene["metrics"]["sizing"]["gates"]["checks"] = Value::Null;
+        scene["metrics"]["sizing"]["status"] = Value::Null;
+        a.settings.flags.insert("diagram_open_drive_compat".into(), true);
+        a.open_command("drive_compat");
+        a.lang().t("driveWizard.cassetteChain").to_owned()
+    };
+    for _ in 0..4 {
+        h.step();
+    }
+    let chip = h
+        .query_all_by_role(egui::Role::Button)
+        .find(|n| {
+            let l = n.accesskit_node().label().unwrap_or_default();
+            l.starts_with("A — ") && l.contains("HG+") && l.contains("LG")
+        })
+        .expect("diagram chip A with both chain families");
+    chip.click();
+    for _ in 0..4 {
+        h.step();
+    }
+    let row_badge = h
+        .query_all_by_role(egui::Role::Button)
+        .find(|n| {
+            let l = n.accesskit_node().label().unwrap_or_default();
+            l.starts_with("A — ") && l.contains(&cassette_label) && !l.contains("HG+")
+        })
+        .expect("matching row badge A");
+    assert!(row_badge.is_focused(), "row badge A should receive focus after clicking chip");
+    let described = row_badge.accesskit_node().data().described_by().to_vec();
+    assert!(!described.is_empty(), "row badge A should be described by a caption");
+    let caption = described
+        .iter()
+        .find_map(|id| {
+            h.query_all_by(|n| n.locate().0 == *id)
+                .next()
+                .and_then(|n| n.accesskit_node().label().or_else(|| n.accesskit_node().value()))
+        })
+        .unwrap_or_default();
+    assert!(caption.contains("HG+") && caption.contains("LG"), "caption missing chain families: {caption:?}");
 }
