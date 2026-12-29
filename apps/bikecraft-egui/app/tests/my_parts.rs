@@ -2139,9 +2139,22 @@ fn tube_chooser_shows_full_label_at_390_and_uses_inches_for_my_tubes() {
         let Kind::Choice(options) = &field(&a, "down_tube").kind else { panic!("down_tube choice") };
         let label = options.iter().find(|(v, _)| v == &format!("mine:{misleading_id}")).map(|(_, l)| l.clone()).expect("mine option");
         assert!(label.starts_with("4130 · 500 mm · Ø"), "keeps full name: {label}");
-        assert!(label.contains("Ø28.6 × 0.8/0.5/0.8 mm · "), "nominal diameter keeps mm unit: {label}");
+        assert!(label.contains("Ø28.6 mm · 0.8/0.5/0.8 mm · "), "nominal diameter and walls keep mm unit: {label}");
         assert!(label.contains(&format!(" · {want_len} · rev ")), "actual stock length expected ({want_len}): {label}");
         assert!(!label.contains(&format!(" · {forbidden} · ")), "wrong unit ({forbidden}): {label}");
+    }
+    // Italian uses comma decimal mark on nominal diameter and walls.
+    {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, units: Units::Inches, ..Settings::default() }, false);
+        a.store = Box::new(Memory::default());
+        assert!(a.load(example("albarda-m"), None, "opened", true));
+        a.store.set(KEY, &stored(std::slice::from_ref(&misleading))).unwrap();
+        a.open_command("tube_catalog");
+        choose(&mut a, "down_tube.supplier", "mine");
+        let Kind::Choice(options) = &field(&a, "down_tube").kind else { panic!("down_tube choice") };
+        let label = options.iter().find(|(v, _)| v == &format!("mine:{misleading_id}")).map(|(_, l)| l.clone()).expect("mine option");
+        assert!(label.contains("Ø28,6 mm · 0,8/0,5/0,8 mm · "), "Italian decimal sign on nominal dims: {label}");
+        assert!(label.contains(" · 27,56 in · "), "stock length keeps inches with comma: {label}");
     }
 
     // At 390 px wide in inches, both pinned and misleadingly named library choices show their full text.

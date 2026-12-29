@@ -247,9 +247,10 @@ pub fn my_tubes(c: &Ctx) -> Vec<(String, String)> {
             let id = parts::part_id(p)?;
             let rev = p["revision"].to_string();
             let r = &p["record"];
-            let mut walls: Vec<String> = r["thickness"].as_array().into_iter().flatten().map(|w| w.as_f64().map_or("?".into(), num)).collect();
+            let local_num = |v: f64| crate::forms::format(c.lang, crate::settings::Units::Millimetres, crate::forms::Unit::Plain, v);
+            let mut walls: Vec<String> = r["thickness"].as_array().into_iter().flatten().map(|w| w.as_f64().map_or("?".into(), local_num)).collect();
             walls.dedup();
-            let dims = format!("Ø{} × {} mm", r["od"].as_f64().map_or("?".into(), num), walls.join("/"));
+            let dims = format!("Ø{} mm · {} mm", r["od"].as_f64().map_or("?".into(), local_num), walls.join("/"));
             let length = r["length"].as_f64().filter(|v| v.is_finite() && *v > 0.0).map(|v| c.mm(Some(v))).unwrap_or_else(|| "? mm".into());
             Some((
                 format!("mine:{id}"),
