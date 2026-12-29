@@ -913,7 +913,9 @@ fn build(ctx: &Ctx, study: Study) -> Form {
                 Study::Tandem => result["frame_connectivity"].is_object(),
                 _ => true,
             };
-            form.push(Field::new(APPLY_PROJECT, ctx.t("special.catalog.applyConfiguration"), Kind::Button, "").enabled(eligible));
+            form.push(Field::new(APPLY_PROJECT, study_text(ctx.lang, "diagram.study.applyFrame", "special.catalog.applyConfiguration"), Kind::Button, "")
+                .hint(study_text(ctx.lang, "diagram.study.applyFrameHelp", "special.catalog.applyConfiguration"))
+                .enabled(eligible));
         } else if study == Study::Longtail {
             form.notes.push(ctx.t("study.longtailFrameOnly"));
         }
@@ -1015,7 +1017,13 @@ fn build(ctx: &Ctx, study: Study) -> Form {
         // After "study.saved", which took `line_row`.
         form.fields[line_row + 1] = line;
     }
-    form.push(Field::new(WINDOW_APPLY, ctx.t(if study == Study::Power { "power.study.save" } else { "apply" }), Kind::Button, ""));
+    let save = if study == Study::Power {
+        Field::new(WINDOW_APPLY, ctx.t("power.study.save"), Kind::Button, "")
+    } else {
+        Field::new(WINDOW_APPLY, study_text(ctx.lang, "diagram.study.save", "apply"), Kind::Button, "")
+            .hint(study_text(ctx.lang, "diagram.study.saveHelp", "apply"))
+    };
+    form.push(save);
     if let (Study::Power, Err(error), None) = (study, &solved, shown_error) {
         // What a support that was not kept is refused for goes with that refusal.
         let note = match &kept {

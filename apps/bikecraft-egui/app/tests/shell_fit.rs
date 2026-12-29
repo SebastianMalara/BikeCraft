@@ -51,6 +51,25 @@ fn settle(hs: &mut Harness<'static, State>) {
     }
 }
 
+#[test]
+fn piece_f_dirty_motor_keeps_its_named_save_button() {
+    let mut h = harness();
+    window(&mut h, vec2(390.0, 844.0), 1.0);
+    let a = app(&mut h);
+    a.new_from_starter("road");
+    a.open_command("power_unit");
+    a.form_instant("battery_mount", "downtube_outer");
+    let form = a.form().unwrap();
+    let index = form.fields.iter().position(|f| f.key == "battery_length_mm").unwrap();
+    assert!(form.fields[index].enabled);
+    a.panel_mut().unwrap().draft[index] = "320".into();
+    assert!(a.panel_pending());
+    settle(&mut h);
+    let button = h.get_by_role_and_label(Role::Button, "Salva studio motore e batteria");
+    assert!(!button.accesskit_node().is_disabled());
+    assert!(h.ctx.content_rect().contains_rect(button.rect()));
+}
+
 /// Give the app a window of `size` screen points at the interface scale `scale`.
 fn window(hs: &mut Harness<'static, State>, size: Vec2, scale: f32) {
     app(hs).settings.ui_scale = scale;

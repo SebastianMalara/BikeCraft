@@ -719,8 +719,11 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         ui.painter().rect_filled(rect.shrink(1.0), CornerRadius::same(size::RADIUS_LG - 1), t.panel);
         let pads @ (left_pad, right_pad) = card::side_pads(layout, rect, modal);
         let apply = footer_has_pending_apply(app, form);
-        let named =
-            form.and_then(|form| form.field(WINDOW_APPLY)).filter(|field| !apply && field.enabled && field.label != lang.t("apply"));
+        let study = app.panel().map(|p| p.cmd).filter(|cmd| crate::forms::studi::persists(cmd));
+        let named = form.and_then(|form| form.field(WINDOW_APPLY))
+            .filter(|field| field.enabled && field.label != lang.t("apply") && (!apply || study.is_some()));
+        let edits_only = study.is_some_and(|cmd| cmd != "power_unit");
+        let enabled = apply || named.is_some() && !edits_only;
         let apply_label = app
             .panel()
             .and_then(|p| p.sizes.as_ref())
@@ -782,7 +785,7 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
         let status_text = error.map(|text| (text, t.error)).or_else(|| app.pending_repair.then(|| (lang.t("pending_title"), t.text_dim)));
         // E2: the same visible reason for a window's disabled Apply.
         let reason = form
-            .filter(|f| status_text.is_none() && !f.read_only && !apply && named.is_none())
+            .filter(|f| status_text.is_none() && !f.read_only && !enabled)
             .filter(|_| !crate::forms::componenti::deferred::parked(app))
             .and_then(|form| {
                 let blocked = crate::forms::componenti::cockpit_blocked(app);
@@ -907,9 +910,12 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut Ui, title: &str, icon: &st
                 app.dismiss_panel();
             }
         } else {
-            let enabled = apply || named.is_some();
             let label = named.map_or(lang.t("apply"), |field| field.label.as_str());
             let button = widgets::fitted_button(&mut footer, label, widgets::Kind::Primary, enabled);
+            if let Some(help) = named.and_then(|field| field.hint.as_deref()) {
+                button.clone().on_hover_text(help);
+                footer.ctx().accesskit_node_builder(button.id, |node| node.set_description(help));
+            }
             if let Some(reason) = reason.as_deref().filter(|_| !enabled) {
                 why_disabled(app, &footer, &button, reason);
             }

@@ -749,6 +749,15 @@ fn with_saved_study(family: &'static str, other: &str) -> BikeCraftApp {
 }
 
 #[test]
+fn piece_f_longtail_distinguishes_study_save_and_frame_apply() {
+    let mut a = with_saved_study("longtail", "deck_width_mm");
+    change_frame(&mut a, "longtail", "deck_length_mm");
+    let form = a.form().unwrap();
+    assert_eq!(form.field(PREVIEW).unwrap().label, "Salva studio");
+    assert_eq!(form.field("apply_project").unwrap().label, "Applica al telaio");
+}
+
+#[test]
 fn only_edited_study_numbers_are_written() {
     for (family, dragged, other) in FAMILIES {
         for command in ["apply_project", PREVIEW] {
