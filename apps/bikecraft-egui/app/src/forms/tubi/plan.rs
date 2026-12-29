@@ -94,16 +94,24 @@ pub(crate) fn vertical_offset(mm: f64) -> f64 {
     if mm.abs() <= 0.001 { 0.0 } else { mm }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ClearanceLocation {
+    Canvas,
+    Panel,
+    Side,
+}
+
 pub(crate) fn clearance_labels(
     lang: Lang,
     units: Units,
     projection: &Plan,
     drive: bool,
     chain: bool,
+    location: ClearanceLocation,
 ) -> impl Iterator<Item = (String, bool)> + '_ {
     [false, true].into_iter().take(1 + usize::from(chain)).map(move |ring| {
         let bounds = projection.gaps.iter().find(|g| g.drive == drive && g.ring == ring).map(|g| [g.lower, g.upper]);
-        clearance_label(lang, units, ring, bounds, projection.ring.is_some(), projection.nominal_tyre, true)
+        clearance_label(lang, units, ring, bounds, projection.ring.is_some(), projection.nominal_tyre, location)
     })
 }
 
@@ -139,7 +147,7 @@ pub(crate) fn clearances(lang: Lang, units: Units, scene: &Value, role: &str) ->
         .take(1 + usize::from(chain))
         .map(|ring| {
             let bounds = bikecraft_presentation::stay_plane::clearance(scene, role, ring);
-            clearance_label(lang, units, ring, bounds, have_ring, false, false).0
+            clearance_label(lang, units, ring, bounds, have_ring, false, ClearanceLocation::Side).0
         })
         .collect()
 }
@@ -151,9 +159,9 @@ fn clearance_label(
     bounds: Option<[f64; 2]>,
     have_ring: bool,
     nominal_tyre: bool,
-    canvas: bool,
+    location: ClearanceLocation,
 ) -> (String, bool) {
-    let label = lang.t(if canvas {
+    let label = lang.t(if location == ClearanceLocation::Canvas {
         if ring {
             "plan.sc2.ring"
         } else if nominal_tyre {
@@ -165,9 +173,12 @@ fn clearance_label(
         "plan.ring"
     } else if nominal_tyre {
         "plan.nominalTyre"
+    } else if location == ClearanceLocation::Panel {
+        "plan.fittedTyre"
     } else {
         "rear.target.tyre"
     });
+    let canvas = location != ClearanceLocation::Side;
     let badge = if ring { "I" } else { "H" };
     let Some([low, high]) = bounds else {
         let reason = lang.t(if ring && !have_ring {
@@ -202,14 +213,15 @@ fn clearance_label(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ClearanceLocation::{Canvas, Side};
 
     /// The panel's note names its clearances with the drawing's letters.
     #[test]
     fn the_panel_clearances_carry_the_drawing_letters() {
         for (ring, badge) in [(false, "H"), (true, "I")] {
-            let (measured, _) = clearance_label(Lang::En, Units::Millimetres, ring, Some([22.0, 23.0]), true, false, false);
-            let (missing, _) = clearance_label(Lang::En, Units::Millimetres, ring, None, true, false, false);
-            let (warned, warn) = clearance_label(Lang::En, Units::Millimetres, ring, Some([-1.0, 2.0]), true, false, false);
+            let (measured, _) = clearance_label(Lang::En, Units::Millimetres, ring, Some([22.0, 23.0]), true, false, Side);
+            let (missing, _) = clearance_label(Lang::En, Units::Millimetres, ring, None, true, false, Side);
+            let (warned, warn) = clearance_label(Lang::En, Units::Millimetres, ring, Some([-1.0, 2.0]), true, false, Side);
             assert!(measured.starts_with(&format!("{badge} · ")), "{measured}");
             assert!(missing.starts_with(&format!("{badge} · ")), "{missing}");
             assert!(warn && warned.starts_with(&format!("⚠ {badge} · ")), "{warned}");
@@ -218,14 +230,14 @@ mod tests {
 
     #[test]
     fn clearance_text_is_exact_localized_and_startup_safe() {
-        let (italian, warn) = clearance_label(Lang::It, Units::Millimetres, false, Some([22.16, 23.16]), false, true, true);
+        let (italian, warn) = clearance_label(Lang::It, Units::Millimetres, false, Some([22.16, 23.16]), false, true, Canvas);
         assert!(!warn);
         assert_eq!(italian, "H · Luce pneumatico posteriore (nominale): 22,2…23,2 mm");
-        let (fitted, _) = clearance_label(Lang::It, Units::Millimetres, false, Some([22.16, 23.16]), false, false, true);
+        let (fitted, _) = clearance_label(Lang::It, Units::Millimetres, false, Some([22.16, 23.16]), false, false, Canvas);
         assert_eq!(fitted, "H · Luce pneumatico posteriore (effettivo): 22,2…23,2 mm");
-        let (ring, _) = clearance_label(Lang::It, Units::Millimetres, true, None, false, false, true);
+        let (ring, _) = clearance_label(Lang::It, Units::Millimetres, true, None, false, false, Canvas);
         assert_eq!(ring, "I · Luce corona: Nessuna corona selezionata");
-        let (interference, warn) = clearance_label(Lang::It, Units::Millimetres, false, Some([-1.0, 2.0]), false, true, true);
+        let (interference, warn) = clearance_label(Lang::It, Units::Millimetres, false, Some([-1.0, 2.0]), false, true, Canvas);
         assert!(warn && interference.contains("Interferenza"));
 
         let expected = [
@@ -238,8 +250,8 @@ mod tests {
         ];
         for (lang, wording) in expected {
             for units in [Units::Millimetres, Units::Inches] {
-                let (canvas, _) = clearance_label(lang, units, false, Some([22.16, 23.16]), false, true, true);
-                let (side, _) = clearance_label(lang, units, false, Some([22.16, 23.16]), false, true, false);
+                let (canvas, _) = clearance_label(lang, units, false, Some([22.16, 23.16]), false, true, Canvas);
+                let (side, _) = clearance_label(lang, units, false, Some([22.16, 23.16]), false, true, Side);
                 assert!(canvas.contains(wording), "{lang:?} {units:?}: {canvas}");
                 assert!(!canvas.contains('?'), "{lang:?} {units:?}: {canvas}");
                 assert!(!side.contains('?'), "{lang:?} {units:?}: {side}");

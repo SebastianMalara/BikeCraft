@@ -69,6 +69,14 @@ pub enum Unit {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct PlotSeries {
+    pub name: String,
+    /// Disjoint paths in the same group share their legend entry and ink.
+    pub group: Option<&'static str>,
+    pub points: Vec<[f64; 2]>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
     /// A draft value retained while editing another station.
     Hidden,
@@ -101,7 +109,7 @@ pub enum Kind {
     Plot {
         x: String,
         y: String,
-        series: Vec<(String, Vec<[f64; 2]>)>,
+        series: Vec<PlotSeries>,
     },
     /// A read-only SVG preview (`value` unused; the label is its title): the SVG
     /// text and the height it takes in points, drawn across the panel width on

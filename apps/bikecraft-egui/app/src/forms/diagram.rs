@@ -20,7 +20,7 @@
 //! A diagram is named by an id and its texts live in a `shell-diagram*.json` table:
 //! - `diagram.<id>.svg`: the drawing, with `data-d="<field key>"` on the lines of a field
 //!   (a field may have several), `fill="none"` and the dimension ink `#657568` and
-//!   `stroke-width="1.3"` on the root, and no text;
+//!   the resting measurement `stroke-width` on the root, and no text;
 //! - `diagram.<id>.marks`: where each letter sits, as fractions of the picture:
 //!   `"<field key> <x> <y>;<field key> <x> <y>"`;
 //! - `diagram.<id>.<field key>`: the field's datum, where it is measured from and to, per

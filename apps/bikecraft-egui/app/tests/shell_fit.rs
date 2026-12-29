@@ -128,6 +128,77 @@ fn window(hs: &mut Harness<'static, State>, size: Vec2, scale: f32) {
     assert!((shown - size).length() < 2.0, "{size:?} at {scale}: {shown:?}");
 }
 
+#[test]
+fn piece_h_ribbon_labels_fit_the_group_row_at_large_text_sizes() {
+    use bikecraft_ui_kit::{panels, ribbon, theme::size};
+
+    let mut h = harness();
+    app(&mut h).new_from_starter("road");
+    app(&mut h).settings.lang = Lang::De;
+    for (view, scale) in SIZES.into_iter().flat_map(|size| [1.3, 1.5].map(|scale| (size, scale)))
+        .chain([(vec2(1280.0, 800.0), 1.0), (vec2(1280.0, 800.0), 1.5)])
+    {
+        window(&mut h, view, scale);
+        for panel in [false, true] {
+            if panel {
+                app(&mut h).open_command("primary");
+            } else {
+                app(&mut h).close_panel();
+            }
+            settle(&mut h);
+            let canvas_top = app(&mut h).probe.layout.unwrap().work.top();
+            let groups = h.output().shapes.iter().filter(|s| s.clip_rect != Rect::EVERYTHING).filter_map(|s| match &s.shape {
+                egui::Shape::Text(text) => Some((text, text.galley.rect.translate(text.pos.to_vec2()))),
+                _ => None,
+            });
+            let tile = if view.x / scale < ribbon::COMPACT_RIBBON { ribbon::COMPACT_TILE_WIDTH } else { ribbon::TILE_WIDTH };
+            let ribbon_top = canvas_top - ribbon::height();
+            let labels: Vec<_> = groups.filter(|(text, rect)| {
+                rect.left() >= tile && rect.top() >= ribbon_top + size::TAB_ROW_HEIGHT
+                    && rect.center().y < canvas_top && text.galley.text() != "»"
+            }).collect();
+            let command_buttons: Vec<_> = h.query_all_by(|n| n.role() == Role::Button)
+                .map(|n| n.rect()).filter(|r| (r.height() - ribbon::BUTTON_HEIGHT).abs() < 0.1
+                    && r.top() >= ribbon_top + size::TAB_ROW_HEIGHT && r.bottom() <= canvas_top).collect();
+            if panel && view.y / scale < panels::SHORT_WINDOW {
+                assert!(command_buttons.is_empty(), "suppressed ribbon at {view:?}, {scale}");
+                continue;
+            }
+            assert!(!labels.is_empty(), "{view:?}, {scale}, panel={panel}");
+            for (i, (text, rect)) in labels.iter().enumerate() {
+                assert_eq!(text.galley.job.sections[0].format.font_id.size, 11.0, "{}", text.galley.text());
+                assert!(rect.bottom() <= canvas_top - 0.5, "{} overlaps the bottom rule", text.galley.text());
+                if let Some(button) = command_buttons.iter().find(|r| r.contains(rect.center())) {
+                    assert!(rect.top() >= button.top() + 24.0 - 0.75, "{} overlaps its icon", text.galley.text());
+                    assert!(rect.width() <= button.width() - 6.0 + 0.75, "{} exceeds its button width", text.galley.text());
+                }
+                for (other, second) in &labels[i + 1..] {
+                    let overlap = rect.intersect(*second);
+                    assert!(
+                        overlap.width() <= 0.1 || overlap.height() <= 0.1,
+                        "{view:?} at {scale}, panel={panel}: {} {rect:?} crosses {} {second:?}",
+                        text.galley.text(),
+                        other.galley.text()
+                    );
+                }
+            }
+            let menus = h.query_all_by(|n| n.data().is_expanded().is_some()).map(|n| n.rect());
+            for menu in menus.filter(|r| {
+                r.top() >= ribbon_top + size::TAB_ROW_HEIGHT && r.bottom() <= canvas_top
+                    && ((r.height() - ribbon::BUTTON_HEIGHT).abs() < 0.1 || (r.height() - 16.0).abs() < 0.1)
+            }) {
+                let last = labels.iter().filter(|(_, rect)| menu.contains(rect.center()))
+                    .max_by(|(_, a), (_, b)| a.center().y.total_cmp(&b.center().y))
+                    .expect("a ribbon menu paints a label");
+                assert!(last.0.galley.text().ends_with('▾'), "{}", last.0.galley.text());
+            }
+            if view.x == 1280.0 && scale == 1.0 {
+                assert!(labels.iter().any(|(t, _)| !t.galley.text().ends_with('▾')));
+            }
+        }
+    }
+}
+
 /// Open `count` projects with names that need several lines on a phone.
 fn projects(hs: &mut Harness<'static, State>, count: usize) {
     for i in 0..count {

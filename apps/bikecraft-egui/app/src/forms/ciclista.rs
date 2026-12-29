@@ -6,7 +6,7 @@ use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 use bikecraft_core::anthropometry::{self, BodyInputs, ReferenceGroup};
 use serde_json::{Map, Value, json};
 
-use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit, format, no_action, no_instant, parse};
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, PlotSeries, TreeGroup, TreeRow, Unit, format, no_action, no_instant, parse};
 use crate::app::BikeCraftApp;
 
 pub mod assisted;
@@ -610,10 +610,11 @@ fn posture(ctx: &Ctx) -> Form {
                 Some([p[0].as_f64()?, p[1].as_f64()?])
             };
             for arc in frames.split(|f| path(f).is_none()).filter(|arc| !arc.is_empty()) {
-                series.push((
-                    ctx.t(if side == "right" { "rider.kneeRight" } else { "rider.kneeLeft" }),
-                    arc.iter().filter_map(path).collect(),
-                ));
+                series.push(PlotSeries {
+                    name: ctx.t(if side == "right" { "rider.kneeRight" } else { "rider.kneeLeft" }),
+                    group: Some(side),
+                    points: arc.iter().filter_map(path).collect(),
+                });
             }
         }
         form.push(Field::new("knee_path", ctx.t("body.path"), Kind::Plot { x: "X (mm)".into(), y: "Z (mm)".into(), series }, ""));

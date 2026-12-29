@@ -104,6 +104,178 @@ fn canvas_text(h: &Harness<'static, State>) -> Vec<String> {
         .collect()
 }
 
+fn painted_clearance_rows<'a>(h: &'a Harness<'static, State>) -> Vec<(&'a egui::epaint::TextShape, Rect)> {
+    let panel = h.state().as_ref().unwrap().probe.layout.unwrap().params.unwrap();
+    h.output().shapes.iter().filter_map(|s| {
+        let egui::Shape::Text(t) = &s.shape else { return None };
+        let text = t.galley.text();
+        let rect = t.galley.rect.translate(t.pos.to_vec2());
+        (panel.intersect(s.clip_rect).intersect(rect).is_positive() && (text.contains("H · ") || text.contains("I · ")))
+            .then_some((t, s.clip_rect))
+    }).collect()
+}
+
+fn painted_clearance(h: &Harness<'static, State>) -> String {
+    painted_clearance_rows(h).iter().map(|(row, _)| row.galley.text()).collect::<Vec<_>>().join(" · ")
+}
+
+fn scroll_clearance(h: &mut Harness<'static, State>) {
+    let panel = app(h).probe.layout.unwrap().params.unwrap();
+    let y = h.query_all_by(|n| n.role() == egui::Role::ScrollBar)
+        .map(|n| n.rect())
+        .find(|r| r.height() > r.width() && panel.contains(r.center()))
+        .map_or(panel.bottom() - 62.0, |r| r.center().y);
+    h.event(Event::PointerMoved(egui::pos2(panel.right() - 26.0, y)));
+    for _ in 0..30 {
+        let readings = painted_clearance(h);
+        if readings.contains("H · ") && readings.contains("I · ") {
+            break;
+        }
+        h.event(Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -32.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        h.run_steps(3);
+    }
+}
+
+#[test]
+fn piece_h_stay_clearance_readout_matches_the_canvas_during_drag_and_after_escape() {
+    let mut h = harness_at(Vec2::new(1650.0, 962.0));
+    let doc = serde_json::from_str(include_str!("../../../../tests/fixtures/rear_clearance_assumed_29.json")).unwrap();
+    assert!(app(&mut h).load(doc, None, "test", true));
+    app(&mut h).open_command("chainstays");
+    app(&mut h).form_action("add_bend");
+    assert!(app(&mut h).apply_panel());
+    app(&mut h).close_panel();
+    app(&mut h).open_command("chainstays");
+    app(&mut h).form_select("diagram_view", "plan".into());
+    settle(&mut h);
+    scroll_clearance(&mut h);
+    let read = |h: &Harness<'static, State>| {
+        let panel = h.state().as_ref().unwrap().probe.layout.unwrap().params.unwrap();
+        let canvas: Vec<_> = h.output().shapes.iter().filter_map(|s| {
+            let egui::Shape::Text(t) = &s.shape else { return None };
+            let text = t.galley.text();
+            (!panel.contains(t.pos) && (text.contains("H · ") || text.contains("I · ")) && text.contains(':')).then_some(text)
+        }).collect();
+        assert_eq!(canvas.len(), 2, "{canvas:?}");
+        let full = canvas.join(" · ");
+        let expected = full.replace("Luce pneumatico posteriore", "Pneumatico posteriore").replace("Luce corona:", "Corona:");
+        let actual = painted_clearance(h);
+        assert_eq!(actual, expected, "the panel shows both full canvas readings");
+        actual
+    };
+    let initial = read(&h);
+    assert_eq!(
+        initial,
+        "⚠ H · Pneumatico posteriore (effettivo): 0,6…1,6 mm · Gioco ridotto · ⚠ I · Corona: -2,7…-1,7 mm · Interferenza"
+    );
+    let drag = |h: &mut Harness<'static, State>, delta| {
+        let a = app(h);
+        let at = a.probe.handles[0].center();
+        let moved = at + egui::vec2(0.0, delta * a.doc().plan_view.unwrap().scale);
+        h.event(Event::PointerMoved(at));
+        h.step();
+        h.event(Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+        h.step();
+        h.event(Event::PointerMoved(moved));
+        settle(h);
+        assert!(app(h).drag.is_some());
+        moved
+    };
+    let release = |h: &mut Harness<'static, State>, pos| {
+        h.event(Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+        h.run();
+    };
+    let moved = drag(&mut h, 12.5);
+    assert_ne!(read(&h), initial);
+    let tokens = app(&mut h).tokens;
+    let check_rows = |h: &Harness<'static, State>, tyre_warning: bool| {
+        let rows = painted_clearance_rows(h);
+        assert_eq!(rows.len(), 2, "H and I have separate visible rows");
+        for ((row, clip), warned) in rows.iter().zip([tyre_warning, !tyre_warning]) {
+            assert!(clip.contains_rect(Rect::from_min_size(row.pos, row.galley.size())), "clipped: {}", row.galley.text());
+            let ink = row.override_text_color.unwrap_or(row.galley.job.sections[0].format.color);
+            let ink = if ink == egui::Color32::PLACEHOLDER { row.fallback_color } else { ink };
+            assert_eq!(ink, if warned { tokens.warning } else { tokens.text_dim }, "{}", row.galley.text());
+        }
+        if tyre_warning {
+            assert_eq!(rows[0].0.galley.rows.len(), 2, "H wraps as it enters the warning state");
+        }
+    };
+    check_rows(&h, false);
+    let scale = app(&mut h).doc().plan_view.unwrap().scale;
+    let moved = moved - egui::vec2(0.0, 42.0 * scale);
+    h.event(Event::PointerMoved(moved));
+    settle(&mut h);
+    assert!(app(&mut h).drag.is_some());
+    check_rows(&h, true);
+    h.key_press(Key::Escape);
+    settle(&mut h);
+    assert_eq!(read(&h), initial);
+    release(&mut h, moved);
+    let moved = drag(&mut h, 12.5);
+    let preview = read(&h);
+    release(&mut h, moved);
+    assert_eq!(read(&h), preview, "release keeps the preview values");
+    edit_number(&mut h, "bend:0:offset_y_mm", "-5");
+    scroll_clearance(&mut h);
+    assert_ne!(read(&h), preview);
+
+    assert!(app(&mut h).apply_panel(), "{:?}", app(&mut h).panel().unwrap().error);
+    app(&mut h).form_instant("per_side", "true");
+    assert!(app(&mut h).apply_panel(), "{:?}", app(&mut h).panel().unwrap().error);
+    assert_eq!(app(&mut h).form().unwrap().field("per_side").unwrap().value, "true");
+    app(&mut h).form_select("side", "drive".into());
+    settle(&mut h);
+    edit_number(&mut h, "bend:0:offset_y_mm", "15");
+    assert!(app(&mut h).apply_panel(), "{:?}", app(&mut h).panel().unwrap().error);
+    settle(&mut h);
+    scroll_clearance(&mut h);
+    let drive = read(&h);
+    app(&mut h).form_select("side", "left".into());
+    settle(&mut h);
+    scroll_clearance(&mut h);
+    let left = read(&h);
+    assert_ne!(drive, left);
+    app(&mut h).form_select("side", "drive".into());
+    settle(&mut h);
+    scroll_clearance(&mut h);
+    assert_eq!(read(&h), drive);
+    app(&mut h).form_select("diagram_view", "side".into());
+    h.run();
+    assert!(!painted_clearance(&h).contains("(effettivo):"), "the live Plan row leaves the side view");
+    app(&mut h).form_select("diagram_view", "plan".into());
+    h.run();
+    scroll_clearance(&mut h);
+    assert_ne!(read(&h), left);
+
+    app(&mut h).settings.units = bikecraft_egui::settings::Units::Inches;
+    settle(&mut h);
+    scroll_clearance(&mut h);
+    assert!(read(&h).contains(" in"));
+    app(&mut h).settings.ui_scale = 1.5;
+    h.set_size(egui::vec2(320.0, 568.0));
+    h.run();
+    scroll_clearance(&mut h);
+    assert!(!canvas_text(&h).iter().any(|line| line.contains("H · Luce pneumatico posteriore")));
+    assert!(painted_clearance(&h).contains(" in"), "the panel keeps the readings on a phone");
+
+    app(&mut h).settings.ui_scale = 1.0;
+    h.set_size(egui::vec2(1650.0, 962.0));
+    app(&mut h).new_from_starter("metal_aluminium_gravel_m");
+    app(&mut h).open_command("chainstays");
+    app(&mut h).form_select("diagram_view", "plan".into());
+    h.run();
+    scroll_clearance(&mut h);
+    let nominal = read(&h);
+    assert!(nominal.contains("nominale") && nominal.contains("Nessuna corona selezionata"), "{nominal}");
+}
+
 #[test]
 fn stay_actions_share_a_preview_until_apply_or_discard() {
     let mut h = harness();
