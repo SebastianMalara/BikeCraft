@@ -447,10 +447,10 @@ fn reversed_asymmetric_stock_moves_butt_short_to_the_other_joint() {
     let form = a.form().unwrap();
     assert!(form.fields.iter().any(|f| matches!(f.kind, Kind::Heading) && f.label.contains("My part user:acme-tt-asym-m2c5 · rev 1")));
     assert_eq!(form.field("mass").unwrap().value, "≈ 272 g (estimate) · Steel · raw tube only, no joints or paint");
-    // The tube picker shows the revision and lists My tubes.
+    // The tube picker shows the pinned stock length, the revision, and lists My tubes.
     a.open_command("tube_catalog");
     let Kind::Choice(options) = &field(&a, "top_tube").kind else { panic!() };
-    assert_eq!(options[0].1, "user:acme-tt-asym-m2c5 · rev 1");
+    assert_eq!(options[0].1, format!("user:acme-tt-asym-m2c5 · {rough} mm · rev 1"));
     assert_eq!(field(&a, "top_tube.supplier").value, "mine");
     // Undo returns the catalog stock.
     a.go_to(a.doc().history.current() - 1);
