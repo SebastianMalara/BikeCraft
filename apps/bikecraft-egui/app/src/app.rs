@@ -2444,12 +2444,13 @@ impl BikeCraftApp {
         // A generic error has no field, unless the refused rule names one.
         let fail = e.map(|e| Box::new(self.engine.failure(e)));
         let (named, e) = self.worded(fail.as_deref());
-        let aim = self.panel_mut().and_then(|p| p.aim.take()).filter(|_| e.is_some());
+        let no_box = fail.as_deref().is_some_and(crate::forms::refusal_blames_no_box);
+        let aim = self.panel_mut().and_then(|p| p.aim.take()).filter(|_| e.is_some() && !no_box);
         let mut fail = fail;
         if let (Some(fail), Some(_)) = (&mut fail, aim) {
             fail.boxed |= fail.core.is_none();
         }
-        let field = named.or(aim).or_else(|| e.as_deref().and_then(|e| self.guessed(e)));
+        let field = (!no_box).then(|| named.or(aim).or_else(|| e.as_deref().and_then(|e| self.guessed(e)))).flatten();
         self.reveal(field);
         if let Some(p) = self.panel_mut() {
             p.note_press();
@@ -2507,7 +2508,11 @@ impl BikeCraftApp {
         // The refused rule's own field wins over the caller's guess.
         let fail = Box::new(self.engine.failure(error));
         let (named, error) = self.worded(Some(&fail));
-        let field = named.or(field).or_else(|| error.as_deref().and_then(|e| self.guessed(e)));
+        let field = if crate::forms::refusal_blames_no_box(&fail) {
+            None
+        } else {
+            named.or(field).or_else(|| error.as_deref().and_then(|e| self.guessed(e)))
+        };
         // With no box to mark, the keyboard stays on the one being edited.
         let focus = field.or_else(|| self.first_edited());
         self.reveal(focus);

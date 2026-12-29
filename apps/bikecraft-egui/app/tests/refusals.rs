@@ -860,9 +860,55 @@ fn short_tube_stock_refusal_uses_localized_stock_message() {
     draft[idx] = short_code.clone();
     a.panel_mut().unwrap().draft = draft;
     assert!(!a.apply_panel(), "shorter draft tube should be refused");
-    let err = a.panel().unwrap().error.clone().expect("catalog refusal");
+    let panel = a.panel().unwrap();
+    let err = panel.error.clone().expect("catalog refusal");
     assert!(err.contains(&short_code) && !err.contains("ZONA12750"), "draft tube expected: {err}");
     assert!(err.ends_with("Per vedere altri tubi, cambia fornitore."), "{err}");
+    assert_eq!(panel.error_field, None, "stock_short must not mark a catalogue box");
+    assert_eq!(panel.focus, Some(idx), "keyboard focus stays on the edited catalogue box");
+
+    // Two catalogue boxes edited: top_tube fits, down_tube is too short -> mark no box.
+    let mut a = app(Lang::It, ALBARDA);
+    a.open_command("tube_catalog");
+    let form = a.form().unwrap();
+    let top_idx = form.fields.iter().position(|f| f.key == "top_tube").unwrap();
+    let down_idx = form.fields.iter().position(|f| f.key == "down_tube").unwrap();
+    let mut draft = a.panel().unwrap().draft.clone();
+    draft[top_idx] = "ZONA12670".to_string();
+    draft[down_idx] = short_code.clone();
+    a.panel_mut().unwrap().draft = draft;
+    assert!(!a.apply_panel(), "shorter down tube with valid top tube edit should be refused");
+    let panel = a.panel().unwrap();
+    let err = panel.error.clone().expect("two-box catalog refusal");
+    assert!(err.contains(&short_code), "short down tube expected: {err}");
+    assert_eq!(panel.error_field, None, "stock_short must not blame the fitting top_tube box");
+    assert!(panel.focus.is_some(), "keyboard focus stays on an edited box");
+
+    // Geometry edit (primary panel) pushing down tube past ZONA12750 stock length -> mark no box.
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["reach"] = serde_json::json!(450.0);
+    geo["stack"] = serde_json::json!(650.0);
+    geo["head_angle"] = serde_json::json!(68.0);
+    geo["chainstay"] = serde_json::json!(650.0);
+    geo["bb_drop"] = serde_json::json!(45.0);
+    geo["fork_length"] = serde_json::json!(440.0);
+    geo["fork_offset"] = serde_json::json!(45.0);
+    geo["front_bsd"] = serde_json::json!(559.0);
+    geo["front_tire_height"] = serde_json::json!(50.0);
+    geo["rear_bsd"] = serde_json::json!(406.0);
+    geo["rear_tire_height"] = serde_json::json!(50.0);
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    assert!(a.load(bikecraft_core::documents::load_document(&geo).unwrap(), None, "opened", true));
+    a.reference_frame = true;
+    a.open_command("primary");
+    let reach_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "reach").expect("primary reach field");
+    a.panel_mut().unwrap().draft[reach_idx] = "480".to_string();
+    assert!(!a.apply_panel(), "geometry edit exceeding stock should be refused");
+    let panel = a.panel().unwrap();
+    let err = panel.error.clone().expect("primary geometry refusal");
+    assert!(err.contains("ZONA12750"), "stock_short expected on geometry edit: {err}");
+    assert_eq!(panel.error_field, None, "stock_short must not mark the reach box");
+    assert_eq!(panel.focus, Some(reach_idx), "keyboard focus stays on the edited reach box");
 
     // Structured refusal control stays unchanged through the same Longtail apply action.
     let mut locked_doc: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();

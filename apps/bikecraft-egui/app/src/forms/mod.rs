@@ -929,14 +929,18 @@ pub(crate) fn apply_with_focus(
             let mut fail = app.engine.failure(message.clone());
             // A box named by the engine's path, or blamed by the form for its own
             // words, is all the refusal is about. Any other field is a guess.
-            let path = (cmd == "sleeves").then(|| tubi::sleeve_error_field(&d, &message)).flatten();
+            let no_box = refusal_blames_no_box(&fail);
+            let path = (!no_box && cmd == "sleeves").then(|| tubi::sleeve_error_field(&d, &message)).flatten();
             fail.boxed |= path.is_some() || fail.core.is_none() && d.error_field.get().is_some();
-            let field = d
-                .error_field
-                .get()
-                .or(path)
-                .or_else(|| (cmd == "headset").then(|| diagram::cockpit_headset_error_field(&d, &message)).flatten())
-                .or_else(|| (!app.about_no_box(&message)).then(|| d.first_edit()).flatten());
+            let field = if no_box {
+                None
+            } else {
+                d.error_field
+                    .get()
+                    .or(path)
+                    .or_else(|| (cmd == "headset").then(|| diagram::cockpit_headset_error_field(&d, &message)).flatten())
+                    .or_else(|| (!app.about_no_box(&message)).then(|| d.first_edit()).flatten())
+            };
             // An emptied number the engine cannot read: name the field, not its parser.
             let emptied = d.edits.iter().find(|(f, value)| value.is_null() && matches!(f.kind, Kind::Number { .. }));
             // The box is to blame only if its saved value back in it changes the answer.
@@ -1066,6 +1070,11 @@ fn box_key(app: &BikeCraftApp, field: &str) -> String {
         Some((_, key)) => format!("j.{key}"),
         None => field.to_owned(),
     }
+}
+
+/// Whether a typed core refusal blames no individual input box in any panel sink.
+pub(crate) fn refusal_blames_no_box(fail: &crate::engine::Fail) -> bool {
+    matches!(&fail.core, Some(Some(refusal)) if refusal.rule == "stock_short")
 }
 
 /// The form's key for the box a rule refuses; `None` when it blames no one box.
