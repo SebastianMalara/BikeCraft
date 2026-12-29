@@ -60,13 +60,13 @@ pub fn tree_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: TreeMod
             // The U4 workspaces: their modules' groups, else the placeholder rows.
             _ if !output.is_empty() => module_groups(app, ui, &t, output),
             "disegno" => {
-                if group(app, ui, &t, "disegno:sheet1", "layout-template", lang.t("sheet1")).1 {
+                if group(app, ui, &t, "disegno:sheet1", "layout-template", lang.t("sheet1"), 0.0).1 {
                     tree_row(ui, &t, None, lang.t("side_view"), "1:5", false);
                     tree_row(ui, &t, None, lang.t("title_block"), "", false);
                 }
             }
             _ => {
-                if group(app, ui, &t, "model:bodies", "box", lang.t("bodies")).1 {
+                if group(app, ui, &t, "model:bodies", "box", lang.t("bodies"), 0.0).1 {
                     for name in [lang.t("frame"), lang.t("fork"), lang.t("wheels")] {
                         tree_row(ui, &t, None, name, "U4", false);
                     }
@@ -98,7 +98,8 @@ fn rail(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, forced: bool, right: bo
     let lang = app.lang();
     for (i, (icon, key, _)) in rail_items(app).into_iter().filter(|i| i.2).enumerate() {
         let slot = Rect::from_min_size(rect.min + panels::rail_slot(i, rect.height()), egui::Vec2::splat(panels::RAIL_BUTTON));
-        let tip = if i == 0 { format!("{} (⌘B)", lang.t(key)) } else { lang.t(key).to_string() };
+        let label = lang.t(if key == "dimensions" { "dimensions.ground" } else { key });
+        let tip = if i == 0 { format!("{label} (⌘B)") } else { label.to_owned() };
         let icon = if i == 0 && right { "chevrons-left" } else { icon };
         let button = widgets::icon_button_id(ui, rail_id(key), slot, icon, &tip, t.icon, t.hover);
         if !button.clicked() {
@@ -135,7 +136,7 @@ fn reveal_id() -> Id {
 fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
     let lang = app.lang();
     let units = app.settings.units;
-    let open = group(app, ui, t, "geometry", "ruler", lang.t("geometry")).1;
+    let open = group(app, ui, t, "geometry", "ruler", lang.t("geometry"), 0.0).1;
     for (i, f) in PRIMARY.iter().enumerate().filter(|_| open) {
         let unit = if f.angle { "°".to_string() } else { format!(" {}", units.suffix()) };
         let value = format!("{}{unit}", app.field_text(f));
@@ -149,14 +150,15 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
 
     // Dimensions: one eye for all (Studio's preset toggle), one per reading.
     let on = app.settings.readings;
-    let (header, open) = group(app, ui, t, "dimensions", "pencil-ruler", lang.t("dimensions"));
+    let moved = !bikecraft_presentation::standard_dimensions::layout(&app.doc().document).is_empty();
+    let reserve = if moved { 56.0 } else { 30.0 };
+    let (header, open) = group(app, ui, t, "dimensions", "pencil-ruler", lang.t("dimensions.ground"), reserve);
     let eye = Rect::from_center_size(pos2(header.right() - 16.0, header.center().y), vec2(24.0, 24.0));
     let tip = lang.t(if on { "readings_hide" } else { "readings_show" });
     if widgets::icon_button_at(ui, eye, if on { "eye" } else { "eye-off" }, tip, t.icon, t.hover).clicked() {
         app.settings.readings = !on;
     }
     // Studio's "Reset layout" of the readings: back to their automatic lanes, one undo step.
-    let moved = !bikecraft_presentation::standard_dimensions::layout(&app.doc().document).is_empty();
     if moved {
         let reset = Rect::from_center_size(pos2(header.right() - 42.0, header.center().y), vec2(24.0, 24.0));
         if widgets::icon_button_at(ui, reset, "undo-2", lang.t("readings_reset"), t.icon, t.hover).clicked() {
@@ -223,7 +225,7 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
         }
     }
 
-    let open = group(app, ui, t, "tubes", "layers", lang.t("tubes")).1;
+    let open = group(app, ui, t, "tubes", "layers", lang.t("tubes"), 0.0).1;
     let selected = app.doc().selected.clone();
     let tubes: Vec<(String, Option<f64>)> =
         if open { app.doc().drawing.parts.iter().map(|p| (p.id.clone(), p.length)).collect() } else { Vec::new() };
@@ -247,9 +249,9 @@ fn project_tree(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens) {
 
 /// A group header of the active tab's tree; a click on it (triangle or text)
 /// collapses or expands the group. Returns its rect and whether it is open.
-fn group(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, key: &str, icon: &str, label: &str) -> (Rect, bool) {
+fn group(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, key: &str, icon: &str, label: &str, right_reserve: f32) -> (Rect, bool) {
     let mut open = !app.doc().tree_closed.contains(key);
-    let (r, resp) = ui.push_id(("tree-group", key), |ui| tree_group(ui, t, icon, label, open)).inner;
+    let (r, resp) = ui.push_id(("tree-group", key), |ui| tree_group(ui, t, icon, label, open, right_reserve)).inner;
     // A rail icon asked for this group. Beside the panel, Geometry leaves the focus to it.
     if ui.data(|d| d.get_temp::<Id>(reveal_id())) == Some(Id::NULL.with(key)) {
         resp.scroll_to_me(Some(egui::Align::TOP));
@@ -270,7 +272,7 @@ fn group(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, key: &str, icon: &str,
     (r, open)
 }
 
-fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (Rect, egui::Response) {
+fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool, right_reserve: f32) -> (Rect, egui::Response) {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::DisclosureTriangle, true, label));
     ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
@@ -286,7 +288,12 @@ fn tree_group(ui: &mut Ui, t: &Tokens, icon: &str, label: &str, open: bool) -> (
     );
     widgets::focus_outline(ui, &resp, r, size::RADIUS_SM, t.accent);
     icons::paint(ui, Rect::from_center_size(pos2(r.left() + 24.0, r.center().y), vec2(14.0, 14.0)), icon, t.icon);
-    ui.painter().text(pos2(r.left() + 38.0, r.center().y), Align2::LEFT_CENTER, label, theme::font_semibold(size::FONT_LABEL), t.text);
+    let font = theme::font_semibold(size::FONT_LABEL);
+    let left = r.left() + 38.0;
+    let right = r.right() - right_reserve;
+    let shown = widgets::elide(ui, label, font.clone(), (right - left).max(0.0));
+    let clip = Rect::from_min_max(pos2(left, r.top()), pos2(right.max(left), r.bottom()));
+    ui.painter().with_clip_rect(clip).text(pos2(left, r.center().y), Align2::LEFT_CENTER, shown, font, t.text);
     (r, resp)
 }
 
@@ -340,7 +347,7 @@ fn module_groups(app: &mut BikeCraftApp, ui: &mut Ui, t: &Tokens, groups: Vec<cr
     let mut toggle = None;
     for (g, group) in groups.into_iter().enumerate() {
         // Keyed by its label: a language switch re-expands a collapsed module group.
-        if !self::group(app, ui, t, &format!("module:{}", group.label), group.icon, &group.label).1 {
+        if !self::group(app, ui, t, &format!("module:{}", group.label), group.icon, &group.label, 0.0).1 {
             continue;
         }
         for (r, row) in group.rows.into_iter().enumerate() {

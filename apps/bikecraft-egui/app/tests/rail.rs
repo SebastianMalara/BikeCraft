@@ -97,7 +97,7 @@ fn icon(h: &mut Harness<'static, State>, label: &str) -> Option<(egui::accesskit
 
 fn names() -> [String; 5] {
     let t = |k| Lang::En.t(k).to_string();
-    [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions")]
+    [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions.ground")]
 }
 
 fn focus(h: &mut Harness<'static, State>, node: egui::accesskit::NodeId) {
@@ -900,8 +900,40 @@ fn every_rail_icon_is_named_in_every_language() {
         app(&mut h).settings.lang = lang;
         settle(&mut h);
         let t = |k| lang.t(k).to_string();
-        for name in [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions")] {
+        for name in [format!("{} (⌘B)", t("expand")), t("geometry"), t("tubes"), t("components"), t("dimensions.ground")] {
             assert!(icon(&mut h, &name).is_some(), "{}: no {name}", lang.code());
+        }
+    }
+}
+
+#[test]
+fn piece_h_ground_heading_keeps_its_full_name_and_clears_the_eye_and_reset() {
+    for (lang, name) in Lang::ALL.into_iter().zip([
+        "Quote riferite al suolo", "Ground-referenced dimensions", "Bodenbezogene Maße",
+        "Cotas referidas al suelo", "Cotes rapportées au sol", "Cotas referidas ao solo",
+    ]) {
+        let mut h = project(vec2(1440.0, 900.0), 1.0, 0);
+        let a = app(&mut h);
+        a.settings.lang = lang;
+        let mut prefs = a.prefs();
+        prefs.tree_collapsed = false;
+        a.set_prefs(prefs);
+        for moved in [false, true] {
+            if moved {
+                let doc = app(&mut h).doc_mut();
+                doc.document = bikecraft_presentation::standard_dimensions::with_step(&doc.document, "reach", 2);
+            }
+            settle(&mut h);
+            let [(_, heading)] = nodes(&h, Role::DisclosureTriangle, name).try_into().expect("full name on the disclosure");
+            let controls = if moved { "readings_reset" } else { "readings_hide" };
+            let [(_, button)] = nodes(&h, Role::Button, lang.t(controls)).try_into().expect("header control");
+            let drawn = h.output().shapes.iter().find_map(|s| {
+                let egui::Shape::Text(text) = &s.shape else { return None };
+                let drawn = text.galley.text().trim_end_matches('…');
+                let rect = text.galley.rect.translate(text.pos.to_vec2());
+                (!drawn.is_empty() && name.starts_with(drawn) && heading.contains(rect.center())).then_some(rect)
+            }).expect("one-row heading is painted");
+            assert!(drawn.right() < button.left(), "{name}: {drawn:?} covers {button:?}");
         }
     }
 }
@@ -1488,15 +1520,42 @@ fn the_short_clearance_line_keeps_each_badge_with_its_value() {
             settle(&mut h);
             app(&mut h).form_select("diagram_view", "plan".into());
             settle(&mut h);
+            let panel = app(&mut h).probe.layout.unwrap().params.expect("expanded stay panel");
+            // Read both live rows before collapsing the panel to make the canvas use short badges.
+            let tyre = format!("H · {}", lang.t("rear.target.tyre"));
+            let ring = format!("I · {}", lang.t("plan.ring"));
+            let mut seen_reading = false;
+            let y = h.query_all_by(|n| n.role() == Role::ScrollBar)
+                .map(|n| n.rect())
+                .find(|r| r.height() > r.width() && panel.contains(r.center()))
+                .map_or(panel.bottom() - 62.0, |r| r.center().y);
+            h.event(egui::Event::PointerMoved(egui::pos2(panel.center().x, y)));
+            // A sheet can have blank space below its last row to keep keyboard focus reachable.
+            for _ in 0..30 {
+                seen_reading = [&tyre, &ring].into_iter().all(|reading| {
+                    h.output().shapes.iter().any(|s| {
+                        let egui::Shape::Text(t) = &s.shape else { return false };
+                        let rect = t.galley.rect.translate(t.pos.to_vec2());
+                        panel.intersect(s.clip_rect).intersect(rect).is_positive() && t.galley.text().contains(reading)
+                    })
+                });
+                if seen_reading {
+                    break;
+                }
+                h.event(egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: vec2(0.0, -32.0),
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
+                    modifiers: egui::Modifiers::NONE,
+                });
+                h.run_steps(3);
+            }
+            assert!(seen_reading, "{lang:?} {units:?}: the painted stay panel names H and I");
             let mut p = app(&mut h).prefs();
             p.params_collapsed = true;
             app(&mut h).set_prefs(p);
             settle(&mut h);
-            // The panel beside it says what the two letters stand for, in the plan view too.
-            let notes = app(&mut h).form().expect("form").notes.join(" ");
-            for (ring, words) in [("H", "rear.target.tyre"), ("I", "plan.ring")] {
-                assert!(notes.contains(&format!("{ring} · {}", lang.t(words))), "{lang:?}: {notes}");
-            }
             for shape in &h.output().shapes {
                 let egui::Shape::Text(t) = &shape.shape else { continue };
                 let text = t.galley.text();

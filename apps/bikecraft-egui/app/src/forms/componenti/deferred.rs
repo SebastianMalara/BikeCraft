@@ -73,6 +73,7 @@ thread_local! {
     pub(crate) static MODULE: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
     /// The same for the module with its texts, which a panel's drawing waits for.
     pub(crate) static TEXTS: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
+    pub(crate) static RETRIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// Whether the second module is here, without starting its load.
@@ -87,6 +88,8 @@ pub(crate) fn module_here() -> bool {
 pub(crate) fn retry_module() {
     #[cfg(target_family = "wasm")]
     web::retry();
+    #[cfg(all(test, not(target_family = "wasm")))]
+    RETRIES.set(RETRIES.get() + 1);
 }
 
 /// The loading note, or the failure with Try again, in place of My parts.

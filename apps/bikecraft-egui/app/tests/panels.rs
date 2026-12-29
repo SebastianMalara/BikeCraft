@@ -1702,7 +1702,7 @@ fn phone_default_six_readings_truthful_controls_and_long_frame_clearance() {
 
     // Explicit route via the phone Progetto rail 'Dimensions' button -> opens standard_dims sheet
     // with 'Show all dimensions' and per-reading toggles, without mutating hidden_readings.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Dimensions").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, Lang::En.t("dimensions.ground")).click();
     settle(&mut h);
     assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("standard_dims"), "tapping Dimensions on phone rail must open standard_dims");
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Show all dimensions").click();
@@ -1723,7 +1723,7 @@ fn phone_default_six_readings_truthful_controls_and_long_frame_clearance() {
     let long_count = app(&mut long_h).probe.readings.len();
     assert!(long_count > 0 && long_count <= 6, "longtail phone default should show <= 6 readings, got {long_count}");
     check_clearance(&long_h, "phone-longtail");
-    long_h.get_by_role_and_label(egui::accesskit::Role::Button, "Dimensions").click();
+    long_h.get_by_role_and_label(egui::accesskit::Role::Button, Lang::En.t("dimensions.ground")).click();
     settle(&mut long_h);
     assert_eq!(app(&mut long_h).panel().map(|p| p.cmd), Some("standard_dims"));
     long_h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Show all dimensions").click();

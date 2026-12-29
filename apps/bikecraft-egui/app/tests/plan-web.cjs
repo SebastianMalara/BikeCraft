@@ -3,7 +3,7 @@
 // requested at startup nor by the chainstay panel's side view, that choosing the
 // plan view loads it once, that dragging a bend there changes it (the drag ends
 // through the door), and that a failed download shows a note with Try again
-// that loads it. Positions are in the 1650 × 962 window. Serve build-web.sh's
+// in the canvas and the stay panel. Positions are in the 1650 × 962 window. Serve build-web.sh's
 // web-dist, then run with NODE_PATH pointing to Playwright:
 //   node app/tests/plan-web.cjs http://127.0.0.1:8796/ [screenshot-dir]
 const assert = require('node:assert/strict');
@@ -52,18 +52,19 @@ async function run(browser, lang, fail) {
     // The note says why, and Try again (My parts' button text) loads it.
     const retry = button('parts.retry');
     await page.waitForFunction(text => document.querySelector('[role=status]')?.textContent.includes(text), t('plan.loading'));
-    await retry.waitFor();
+    await page.waitForFunction(label => [...document.querySelectorAll('#studio-tree button[aria-describedby]')]
+      .some(el => (el.getAttribute('aria-label') || el.textContent) === label), t('parts.retry'));
     await page.waitForFunction(text => document.querySelector('[role=alert]')?.textContent.includes(text), t('plan.loadFailed'));
-    await page.waitForFunction(text => {
+    const active = await page.waitForFunction(text => {
       const canvas = document.querySelector('canvas');
       const active = document.getElementById(canvas?.getAttribute('aria-activedescendant'));
-      return active?.getAttribute('aria-label') === text;
+      return active?.getAttribute('aria-label') === text && active.id;
     }, t('parts.retry'));
     await page.locator(`[aria-label="${t('plan.loadFailed')}"], :text-is("${t('plan.loadFailed')}")`).first().waitFor({ state: 'attached' });
     await snap('failed');
     blocked = false;
-    await click(retry);
-    await retry.waitFor({ state: 'detached' });
+    await click(retry.and(page.locator(`#${await active.jsonValue()}`)));
+    await retry.first().waitFor({ state: 'detached' });
   }
   await page.waitForFunction(() => performance.getEntriesByName('bikecraft-parts-module').length > 0);
   await page.waitForTimeout(800);

@@ -380,7 +380,7 @@ fn tree_groups_collapse_and_expand_per_tab() {
         units.format(part.length.expect("tube length"), lang),
         units.suffix()
     );
-    let (tubes, dimensions) = (lang.t("tubes").to_string(), lang.t("dimensions").to_string());
+    let (tubes, dimensions) = (lang.t("tubes").to_string(), lang.t("dimensions.ground").to_string());
     // A reading may share the tube row's text, so count the rows in the tree.
     let in_tree = |h: &Harness<'static, State>| h.query_all_by_label(&row).filter(|n| in_tree_area(n.rect())).count();
     let shown = in_tree(&h);

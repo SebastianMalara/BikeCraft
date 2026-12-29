@@ -23,6 +23,8 @@ pub(super) mod power_unit;
 mod sc2_home;
 mod slider;
 mod solve_modes;
+#[cfg(test)]
+mod measurement_contrast;
 pub(super) mod studies;
 pub(super) mod tubes;
 pub(super) use crate::size_run::panel_diagram as size_run;
@@ -120,7 +122,33 @@ fn text_key(lang: Lang, id: &str, part: &str) -> String {
 /// drawing's root unless it is lit.
 fn lit_svg(svg: &str, key: &str, width: f32) -> String {
     let tag = format!(r#"data-d="{key}""#);
-    svg.replace(&tag, &format!(r##"{tag} data-drawing-annotations="1" stroke="#657568" stroke-width="{width}""##))
+    svg.replace(&tag, &format!(r##"{tag} data-drawing-annotations="true" stroke="#657568" stroke-width="{width}""##))
+}
+
+fn lit_width(id: &str, on_drawing: bool) -> f32 {
+    if id == "motor" {
+        4.8
+    } else if id == "motor-outer" {
+        4.6
+    } else if id.starts_with("beam")
+        || id.starts_with("motor")
+        || matches!(
+            id,
+            "seatstay_section" | "stay_bend" | "stay_bend-seat" | "import_frame" | "special_cargo" | "special_wheel_deck" | "special_longtail"
+        )
+    {
+        4.2
+    } else if id.starts_with("handlebar-") || matches!(id, "tube_sections" | "chainstay_section" | "primary") {
+        3.6
+    } else if matches!(id, "saddle" | "posture") || id.starts_with("saddle-") || id.starts_with("seatpost-") || id.starts_with("shoes-") {
+        3.2
+    } else if id.starts_with("tube_profile-") {
+        3.0
+    } else if on_drawing {
+        2.8
+    } else {
+        2.0
+    }
 }
 
 fn visible_svg(svg: &str, slots: &[Slot]) -> String {
@@ -177,8 +205,8 @@ fn reference_svg(lang: Lang, slots: &[Slot], frame: bool, lit: Option<usize>) ->
             continue;
         }
         let ink = if selected {
-            let paint = if basis == "frame" { r##"data-drawing-annotations="1" stroke="#657568""## } else { r##"stroke="#963a00""## };
-            let width = if basis == active { "3" } else { "2.3" };
+            let paint = if basis == "frame" { r##"data-drawing-annotations="true" stroke="#657568""## } else { r##"stroke="#963a00""## };
+            let width = if basis == active { "3.8" } else { "3.1" };
             Cow::Owned(format!(r#"{paint} stroke-width="{width}""#))
         } else {
             Cow::Borrowed(if lit.is_some() { r#"opacity=".33""# } else { "" })
@@ -985,18 +1013,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             Cow::Borrowed(text(lang, id, "svg"))
         };
         if let Some(i) = lit.filter(|_| !frame || id.starts_with("special_")) {
-            let weight = if handlebar {
-                3.6
-            } else if seating || beam || rider {
-                3.2
-            } else if tube_profile {
-                3.0
-            } else if on_drawing {
-                2.8
-            } else {
-                2.0
-            };
-            Cow::Owned(lit_svg(&svg, slots[i].key, weight))
+            Cow::Owned(lit_svg(&svg, slots[i].key, lit_width(id, on_drawing)))
         } else {
             svg
         }
@@ -2095,7 +2112,7 @@ mod tests {
             let themed = crate::preview::themed_svg(&lit_svg(SVG, "b", 2.0), &t, false, false).unwrap();
             let xml = usvg::roxmltree::Document::parse(&themed).unwrap();
             for n in xml.descendants().filter(|n| n.has_attribute("data-d")) {
-                let want = if n.attribute("data-d") == Some("b") { t.accent } else { t.drawing.dimension };
+                let want = if n.attribute("data-d") == Some("b") { crate::preview::dark_annotation_ink(&t) } else { t.drawing.dimension };
                 let stroke = n.attribute("stroke").unwrap_or_else(|| xml.root_element().attribute("stroke").unwrap());
                 assert_eq!(stroke, theme::hex(want), "dark {dark}: {:?}", n.attribute("data-d"));
             }

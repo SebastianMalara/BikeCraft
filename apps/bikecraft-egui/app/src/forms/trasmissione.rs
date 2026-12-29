@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Map, Value};
 
-use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use super::{no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, PlotSeries, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 
@@ -2049,7 +2049,7 @@ fn cable_plot(c: &Ctx, report: &Value) -> Field {
     ] {
         let points: Vec<[f64; 2]> = rows.iter().enumerate().filter_map(|(i, r)| r[key].as_f64().map(|v| [x(i, r), v + shift])).collect();
         if !points.is_empty() {
-            series.push((c.t(label), points));
+            series.push(PlotSeries { name: c.t(label), group: None, points });
         }
     }
     Field::new("cable_plot", c.t("drivetrainLab.plot"), Kind::Plot { x: c.t("drivetrainLab.gear"), y: "mm".into(), series }, "")

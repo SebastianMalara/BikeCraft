@@ -2931,18 +2931,18 @@ fn choosing_no_battery_does_not_read_the_battery_boxes() {
 
 /// Everything a changed choice must leave alone: the project, its undo steps, the
 /// drawing and the keyboard.
-fn traces(h: &mut Harness<'static, State>) -> String {
+fn traces(h: &mut Harness<'static, State>) -> (Option<egui::Id>, String) {
     let focused = h.ctx.memory(|m| m.focused());
     let a = app(h);
-    format!(
-        "{}|{}|{:?}|{:?}|{}|{}",
+    let document_trace = format!(
+        "{}|{}|{:?}|{}|{}",
         a.doc().history.current(),
         a.doc().history.steps().len(),
-        focused,
         a.panel().and_then(|p| p.focus),
         a.doc().document,
         a.doc().drawing.scene,
-    )
+    );
+    (focused, document_trace)
 }
 
 /// In a window with its own button, a changed list takes the refusal away and looks at
