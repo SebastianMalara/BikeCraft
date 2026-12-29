@@ -451,9 +451,6 @@ def main() -> int:
                 privacy = read_private(proposal)
                 if not isinstance(privacy, dict) or not isinstance(privacy.get("policy"), dict):
                     raise ReleaseError("The privacy proposal has no policy object.")
-                version = privacy["policy"].get("version")
-                if version is not None and not (isinstance(version, str) and re.fullmatch(r"[0-9]+(\.[0-9]+)*", version)):
-                    raise ReleaseError("policy.version in the privacy proposal is not a version number.")
                 if args.privacy_final:
                     privacy["policy"]["status"] = "final"
                 day = args.privacy_release_date.isoformat()
@@ -463,9 +460,7 @@ def main() -> int:
                 build_command.extend(["--privacy-config", str(config_path)])
                 # The privacy gate compares the bundle with the configuration it was staged from.
                 gate_env["BIKECRAFT_EXPECT_PRIVACY_CONFIG"] = str(config_path)
-                # From the command's own options, not from the proposal.
-                print(f"Privacy proposal ({'final' if args.privacy_final else 'draft'}), "
-                      f"updated and effective {day}", flush=True)
+                print(f"Privacy proposal: updated and effective {day}", flush=True)
 
             run(build_command, env=python_env)
             check_clean_tree(head)

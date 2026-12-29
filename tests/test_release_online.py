@@ -196,15 +196,12 @@ def test_driver_stops_on_pasted_bundle_metadata(release, monkeypatch, capsys, fi
 
 
 @pytest.mark.parametrize(('text', 'said'), [
-    (json.dumps({'policy': {'status': 'draft', 'version': PASTED}}), 'policy.version'),
-    (json.dumps({'policy': {'status': 'draft', 'version': {'email': PASTED}}}), 'policy.version'),
-    (json.dumps({'policy': {'status': 'draft', 'version': {PASTED: 1}}}), 'policy.version'),
     (json.dumps([PASTED]), 'policy object'),
     (json.dumps(PASTED), 'policy object'),
     (json.dumps({'policy': PASTED}), 'policy object'),
     (json.dumps({PASTED: 1}), 'policy object'),
     ('{"policy": ' + PASTED, 'unreadable'),
-], ids=['version-text', 'version-value', 'version-key', 'list', 'string', 'policy-text', 'no-policy', 'broken'])
+], ids=['list', 'string', 'policy-text', 'no-policy', 'broken'])
 @pytest.mark.parametrize('options', [['--privacy-final'], ['--privacy-release-date', '2027-01-02']],
                          ids=['final', 'draft'])
 def test_driver_stops_on_pasted_proposal_data(release, monkeypatch, capsys, options, text, said):
@@ -213,6 +210,34 @@ def test_driver_stops_on_pasted_proposal_data(release, monkeypatch, capsys, opti
     proposal.parent.mkdir(parents=True)
     proposal.write_text(text)
     assert said in stopped_run(release, monkeypatch, capsys, options)
+
+
+@pytest.mark.parametrize('version', ['2027-01-20', PASTED, {'email': PASTED}, {PASTED: 1}],
+                         ids=['label', 'text', 'value', 'key'])
+@pytest.mark.parametrize('options', [['--privacy-final', '--privacy-release-date', '2027-01-02'],
+                                     ['--privacy-release-date', '2027-01-02']], ids=['final', 'draft'])
+def test_driver_passes_any_version_on_and_never_prints_it(release, monkeypatch, capsys, options, version):
+    """The stage validates the proposal; the driver only keeps the version out of the log."""
+    make_bundle(release, monkeypatch)
+    proposal = release.ROOT / 'docs/deploy/privacy-config.proposta.json'
+    proposal.parent.mkdir(parents=True)
+    proposal.write_text(json.dumps({'policy': {'status': 'draft', 'version': version}}))
+    staged = []
+
+    def run(command, **kwargs):
+        if 'scripts/stage_egui_online.py' in command:
+            staged.append(json.loads(Path(command[command.index('--privacy-config') + 1]).read_text()))
+        return ''
+
+    monkeypatch.setattr(release, 'run', run)
+    monkeypatch.setattr(release, 'check_staged', lambda build, env: None)
+    monkeypatch.setattr(release, 'wrangler', lambda args, **kwargs: '')
+    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
+    assert release.main() == 0
+    assert staged[0]['policy']['version'] == version
+    captured = capsys.readouterr()
+    assert PASTED not in captured.out + captured.err
+    assert 'Privacy proposal: updated and effective 2027-01-02' in captured.out
 
 
 @pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served',
