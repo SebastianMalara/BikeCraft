@@ -166,7 +166,7 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
 
 
 @pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served',
-                                   'guide_missing'])
+                                   'guide_missing', 'guide_wrong_language', 'sources_wrong'])
 def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
@@ -202,17 +202,23 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
             guides_seen.append(suffix)
             if fault == 'guide_missing' and suffix == 'guide-fr':
                 return 404, {}, b''
-            return 200, {}, b'<html><section id="elaborati">'
+            served = 'it' if fault == 'guide_wrong_language' and suffix == 'guide-fr' else languages[suffix]
+            return 200, {}, f'<html lang="{served}"><section id="elaborati">'.encode()
         if suffix in moved:
-            moved_seen.append(suffix)
-            assert kwargs == {'follow': False}
-            return 301, {'location': moved[suffix]}, b''
+            if kwargs:
+                assert kwargs == {'follow': False}
+                moved_seen.append(suffix)
+                return 301, {'location': moved[suffix]}, b''
+            followed.append(suffix)
+            return 200, {}, b'another file' if fault == 'sources_wrong' else b'name\tsource\n'
         assert suffix in ('_headers', 'api/project')
         return 404, {}, b''
 
     guides = ['guide', 'guide-en', 'guide-de', 'guide-es', 'guide-fr', 'guide-pt']
     moved = {'selfhost-sources.tsv': '/third-party-sources.tsv', 'guide-figures/results.webp': '/guide#elaborati'}
-    guides_seen, moved_seen = [], []
+    languages = dict(zip(guides, ['it', 'en', 'de', 'es', 'fr', 'pt-PT']))
+    guides_seen, moved_seen, followed = [], [], []
+    (release.BUNDLE / 'third-party-sources.tsv').write_bytes(b'name\tsource\n')
     retired = [p.lstrip('/').replace('*', '0000/studio.js') for p in release.RETIRED_STUDIO]
     retired_seen = []
     monkeypatch.setattr(release, 'fetch', fetch)
@@ -228,6 +234,12 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert not browser_calls
         return
+    if fault in ('guide_wrong_language', 'sources_wrong'):
+        match = '/guide-fr: status 200' if fault == 'guide_wrong_language' else 'selfhost-sources.tsv does not reach'
+        with pytest.raises(release.ReleaseError, match=match):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls
+        return
     if fault == 'missing_security_header':
         with pytest.raises(release.ReleaseError, match='Header X-Frame-Options'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
@@ -237,7 +249,7 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert len(browser_calls) == 1
         assert retired_seen == retired and 'index.html' in retired and '_studio/0000/studio.js' in retired
-        assert guides_seen == guides and moved_seen == list(moved)
+        assert guides_seen == guides and moved_seen == list(moved) and followed == ['selfhost-sources.tsv']
     else:
         with pytest.raises(release.ReleaseError, match='bikecraft_sheet_pdf_bg.wasm: status 404'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)

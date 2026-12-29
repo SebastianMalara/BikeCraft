@@ -281,14 +281,18 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
 
     for page in GUIDES:
         status, _, body = fetch(base + page)
-        if status != 200 or b'id="elaborati"' not in body:
-            raise ReleaseError(f"/{page}: status {status} or not the guide")
+        language = {"guide": "it", "guide-pt": "pt-PT"}.get(page, page[-2:])
+        if status != 200 or b'id="elaborati"' not in body or f'<html lang="{language}"'.encode() not in body:
+            raise ReleaseError(f"/{page}: status {status} or not the {language} guide")
     for path, target in MOVED.items():
         status, headers, _ = fetch(base + path.lstrip("/"), follow=False)
         location = urllib.parse.urljoin(base, headers.get("location", ""))
         if status != 301 or location != base + target.lstrip("/"):
             raise ReleaseError(f"{path} answers {status} to {location!r}, expected 301 to {target}")
-    print(f"Guides: {len(GUIDES)} pages; {len(MOVED)} moved addresses answer 301")
+    status, _, body = fetch(base + "selfhost-sources.tsv")
+    if status != 200 or body != (BUNDLE / "third-party-sources.tsv").read_bytes():
+        raise ReleaseError(f"/selfhost-sources.tsv does not reach the staged source inventory (status {status})")
+    print(f"Guides: {len(GUIDES)} pages in their languages; {len(MOVED)} moved addresses answer 301")
 
     # The retired web Studio's paths answer 301 to the start page, which answers 200 above.
     for path in RETIRED_STUDIO:
