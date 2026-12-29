@@ -2890,3 +2890,42 @@ fn axle_interface_shows_both_diameters_and_points_to_wheels_only_when_mounted_an
         assert!(!axle[2].contains("Wheels"), "{hub}: unmounted wheel must not point to Wheels: {axle:?}");
     }
 }
+
+#[test]
+fn rohloff_drive_line_reports_missing_catalogue_value_with_no_direction() {
+    use bikecraft_egui::i18n::Lang;
+
+    let base: Value = serde_json::from_str(GRAVEL).unwrap();
+    let rows_for = |doc: Value| -> Vec<Vec<String>> {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        forms::build(&app, "drive_compat", &Default::default())
+            .fields
+            .into_iter()
+            .find_map(|f| match f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table")
+    };
+    for declared in [None, Some("chain"), Some("belt")] {
+        let mut doc = base.clone();
+        doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 54.0, "thickness_mm": 3.0}]);
+        doc["drivetrain"]["selected_chainring"] = json!(0);
+        doc["drivetrain"]["cassette"] = json!([{"teeth": 16, "chainline_mm": 54.0, "thickness_mm": 2.0}]);
+        doc["drivetrain"]["selected_cog"] = json!(0);
+        let mut cat = json!({"internal_drive": {"id": "rohloff-speedhub-135-cc-oem"}});
+        if let Some(line) = declared {
+            cat["frame_fit"] = json!({"drive_line": line});
+        }
+        doc["drivetrain"]["catalog"] = cat;
+        let rows = rows_for(doc);
+        let row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.drive_line")).expect("rohloff drive_line row");
+        assert_eq!(row[1], "Unverified", "{declared:?}: {row:?}");
+        assert!(
+            row[2].ends_with("Project: 54 mm\nThe catalogue data of Rohloff Speedhub 500/14 Standard 135 CC OEM do not give it: check the maker's documents."),
+            "{declared:?}: {row:?}"
+        );
+        assert!(!row[2].contains("Chainline") && !row[2].contains("Configure"), "{declared:?}: {row:?}");
+    }
+}

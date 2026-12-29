@@ -1275,9 +1275,10 @@ fn check_place(slot: &str, key: &str, rec: &Value, doc: &Value) -> Option<&'stat
         "chainline" if slot != "internal_drive" => Some("chainline"),
         "drive_line" if slot == "internal_drive" => {
             // Configure writes frame_fit.drive_line when an internal drive is selected.
-            // Once declared, Configure has no stock-sprocket or line-offset control for this check.
+            // Skip if already declared, or if the catalogue lacks both chainline and beltline (e.g. Rohloff).
             let declared = drive["catalog"]["frame_fit"]["drive_line"].as_str().is_some_and(|s| !s.is_empty());
-            (!declared && matches!(sys, "hub" | "cvt_hub" | "gearbox")).then_some(configurator::CMD)
+            let has_cat_line = rec["dimensions_mm"]["chainline"].is_number() || rec["dimensions_mm"]["beltline"].is_number();
+            (!declared && has_cat_line && matches!(sys, "hub" | "cvt_hub" | "gearbox")).then_some(configurator::CMD)
         }
         "rear_old" if slot == "internal_drive" => matches!(sys, "hub" | "cvt_hub").then_some(configurator::CMD),
         "axle_interface" if slot == "internal_drive" => {
@@ -1363,6 +1364,30 @@ fn derived_compat_values(c: &Ctx, slot: &str, key: &str, rec: &Value, verdict: &
             let obs = c.scene()["effective_geometry"]["bb_width"].as_f64().or_else(|| doc["frame"]["geometry"]["bb_width"].as_f64())?;
             let cat = if (low - high).abs() <= 1e-6 { c.mm(Some(low)) } else { format!("{}–{}", c.mm(Some(low)), c.mm(Some(high))) };
             Some(compat_values(c, &c.mm(Some(obs)), &cat))
+        }
+        "drive_line" => {
+            let sys = bikecraft_core::drive_config::system_type(rec);
+            if !matches!(sys, "hub" | "cvt_hub" | "gearbox") {
+                return None;
+            }
+            let declared = frame_fit["drive_line"].as_str().filter(|s| !s.is_empty());
+            let field = match declared {
+                Some("chain") => "chainline",
+                Some("belt") => "beltline",
+                _ if !dims["chainline"].is_number() && !dims["beltline"].is_number() => {
+                    if drive["sizing"]["mode"] == "belt" { "beltline" } else { "chainline" }
+                }
+                _ => return None,
+            };
+            if dims[field].is_number() {
+                return None;
+            }
+            let measured = if sys == "gearbox" {
+                array(&drive["chainrings"]).get(index(&drive["selected_chainring"])).and_then(|r| r["chainline_mm"].as_f64())
+            } else {
+                array(&drive["cassette"]).get(index(&drive["selected_cog"])).and_then(|r| r["chainline_mm"].as_f64())
+            };
+            measured.map(|v| format!("{}: {}", c.t("driveCompat.project"), c.mm(Some(v))))
         }
         "front_chainring_min" => {
             let req = fit["min_chainring_teeth"].as_u64()?;
@@ -1566,6 +1591,9 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 (_, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
                 (_, false, false) => Some(compat_values(c, &required, &actual)),
             };
+            if key == "drive_line" && verdict == "unknown" && req_missing && cat_missing && values.is_some() && what.is_none() && !part.is_empty() {
+                what = Some(c.lang.f("driveCompat.missingCatalog", &[("part", &part)]));
+            }
             if values.is_none() && what.is_none() {
                 what = Some(c.t("driveCompat.checkDocs").to_owned());
             }
