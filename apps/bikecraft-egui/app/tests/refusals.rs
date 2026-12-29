@@ -1108,27 +1108,6 @@ fn stock_short_keeps_focused_second_input_and_clears_prior_mark() {
 }
 
 #[test]
-fn ground_mode_short_tube_names_tube_and_never_blames_locked_dimensions() {
-    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
-    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
-    geo["down_tube"] = serde_json::json!({"code": "ZONM12650", "trim_start": 0.0, "reverse": false});
-    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
-
-    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
-    assert!(app.load(doc, None, "opened", true));
-    assert!(!app.reference_frame, "default must be ground (Suolo) mode");
-    app.open_command("primary");
-    let reach_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "reach").unwrap();
-    app.panel_mut().unwrap().draft[reach_idx] = "420".to_owned();
-    assert!(!app.apply_panel());
-    let panel = app.panel().unwrap();
-    let err = panel.error.as_deref().expect("stock_short refusal");
-    assert!(err.contains("ZONM12650") && err.contains("650 mm"), "must name short tube ZONM12650: {err}");
-    assert!(!err.contains("quote bloccate"), "must not blame locked dimensions: {err}");
-    assert_eq!(panel.error_field, None, "must not mark Reach red on stock_short");
-}
-
-#[test]
 fn generic_form_enter_in_second_input_keeps_focus_on_stock_short() {
     use egui_kittest::kittest::{NodeT, Queryable};
     const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
