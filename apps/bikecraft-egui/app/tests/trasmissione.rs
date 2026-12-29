@@ -2508,3 +2508,42 @@ fn explicit_mark_set_preserves_old_marks_and_skips_new_checks() {
         .unwrap_or_default();
     assert!(caption.contains("HG+") && caption.contains("LG"), "caption missing chain families: {caption:?}");
 }
+
+#[test]
+fn effigear_mount_and_gates_application_omit_false_guidance() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["chainrings"] = json!([{"teeth": 39, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    doc["drivetrain"]["selected_chainring"] = json!(0);
+    doc["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    doc["drivetrain"]["selected_cog"] = json!(0);
+    doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "effigear-mimic-evo-6"}});
+    doc["drivetrain"]["sizing"] = json!({
+        "mode": "belt",
+        "belt_pitch_mm": 11.0,
+        "gates": {
+            "product_line": "CDX",
+            "belt_part_number": "11M-108T-12CTS BLUE",
+            "front_sprocket_part_number": "CT11394AA",
+            "rear_sprocket_part_number": "CT1119SMN"
+        }
+    });
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form
+        .fields
+        .iter()
+        .find_map(|f| match &f.kind {
+            Kind::Table { rows, .. } => Some(rows),
+            _ => None,
+        })
+        .expect("compat table");
+
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.gearbox_mount")).expect("effigear gearbox_mount row");
+    assert_eq!(mount, &vec!["Gearbox mount".to_owned(), "Unverified".to_owned(), "Effigear MIMIC Evo 6-speed".to_owned()], "{mount:?}");
+
+    let app_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.application")).unwrap_or_else(|| panic!("missing gates application row in {rows:?}"));
+    assert_eq!(app_row, &vec!["Intended use (Gates)".to_owned(), "Unverified".to_owned(), String::new()], "{app_row:?}");
+}

@@ -1247,15 +1247,16 @@ fn fit_value(v: &Value) -> String {
     }
 }
 
-/// The panel that sets what a check needs: the derailleurs for their mount, the
-/// chainline panel, the chain panel for sizing, the configurator for the parts.
-fn check_place(slot: &str, key: &str) -> &'static str {
+/// The panel that sets what a check needs, when one actually exists.
+fn check_place(slot: &str, key: &str) -> Option<&'static str> {
     match key {
-        "mount" | "clamp_diameter" => "derailleurs",
-        "chainline" => "chainline",
-        "frame_opening" | "tensioner" if slot == "gates" => configurator::CMD,
-        _ if slot == "gates" || slot == "sizing" => "chain",
-        _ => configurator::CMD,
+        "mount" | "clamp_diameter" => Some("derailleurs"),
+        "chainline" if slot != "internal_drive" => Some("chainline"),
+        "frame_opening" | "tensioner" if slot == "gates" => Some(configurator::CMD),
+        "external_sprockets" | "primary_ratio" if slot == "internal_drive" => Some(configurator::CMD),
+        _ if slot == "sizing" => Some("chain"),
+        _ if matches!(slot, "crankset" | "cassette" | "front" | "rear" | "chain") => Some(configurator::CMD),
+        _ => None,
     }
 }
 
@@ -1418,24 +1419,17 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             }
             let req_missing = missing(&check["required"]);
             let cat_missing = missing(&check["component"]);
-            let place = c.lang.t(&format!("cmd.{}", check_place(slot, key)));
+            let place = check_place(slot, key).map(|cmd| c.lang.t(&format!("cmd.{cmd}")));
             let what = match verdict {
                 "unknown" => match (req_missing, cat_missing) {
-                    (true, true)
-                        if !part.is_empty()
-                            && slot != "gates"
-                            && check["reason"] == "missing_published_or_project_value" =>
-                    {
-                        c.lang.f("driveCompat.missingBoth", &[("place", place), ("part", &part)])
-                    }
-                    (true, true) => c.lang.f("driveCompat.unverified", &[("place", place)]),
-                    (true, false) => c.lang.f("driveCompat.missingProject", &[("place", place)]),
-                    (false, true) if !part.is_empty() => c.lang.f("driveCompat.missingCatalog", &[("part", &part)]),
-                    (false, true) => c.lang.f("driveCompat.unverified", &[("place", place)]),
-                    (false, false) => c.lang.f("driveCompat.unverified", &[("place", place)]),
+                    (true, true) => place.map(|p| c.lang.f("driveCompat.unverified", &[("place", p)])),
+                    (true, false) => place.map(|p| c.lang.f("driveCompat.missingProject", &[("place", p)])),
+                    (false, true) if !part.is_empty() => Some(c.lang.f("driveCompat.missingCatalog", &[("part", &part)])),
+                    (false, true) => place.map(|p| c.lang.f("driveCompat.unverified", &[("place", p)])),
+                    (false, false) => place.map(|p| c.lang.f("driveCompat.unverified", &[("place", p)])),
                 },
-                "warning" if check["reason"] == "within_derailleur_margin" => c.t("driveWizard.margin"),
-                _ => c.lang.f("driveCompat.differs", &[("place", place)]),
+                "warning" if check["reason"] == "within_derailleur_margin" => Some(c.t("driveWizard.margin").to_owned()),
+                _ => place.map(|p| c.lang.f("driveCompat.differs", &[("place", p)])),
             };
             let rank = match verdict {
                 "error" => 0,
@@ -1482,7 +1476,9 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             if let Some(values) = values {
                 details.push(values);
             }
-            details.push(what);
+            if let Some(what) = what {
+                details.push(what);
+            }
             result.push((
                 rank,
                 CompatRow { cells: vec![label, c.t(&format!("driveWizard.verdict.{verdict}")), details.join("\n")], mark },
