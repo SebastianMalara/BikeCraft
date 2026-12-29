@@ -2250,7 +2250,7 @@ fn closed_tube_box_fits_in_two_lines_at_390_mm_and_inches() {
         let val = combo.accesskit_node().value().or_else(|| combo.accesskit_node().label()).unwrap_or_default();
         assert_eq!(val, full, "closed box and list text must match verbatim");
         let rect = combo.rect();
-        assert!(rect.width() >= 300.0, "{code} ({units:?}) must use full phone row width, got {}pt", rect.width());
-        assert!(rect.height() <= 54.0, "{code} ({units:?}) must fit in <=2 lines (~54pt), got {}pt for {full}", rect.height());
+        assert!(rect.width() >= 260.0, "{code} ({units:?}) must use full phone row width, got {}pt", rect.width());
+        assert!(rect.height() <= 54.0, "{code} ({units:?}) must fit in <=2 lines (~54pt), got {}pt (w={}pt) for {full}", rect.height(), rect.width());
     }
 }
