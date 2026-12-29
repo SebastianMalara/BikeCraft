@@ -1067,6 +1067,14 @@ fn mount_ids(r: &Value) -> Vec<&str> {
     array(&r["drivetrain"]["mounts"]).iter().filter_map(Value::as_str).collect()
 }
 
+fn has_mount_control(r: &Value) -> bool {
+    !mount_ids(r).is_empty()
+}
+
+fn has_clamp_control(side: &str, r: &Value, mount: &str) -> bool {
+    side == "front_derailleur" && has_mount_control(r) && mount == "clamp_band"
+}
+
 /// The model in use and the choice of every catalogue model of this kind, so a
 /// part can be picked even when the configurator's speed filter leaves it out
 /// (a 12-speed derailleur on an 11-speed cassette); Compatibility then says
@@ -1089,13 +1097,13 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
         &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &drive_door::key_data(c.lang, r).unwrap_or_else(|| "…".into()))],
     ));
     let catalog = &doc["drivetrain"]["catalog"];
-    let mounts = mount_ids(r);
-    if !mounts.is_empty() {
+    if has_mount_control(r) {
+        let mounts = mount_ids(r);
         let mut choices: Vec<(String, String)> = mounts.iter().map(|m| (m.to_string(), c.t(&format!("driveParts.mount.{m}")))).collect();
         choices.insert(0, (String::new(), c.t("driveParts.mountUnknown")));
         let mount = catalog[format!("{side}_mount")].as_str().unwrap_or("");
         f.push(c.choice("mount", "driveWizard.mount", choices, mount));
-        if side == "front_derailleur" && mount == "clamp_band" {
+        if has_clamp_control(side, r, mount) {
             f.push(
                 c.num("clamp_diameter_mm", "driveWizard.clampDiameter", Unit::Mm, catalog["front_clamp_diameter_mm"].as_f64()).letter('H'),
             );
@@ -1247,14 +1255,17 @@ fn fit_value(v: &Value) -> String {
     }
 }
 
-/// The panel that sets what a check needs, when one actually exists.
-fn check_place(slot: &str, key: &str) -> Option<&'static str> {
+/// The panel that sets what a check needs, using the same condition that creates the control.
+fn check_place(slot: &str, key: &str, rec: &Value, doc: &Value) -> Option<&'static str> {
     match key {
-        "mount" | "clamp_diameter" => Some("derailleurs"),
+        "mount" if matches!(slot, "front" | "rear") => has_mount_control(rec).then_some("derailleurs"),
+        "clamp_diameter" if slot == "front" => {
+            let mount = doc["drivetrain"]["catalog"]["front_derailleur_mount"].as_str().unwrap_or("");
+            has_clamp_control("front_derailleur", rec, mount).then_some("derailleurs")
+        }
         "chainline" if slot != "internal_drive" => Some("chainline"),
         "frame_opening" | "tensioner" if slot == "gates" => Some(configurator::CMD),
         "external_sprockets" | "primary_ratio" if slot == "internal_drive" => Some(configurator::CMD),
-        _ if slot == "sizing" => Some("chain"),
         _ if matches!(slot, "crankset" | "cassette" | "front" | "rear" | "chain") => Some(configurator::CMD),
         _ => None,
     }
@@ -1419,7 +1430,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             }
             let req_missing = missing(&check["required"]);
             let cat_missing = missing(&check["component"]);
-            let place = check_place(slot, key).map(|cmd| c.lang.t(&format!("cmd.{cmd}")));
+            let place = check_place(slot, key, rec, &c.app.doc().document).map(|cmd| c.lang.t(&format!("cmd.{cmd}")));
             let what = match verdict {
                 "unknown" => match (req_missing, cat_missing) {
                     (true, true) => place.map(|p| c.lang.f("driveCompat.unverified", &[("place", p)])),

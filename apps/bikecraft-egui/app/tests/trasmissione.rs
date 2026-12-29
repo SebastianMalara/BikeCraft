@@ -2583,3 +2583,35 @@ fn rear_old_gets_comparison_mark_for_legacy_and_modern_hubs() {
     assert_eq!(old.value, "148 mm");
     assert_eq!(old.hint.as_deref(), Some("142 mm"));
 }
+
+#[test]
+fn derailleur_mount_direction_follows_control_availability() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["catalog"]["rear_derailleur_id"] = json!("sram-rival-mechanical-unidentified");
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows), _ => None }).expect("compat table");
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveWizard.mount")).expect("sram rival mount row");
+    assert_eq!(
+        mount,
+        &vec![
+            "Mount".to_owned(),
+            "Unverified".to_owned(),
+            "SRAM Rival mechanical Long cage, model unidentified".to_owned(),
+        ],
+        "model without mounts must omit Derailleurs direction: {mount:?}"
+    );
+
+    // Model with mounts keeps the Derailleurs direction.
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["catalog"]["rear_derailleur_id"] = json!(RX822);
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows), _ => None }).expect("compat table");
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveWizard.mount")).expect("rx822 mount row");
+    assert!(mount[2].contains(Lang::En.t("cmd.derailleurs")), "model with mounts keeps direction: {mount:?}");
+}
