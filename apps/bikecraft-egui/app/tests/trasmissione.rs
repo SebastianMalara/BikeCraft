@@ -2699,7 +2699,11 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
     let rows = rows_for(schlumpf);
     assert_eq!(
         find(&rows, "driveCheck.shell_width"),
-        vec!["Shell width", "Error", &format!("Schlumpf Speed Drive 34T integrated ring\n{check_docs}")]
+        vec![
+            "Shell width",
+            "Error",
+            "Schlumpf Speed Drive 34T integrated ring\nProject: 73 mm · Catalogue: 68–72 mm\nDoes not match: change it under Sections."
+        ]
     );
 
     // 2. Gates CDN refused by its product-line rule (urban with 19T rear < 22T).
@@ -2821,4 +2825,68 @@ fn compat_rows_report_exact_facts_and_only_existing_controls() {
         .collect();
     assert!(!details_nodes.is_empty(), "populated Details line must render");
     assert!(details_nodes.iter().all(|l| l.contains(check_docs)), "unexpected Details nodes: {details_nodes:?}");
+}
+
+#[test]
+fn axle_interface_shows_both_diameters_and_points_to_wheels_only_when_mounted_and_fixable() {
+    use bikecraft_egui::i18n::Lang;
+
+    let base: Value = serde_json::from_str(GRAVEL).unwrap();
+    let rows_for = |doc: Value| -> Vec<Vec<String>> {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        forms::build(&app, "drive_compat", &Default::default())
+            .fields
+            .into_iter()
+            .find_map(|f| match f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table")
+    };
+    let find = |rows: &[Vec<String>], key: &str| -> Vec<String> {
+        rows.iter().find(|r| r[0] == Lang::En.t(key)).unwrap_or_else(|| panic!("missing {key} in {rows:?}")).clone()
+    };
+
+    for (hub, old) in [("classified-powershift-hub-142-cd27", 142.0), ("classified-powershift-hub-148-cd27", 148.0)] {
+        let mut doc = base.clone();
+        doc["wheels"]["rear"]["hub_old_mm"] = json!(old);
+        doc["wheels"]["rear"]["axle_diameter_mm"] = json!(10.0);
+        doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        doc["drivetrain"]["selected_chainring"] = json!(0);
+        doc["drivetrain"]["cassette"] = json!([{"teeth": 11, "chainline_mm": 45.0, "thickness_mm": 2.0}, {"teeth": 42, "chainline_mm": 42.0, "thickness_mm": 2.0}]);
+        doc["drivetrain"]["selected_cog"] = json!(0);
+        doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": hub}});
+
+        let rows = rows_for(doc.clone());
+        let axle = find(&rows, "driveCheck.axle_interface");
+        assert_eq!(axle[1], "Error", "{hub}: {axle:?}");
+        assert!(axle[2].ends_with("Project: 10 mm · Catalogue: 12 mm\nDoes not match: change it under Wheels."), "{hub}: {axle:?}");
+
+        if hub == "classified-powershift-hub-142-cd27" {
+            let ring_min = find(&rows, "driveCheck.front_chainring_min");
+            assert_eq!(ring_min[1], "Error", "{hub}: {ring_min:?}");
+            assert!(ring_min[2].ends_with("Project: 38T · Catalogue: ≥ 44T\nDoes not match: change it under Configure."), "{hub}: {ring_min:?}");
+        }
+
+        let max_cog = find(&rows, "driveCheck.cassette_range_and_ebike");
+        assert_eq!(max_cog[1], "Error", "{hub}: {max_cog:?}");
+        assert!(max_cog[2].contains("Project: 42T · Catalogue: ≤ 40T"), "{hub}: {max_cog:?}");
+
+        // Setting the wheel axle to 12 mm turns Error into Unverified with matching values and no Wheels direction.
+        doc["wheels"]["rear"]["axle_diameter_mm"] = json!(12.0);
+        let rows = rows_for(doc.clone());
+        let axle = find(&rows, "driveCheck.axle_interface");
+        assert_eq!(axle[1], "Unverified", "{hub}: {axle:?}");
+        assert!(axle[2].ends_with("Project: 12 mm · Catalogue: 12 mm"), "{hub}: {axle:?}");
+        assert!(!axle[2].contains("Wheels"), "{hub}: matching axle must not point to Wheels: {axle:?}");
+
+        // Without a mounted rear wheel, Wheels has no axle control: show catalogue value only, no Wheels direction.
+        doc["wheels"] = Value::Null;
+        let rows = rows_for(doc);
+        let axle = find(&rows, "driveCheck.axle_interface");
+        assert_eq!(axle[1], "Unverified", "{hub}: {axle:?}");
+        assert!(axle[2].ends_with("Catalogue: 12 mm"), "{hub}: {axle:?}");
+        assert!(!axle[2].contains("Wheels"), "{hub}: unmounted wheel must not point to Wheels: {axle:?}");
+    }
 }

@@ -1280,6 +1280,25 @@ fn check_place(slot: &str, key: &str, rec: &Value, doc: &Value) -> Option<&'stat
             (!declared && matches!(sys, "hub" | "cvt_hub" | "gearbox")).then_some(configurator::CMD)
         }
         "rear_old" if slot == "internal_drive" => matches!(sys, "hub" | "cvt_hub").then_some(configurator::CMD),
+        "axle_interface" if slot == "internal_drive" => {
+            // Wheels edits wheels.rear.axle_diameter_mm only when the rear wheel is mounted.
+            let wheel_mounted = doc["wheels"]["rear"].is_object();
+            let wheel_axle = doc["wheels"]["rear"]["axle_diameter_mm"].as_f64();
+            let frame_axle = drive["catalog"]["frame_fit"]["rear_axle_diameter_mm"].as_f64();
+            let req_axle = rec["dimensions_mm"]["axle_diameter"].as_f64();
+            let wheel_can_fix = match (frame_axle, wheel_axle, req_axle) {
+                (Some(f), Some(w), _) if (f - w).abs() > 1e-6 => true,
+                (None, Some(w), Some(r)) if (w - r).abs() > 1e-6 => true,
+                (None, None, Some(_)) => true,
+                _ => false,
+            };
+            (wheel_mounted && wheel_can_fix).then_some("wheels")
+        }
+        "shell_width" if slot == "internal_drive" => {
+            (rec["drivetrain"]["fit"]["bb_shell_width_mm"][0].is_number() && rec["drivetrain"]["fit"]["bb_shell_width_mm"][1].is_number())
+                .then_some("sections")
+        }
+        "front_chainring_min" if slot == "internal_drive" => (!line_is_belt).then_some(configurator::CMD),
         "external_sprockets" | "primary_ratio" if slot == "internal_drive" => Some(configurator::CMD),
         "frame_opening" | "tensioner" if slot == "gates" => line_is_belt.then_some(configurator::CMD),
         _ if slot == "chain" => (!line_is_belt && rear_is_cassette).then_some(configurator::CMD),
@@ -1309,6 +1328,61 @@ fn mount_value(c: &Ctx, v: &Value) -> String {
 /// "Project: 11 · Catalogue: 12", the two sides of a check in one line.
 fn compat_values(c: &Ctx, project: &str, catalog: &str) -> String {
     format!("{}: {project} · {}: {catalog}", c.t("driveCompat.project"), c.t("driveCompat.catalog"))
+}
+
+/// Real project/catalogue values for status-only internal_drive checks, matching the core's exact inputs.
+fn derived_compat_values(c: &Ctx, slot: &str, key: &str, rec: &Value, verdict: &str) -> Option<String> {
+    if slot != "internal_drive" {
+        return None;
+    }
+    let doc = &c.app.doc().document;
+    let drive = &doc["drivetrain"];
+    let fit = &rec["drivetrain"]["fit"];
+    let dims = &rec["dimensions_mm"];
+    let frame_fit = &drive["catalog"]["frame_fit"];
+    let pair = |proj: Option<String>, cat: Option<String>| match (proj, cat) {
+        (Some(p), Some(k)) => Some(compat_values(c, &p, &k)),
+        (Some(p), None) => Some(format!("{}: {p}", c.t("driveCompat.project"))),
+        (None, Some(k)) => Some(format!("{}: {k}", c.t("driveCompat.catalog"))),
+        (None, None) => None,
+    };
+    match key {
+        "axle_interface" => {
+            let req = dims["axle_diameter"].as_f64();
+            let obs = frame_fit["rear_axle_diameter_mm"].as_f64().or_else(|| doc["wheels"]["rear"]["axle_diameter_mm"].as_f64());
+            pair(obs.map(|v| c.mm(Some(v))), req.map(|v| c.mm(Some(v))))
+        }
+        "rear_axle_diameter" => {
+            // Legacy path (drivetrain_catalog.rs:672-682) does not read wheels.rear.axle_diameter_mm.
+            let req = dims["axle_diameter"].as_f64();
+            let obs = frame_fit["rear_axle_diameter_mm"].as_f64();
+            pair(obs.map(|v| c.mm(Some(v))), req.map(|v| c.mm(Some(v))))
+        }
+        "shell_width" => {
+            let (low, high) = (fit["bb_shell_width_mm"][0].as_f64()?, fit["bb_shell_width_mm"][1].as_f64()?);
+            let obs = c.scene()["effective_geometry"]["bb_width"].as_f64().or_else(|| doc["frame"]["geometry"]["bb_width"].as_f64())?;
+            let cat = if (low - high).abs() <= 1e-6 { c.mm(Some(low)) } else { format!("{}–{}", c.mm(Some(low)), c.mm(Some(high))) };
+            Some(compat_values(c, &c.mm(Some(obs)), &cat))
+        }
+        "front_chainring_min" => {
+            let req = fit["min_chainring_teeth"].as_u64()?;
+            let min_ring = array(&drive["chainrings"]).iter().filter_map(|r| r["teeth"].as_u64()).min()?;
+            Some(compat_values(c, &format!("{min_ring}T"), &format!("≥ {req}T")))
+        }
+        "cassette_range_and_ebike" if verdict == "error" => {
+            let max_cog = array(&drive["cassette"]).iter().filter_map(|r| r["teeth"].as_u64()).max()?;
+            let ebike = frame_fit["ebike"].as_bool();
+            let limit = if fit["single_sprocket_pair"] == true {
+                fit["max_rear_sprocket_teeth"].as_u64()
+            } else if ebike == Some(true) {
+                fit["max_cassette_teeth_ebike"].as_u64().or_else(|| fit["max_cassette_teeth"].as_u64())
+            } else {
+                fit["max_cassette_teeth"].as_u64()
+            }?;
+            (max_cog > limit).then(|| compat_values(c, &format!("{max_cog}T"), &format!("≤ {limit}T")))
+        }
+        _ => None,
+    }
 }
 
 pub(crate) const COMPAT_CONFIGURE: &str = "open_configurator";
@@ -1472,7 +1546,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             let shown = |v: &Value| if key == "mount" { mount_value(c, v) } else { fit_value(v) };
             let required = shown(&check["required"]);
             let actual = shown(&check["component"]);
-            // Rear hub spacing compares actual inputs in the chosen unit.
+            // Checks whose core payload carries only status still have real project/catalogue operands.
             let rear_old_pair = if key == "rear_old" && req_missing && cat_missing {
                 if let Some(cat_old) = rec["dimensions_mm"]["hub_spacing"].as_f64() {
                     c.app.doc().document["wheels"]["rear"]["hub_old_mm"].as_f64().map(|proj| (proj, cat_old))
@@ -1487,7 +1561,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
             let rear_old_shown = rear_old_pair.map(|(proj, cat)| (c.mm(Some(proj)), c.mm(Some(cat))));
             let values = match (&rear_old_shown, req_missing, cat_missing) {
                 (Some((proj, cat)), true, true) => Some(compat_values(c, proj, cat)),
-                (_, true, true) => None,
+                (_, true, true) => derived_compat_values(c, slot, key, rec, verdict),
                 (_, true, false) => Some(format!("{}: {actual}", c.t("driveCompat.catalog"))),
                 (_, false, true) => Some(format!("{}: {required}", c.t("driveCompat.project"))),
                 (_, false, false) => Some(compat_values(c, &required, &actual)),
