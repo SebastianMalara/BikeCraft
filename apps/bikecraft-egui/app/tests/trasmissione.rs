@@ -2573,7 +2573,7 @@ fn rear_old_gets_comparison_mark_for_legacy_and_modern_hubs() {
         let form = forms::build(&app, "drive_compat", &Default::default());
         let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
         let old = marks.iter().find(|f| f.label == Lang::En.t("driveCheck.rear_old")).expect("legacy rear_old mark");
-        assert!(old.key.ends_with(":comparison"), "expected comparison kind: {}", old.key);
+        assert!(old.key.ends_with(":rear_old"), "expected rear_old kind: {}", old.key);
         assert_eq!(old.letter, Some('A'));
         assert_eq!(old.value, req);
         assert_eq!(old.hint.as_deref(), Some(act));
@@ -2590,7 +2590,7 @@ fn rear_old_gets_comparison_mark_for_legacy_and_modern_hubs() {
     let form = forms::build(&app, "drive_compat", &Default::default());
     let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
     let old = marks.iter().find(|f| f.label == Lang::En.t("driveCheck.rear_old")).expect("modern rear_old mark");
-    assert!(old.key.ends_with(":comparison"), "expected comparison kind: {}", old.key);
+    assert!(old.key.ends_with(":rear_old"), "expected rear_old kind: {}", old.key);
     assert_eq!(old.value, "148 mm");
     assert_eq!(old.hint.as_deref(), Some("142 mm"));
 }
@@ -2661,6 +2661,8 @@ fn operandless_legacy_mark_is_omitted_while_text_array_comparison_stays_marked()
     let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
     assert!(marks.iter().all(|f| f.label != chainline_label), "chainline remains unmarked: {marks:?}");
     let cc = marks.iter().find(|f| f.label == Lang::En.t("driveWizard.cassetteChain")).expect("cassette_chain mark");
+    assert!(cc.key.ends_with(":comparison"), "chain-family mismatch must use comparison, never rear_old: {}", cc.key);
+    assert!(marks.iter().all(|f| !f.key.ends_with(":rear_old")), "chain mismatch alone must not emit rear_old: {marks:?}");
     assert_eq!(cc.value, "HG+");
     assert_eq!(cc.hint.as_deref(), Some("LG"));
 }

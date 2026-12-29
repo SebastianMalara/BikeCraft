@@ -49,7 +49,6 @@ pub(crate) fn show_form(
         })
         .collect();
     let open = app.settings.flags.get("diagram_open_drive_compat").copied().unwrap_or_default();
-    let unique_marks = marks.iter().enumerate().all(|(i, mark)| marks[..i].iter().all(|other| other.kind != mark.kind));
     let height = if chips { 160.0 } else { (body_h - 138.0).clamp(72.0, 180.0) };
     let spec = Spec {
         id: "drive_compat",
@@ -57,7 +56,7 @@ pub(crate) fn show_form(
         aspect: 0.5,
         min_height: Some(if chips { 136.0 } else { 100.0 }),
         chips: true,
-        badges_below: !unique_marks,
+        badges_below: true,
         room: if chips { 0.0 } else { body_h - 84.0 },
         frame: false,
         context: None,

@@ -1316,6 +1316,7 @@ pub(crate) const COMPAT_CONFIGURE: &str = "open_configurator";
 #[derive(Clone, Copy)]
 enum CompatKind {
     Comparison,
+    RearOld,
     Chainline,
     ChainlineSpec,
     Links,
@@ -1329,6 +1330,7 @@ impl CompatKind {
     fn key(self) -> &'static str {
         match self {
             Self::Comparison => "comparison",
+            Self::RearOld => "rear_old",
             Self::Chainline => "chainline",
             Self::ChainlineSpec => "chainline_spec",
             Self::Links => "links",
@@ -1497,7 +1499,7 @@ fn compatibility_rows(c: &Ctx, drivetrain: &Value) -> Vec<CompatRow> {
                 && (!req_missing || !cat_missing)
                 && (MARKED_CHECK_KEYS.contains(&key.as_str()) || numeric_value(&check["required"]) || numeric_value(&check["component"]));
             let mark = if let Some((proj, cat)) = rear_old_shown {
-                Some((CompatKind::Comparison, proj, cat))
+                Some((CompatKind::RearOld, proj, cat))
             } else {
                 has_mark.then(|| {
                     let kind = match key.as_str() {
@@ -2370,7 +2372,7 @@ mod check_label_tests {
         let rows = table_rows(&form);
         let old_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("legacy rear_old row");
         assert!(old_row[2].contains("142 mm") && old_row[2].contains("135 mm"), "legacy OLD: {:?}", old_row[2]);
-        assert!(form.fields.iter().any(|f| f.key.starts_with("compat_row:") && f.key.ends_with(":comparison") && f.label == Lang::En.t("driveCheck.rear_old")), "comparison mark on legacy rear_old");
+        assert!(form.fields.iter().any(|f| f.key.starts_with("compat_row:") && f.key.ends_with(":rear_old") && f.label == Lang::En.t("driveCheck.rear_old")), "rear_old mark on legacy rear_old");
 
         // Modern hub path: rear wheel hub_old_mm (148) vs catalog hub_spacing (142).
         let mut modern = base_doc.clone();
@@ -2382,7 +2384,7 @@ mod check_label_tests {
         let rows = table_rows(&form);
         let old_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("modern rear_old row");
         assert!(old_row[2].contains("148 mm") && old_row[2].contains("142 mm"), "modern OLD: {:?}", old_row[2]);
-        assert!(form.fields.iter().any(|f| f.key.starts_with("compat_row:") && f.key.ends_with(":comparison") && f.label == Lang::En.t("driveCheck.rear_old")), "comparison mark on modern rear_old");
+        assert!(form.fields.iter().any(|f| f.key.starts_with("compat_row:") && f.key.ends_with(":rear_old") && f.label == Lang::En.t("driveCheck.rear_old")), "rear_old mark on modern rear_old");
 
         // Legacy hub in inches.
         let inch_app = make(Lang::En, crate::settings::Units::Inches, legacy);
@@ -2425,10 +2427,19 @@ mod check_label_tests {
         let table: Value = serde_json::from_str(raw).unwrap();
         let svg = table["diagram.drive_compat.svg"]["*"].as_str().unwrap();
         let marks = table["diagram.drive_compat.marks"]["*"].as_str().unwrap();
-        // Neutral dropouts and hub carry no data-d; only the inner-face dimension is tagged comparison.
-        assert!(svg.contains("<path d=\"M22 12h6v34h-6zM82 12h6v34h-6z"), "missing neutral dropouts/hub");
-        assert_eq!(svg.matches("data-d=\"comparison\"").count(), 1, "only the dimension line may light: {svg}");
-        assert!(svg.contains("<path data-d=\"comparison\" d=\"M28 46v12M82 46v12M28 52h54"), "dimension must span inner faces");
-        assert!(marks.contains("comparison 0.153 0.289"), "mark must sit on the inner-face dimension: {marks}");
+        // Main's comparison pictogram and all existing mark positions stay untouched.
+        assert!(svg.contains("<path data-d=\"comparison\" d=\"M20 30H90M20 30l8-5m-8 5 8 5M90 45H20m70-5-8-5m8 5-8 5\"/>"), "comparison restored");
+        assert_eq!(
+            marks,
+            "comparison 0.15 0.21;chainline 0.47 0.19;chainline_spec 0.81 0.19;links 0.15 0.62;sprocket_overlap 0.47 0.58;rear_old 0.153 0.94;capacity_front 0.81 0.86;capacity_rear 0.47 0.86;cable_pull 0.83 0.58"
+        );
+        // Neutral dropouts and hub carry no data-d; only the inner-face dimension is tagged rear_old.
+        assert!(svg.contains("<path d=\"M22 140h6v24h-6zM82 140h6v24h-6z"), "missing neutral dropouts/hub");
+        assert_eq!(svg.matches("data-d=\"rear_old\"").count(), 1, "only the rear_old dimension may light: {svg}");
+        assert!(svg.contains("<path data-d=\"rear_old\" d=\"M28 164v10M82 164v10M28 169h54"), "dimension must span inner faces");
+        // All 6 languages carry the rear_old caption.
+        for code in ["it", "en", "de", "es", "fr", "pt"] {
+            assert!(table["diagram.drive_compat.caption.rear_old"][code].as_str().is_some_and(|s| !s.is_empty()), "{code}");
+        }
     }
 }

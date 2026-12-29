@@ -1,9 +1,9 @@
 {
   "diagram.drive_compat.svg": {
-    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"180\" viewBox=\"0 0 360 180\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path d=\"M22 12h6v34h-6zM82 12h6v34h-6zM28 26h8m38 0h8M36 21h38v10H36zM41 15v22M69 15v22\"/><path data-d=\"comparison\" d=\"M28 46v12M82 46v12M28 52h54M28 52l6-3.5m-6 3.5 6 3.5M82 52l-6-3.5m6 3.5-6 3.5\"/><path data-d=\"chainline\" d=\"M140 15V55M200 15V55M140 35H200m-8-5 8 5-8 5M200 35h-60m8-5-8 5 8 5\"/><path data-d=\"chainline_spec\" d=\"M260 15V55M320 15V55M260 35H320m-8-5 8 5-8 5M320 35h-60m8-5-8 5 8 5\"/><path data-d=\"links\" d=\"M20 95h70v20H20zM28 95v20m14-20v20m14-20v20m14-20v20M20 130h70m-70 0 8-5m-8 5 8 5m54-5-8-5m8 5-8 5\"/><circle data-d=\"sprocket_overlap\" cx=\"155\" cy=\"105\" r=\"18\"/><circle data-d=\"sprocket_overlap\" cx=\"185\" cy=\"105\" r=\"18\"/><path data-d=\"sprocket_overlap\" d=\"M165 93a18 18 0 0 1 0 24M175 93a18 18 0 0 0 0 24\"/><circle data-d=\"cable_pull\" cx=\"280\" cy=\"105\" r=\"14\"/><circle data-d=\"cable_pull\" cx=\"320\" cy=\"105\" r=\"9\"/><path data-d=\"cable_pull\" d=\"M280 91a14 14 0 0 1 14 14M320 96a9 9 0 0 0-9 9M294 105h18m-6-4 6 4-6 4\"/><path data-d=\"capacity_front\" d=\"M260 140v20m0-20-6 8m6-8 6 8M320 140v20m0-20-6 8m6-8 6 8M260 170h60m-60 0 8-5m-8 5 8 5m44-5-8-5m8 5-8 5\"/><path data-d=\"capacity_rear\" d=\"M140 150H200M140 150l8-5m-8 5 8 5M200 160h-60m60-5-8-5m8 5-8 5M148 145v10m44-10v10M140 170h60m-60 0 8-5m-8 5 8 5m44-5-8-5m8 5-8 5\"/></svg>"
+    "*": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"360\" height=\"180\" viewBox=\"0 0 360 180\" fill=\"none\" stroke=\"#657568\" stroke-width=\"1.3\"><path data-d=\"comparison\" d=\"M20 30H90M20 30l8-5m-8 5 8 5M90 45H20m70-5-8-5m8 5-8 5\"/><path data-d=\"chainline\" d=\"M140 15V55M200 15V55M140 35H200m-8-5 8 5-8 5M200 35h-60m8-5-8 5 8 5\"/><path data-d=\"chainline_spec\" d=\"M260 15V55M320 15V55M260 35H320m-8-5 8 5-8 5M320 35h-60m8-5-8 5 8 5\"/><path data-d=\"links\" d=\"M20 95h70v20H20zM28 95v20m14-20v20m14-20v20m14-20v20M20 130h70m-70 0 8-5m-8 5 8 5m54-5-8-5m8 5-8 5\"/><circle data-d=\"sprocket_overlap\" cx=\"155\" cy=\"105\" r=\"18\"/><circle data-d=\"sprocket_overlap\" cx=\"185\" cy=\"105\" r=\"18\"/><path data-d=\"sprocket_overlap\" d=\"M165 93a18 18 0 0 1 0 24M175 93a18 18 0 0 0 0 24\"/><circle data-d=\"cable_pull\" cx=\"280\" cy=\"105\" r=\"14\"/><circle data-d=\"cable_pull\" cx=\"320\" cy=\"105\" r=\"9\"/><path data-d=\"cable_pull\" d=\"M280 91a14 14 0 0 1 14 14M320 96a9 9 0 0 0-9 9M294 105h18m-6-4 6 4-6 4\"/><path d=\"M22 140h6v24h-6zM82 140h6v24h-6zM28 152h8m38 0h8M36 147h38v10H36zM41 143v18M69 143v18\"/><path data-d=\"rear_old\" d=\"M28 164v10M82 164v10M28 169h54M28 169l6-3m-6 3 6 3M82 169l-6-3m6 3-6 3\"/><path data-d=\"capacity_front\" d=\"M260 140v20m0-20-6 8m6-8 6 8M320 140v20m0-20-6 8m6-8 6 8M260 170h60m-60 0 8-5m-8 5 8 5m44-5-8-5m8 5-8 5\"/><path data-d=\"capacity_rear\" d=\"M140 150H200M140 150l8-5m-8 5 8 5M200 160h-60m60-5-8-5m8 5-8 5M148 145v10m44-10v10M140 170h60m-60 0 8-5m-8 5 8 5m44-5-8-5m8 5-8 5\"/></svg>"
   },
   "diagram.drive_compat.marks": {
-    "*": "comparison 0.153 0.289;chainline 0.47 0.19;chainline_spec 0.81 0.19;links 0.15 0.62;sprocket_overlap 0.47 0.58;capacity_front 0.81 0.86;capacity_rear 0.47 0.86;cable_pull 0.83 0.58"
+    "*": "comparison 0.15 0.21;chainline 0.47 0.19;chainline_spec 0.81 0.19;links 0.15 0.62;sprocket_overlap 0.47 0.58;rear_old 0.153 0.94;capacity_front 0.81 0.86;capacity_rear 0.47 0.86;cable_pull 0.83 0.58"
   },
   "diagram.drive_compat.legend": {
     "it": "Le lettere collegano ogni controllo numerico alla sua riga. Attiva una lettera per vedere valori e riferimento di misura.",
@@ -68,6 +68,14 @@
     "es": "{label}: componente {actual} · requerido {required} · {status}. Excepción de tiro del cable: comprueba las velocidades; no la des por compatible automáticamente.",
     "fr": "{label}: composant {actual} · requis {required} · {status}. Exception de tirage de câble : vérifiez les vitesses sans la considérer automatiquement compatible.",
     "pt": "{label}: componente {actual} · exigido {required} · {status}. Exceção de puxada do cabo: verifique as velocidades sem a considerar automaticamente compatível."
+  },
+  "diagram.drive_compat.caption.rear_old": {
+    "it": "{label}: progetto {required} · catalogo {actual} · {status}. Distanza tra le facce interne dei forcellini posteriori.",
+    "en": "{label}: project {required} · catalogue {actual} · {status}. Distance between the inner faces of the rear dropouts.",
+    "de": "{label}: Projekt {required} · Katalog {actual} · {status}. Abstand zwischen den Innenseiten der hinteren Ausfallenden.",
+    "es": "{label}: proyecto {required} · catálogo {actual} · {status}. Distancia entre las caras interiores de las punteras traseras.",
+    "fr": "{label}: projet {required} · catalogue {actual} · {status}. Distance entre les faces intérieures des pattes arrière.",
+    "pt": "{label}: projeto {required} · catálogo {actual} · {status}. Distância entre as faces interiores das ponteiras traseiras."
   },
   "diagram.drive_compat.caption.comparison": {
     "it": "{label}: progetto {required} · catalogo/componente {actual} · {status}. Confronta i due valori nella stessa unità e sullo stesso riferimento.",
