@@ -388,6 +388,39 @@ fn the_phrase_rules_catch_what_they_must_and_no_more() {
     assert_eq!(wrong("pt", "other.key", "união dos tirantes"), None);
 }
 
+#[test]
+fn import_sketch_insets_and_drop_end_on_base_tube_endpoints() {
+    let raw: serde_json::Value = serde_json::from_str(include_str!("../assets/i18n/shell-diagram-import.json")).unwrap();
+    let svg = raw["diagram.import_frame.svg"]["*"].as_str().unwrap();
+    let parse_points = |d: &str| -> Vec<String> {
+        let mut pts = Vec::new();
+        for seg in d.split('M').filter(|s| !s.is_empty()) {
+            for pair in seg.split('L').filter(|s| !s.is_empty()) {
+                pts.push(pair.trim().to_owned());
+            }
+        }
+        pts
+    };
+    let base_line = svg.lines().find(|l| l.contains("stroke=\"#24392d\"")).expect("base tube path");
+    let base_d = base_line.split("d=\"").nth(1).unwrap().split('"').next().unwrap();
+    let endpoints: std::collections::BTreeSet<String> = parse_points(base_d).into_iter().collect();
+
+    for key in ["seat_joint_inset", "seat_stay_drop", "top_joint_inset", "down_joint_inset"] {
+        let tag = format!("data-d=\"{key}\"");
+        let dashed = svg.lines().find(|l| l.contains(&tag) && l.contains("stroke-dasharray")).unwrap_or_else(|| panic!("missing {key}"));
+        let d = dashed.split(" d=\"").nth(1).unwrap().split('"').next().unwrap();
+        let leaders: Vec<&str> = d.split('M').filter(|s| !s.is_empty()).collect();
+        assert_eq!(leaders.len(), 2, "{key}: expected two leader lines in {d}");
+        for leader in leaders {
+            let start = leader.split('L').next().unwrap().trim();
+            assert!(
+                endpoints.contains(start),
+                "{key}: leader starts at ({start}) which is not a tube endpoint in {endpoints:?}"
+            );
+        }
+    }
+}
+
 /// `some_id` outside a `{placeholder}`.
 fn shows_an_id(text: &str) -> bool {
     // A drawing names its own parts.
