@@ -1,5 +1,7 @@
 # Scheda locale di qualifica CNC
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 **Stato: nessuna qualifica produttiva.** Tutti gli output CNC di BikeCraft restano `simulation_only`: l’intestazione del G-code, i nomi `*-sim.ngc` e il campo `scope` lo dichiarano su Studio, CLI e MCP. Questa scheda raccoglie le prove esistenti sul commit `1cc0b00` (10 novembre 2026) e fissa una checklist per i casi non provati. Non autorizza output produttivo, non registra prove su macchina e non chiude #22.
 
 Le prove sono quelle già presenti nel repository. La scheda non aggiunge né esegue prove su controller o macchina. Contratto e limiti del generatore: [Simulazione CNC](miter-cnc.md). Norme: [Norme di riferimento](standards-scope.md).

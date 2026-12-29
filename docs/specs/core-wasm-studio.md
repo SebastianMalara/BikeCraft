@@ -1,7 +1,7 @@
 # CORE-03 — Studio con Worker e WebAssembly
 
 This specification records the retired JavaScript Studio. For current
-Studio behavior, see the [egui app guide](../../apps/bikecraft-egui/README.md)
+Studio behavior (the retired one is at revision `v1.6.1`), see the [egui app guide](../../apps/bikecraft-egui/README.md)
 and [Online release instructions](../deploy/online.md).
 
 La modifica per [#36](https://github.com/SebastianMalara/BikeCraft/issues/36) è integrata con la [PR #42](https://github.com/SebastianMalara/BikeCraft/pull/42). Il [core Rust nativo](core-rust-native.md) è integrato con [#41](https://github.com/SebastianMalara/BikeCraft/pull/41). Il contratto e le tolleranze rimangono quelli di [CORE-01](core-contract-v1.md).

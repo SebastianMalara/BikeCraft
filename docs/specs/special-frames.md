@@ -95,8 +95,8 @@ available. Longtail retains its ordinary frame tools and clearance guards.
 
 Native and WASM execute the same Rust catalog, validation, application, resolution
 and SVG code. Python performs no competing geometry implementation. Host routes
-`/api/special-frame-catalog` and `/api/special-frame` provide the same contract in
-the Python host and the online adapter.
+The egui app calls the same core contract. The web Studio's HTTP routes for it are
+at revision `v1.6.1`.
 
 ## Verification
 

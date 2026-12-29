@@ -1,5 +1,7 @@
 # Corone e pacco pignoni
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 Apri **Pedivelle e trasmissione** dalla barra componenti, poi **Corone e pacco pignoni**.
 Un progetto senza trasmissione offre **Aggiungi trasmissione**. Nell’assieme montato
 il pannello mostra lo schema delle linee catena, il rapporto e le due griglie dei denti.

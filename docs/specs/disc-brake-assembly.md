@@ -1,5 +1,7 @@
 # Freni dell’assieme
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 ## Freni a disco
 
 **Ruote e freni → Freni**, con **Disco** come tipo, permette di aggiungere, configurare e rimuovere il freno anteriore e quello posteriore indipendentemente. I controlli primari sono diametro del rotore, angolo pinza, famiglia di attacco e presenza di un adattatore di studio. Il dettaglio **Quote disco e attacco** raccoglie spessore, larghezza della pista e posizione del disco e dell’attacco. La selezione dal disegno apre il freno corrispondente. Le due viste 2D e la build SolidCraft/STEP usano le stesse primitive.

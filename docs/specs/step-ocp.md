@@ -1,10 +1,10 @@
 # Backend STEP diretto con OCP
 
 Il backend facoltativo `bikecraft.step_ocp` scrive STEP usando Open CASCADE
-(OCP), senza avviare FreeCAD o SolidCraft. In Studio è il percorso
-della scelta **STEP** nel dialogo **Genera 3D** e nei pannelli di esportazione
-degli studi tandem e cargo; l'FCStd resta generato da FreeCAD. Il percorso
-`freecad-step` (CLI, MCP e `/api/freecad-build` con `format: "step"`) resta
+(OCP), senza avviare FreeCAD o SolidCraft. Si usa da Python e dal comando
+`bikecraft-step-ocp`; l'app egui nativa genera il proprio STEP con OCCT collegato
+([guida](../deploy/native-step-occt.md)) e Online non genera STEP. Il percorso
+`freecad-step` (CLI e MCP) resta
 disponibile e separato: non esiste alcun ripiego automatico da un backend
 all'altro.
 
@@ -33,8 +33,8 @@ Nel profilo telaio, i foderi orizzontali tondi con più pieghe usano la stessa
 sequenza di rette e archi tangenti del disegno e della distinta.
 Per un carro esplicito i foderi risolti sostituiscono anche lo yoke schematico.
 Se mancano le piastre scorrevoli o con incasso per il mozzo oppure i manicotti
-del piantone, Studio elenca le esclusioni prima del download. Il piano e il
-rapporto le registrano in `omitted` e un commento nell’intestazione STEP le
+del piantone, il piano e il
+rapporto registrano le esclusioni in `omitted` e un commento nell’intestazione STEP le
 conserva nel file. La verifica riguarda solo i solidi presenti.
 
 Ogni corpo deve essere di uno di questi tipi, con dati coerenti; per ognuno il
@@ -174,26 +174,7 @@ Il report contiene `backend: "ocp"`, versione OCP, `profile`, `solid_count`,
 `sha256`, `plan_sha256`, `source_kind`, `source_sha256`, `document_sha256` per
 un documento e i limiti.
 
-## Studio
-
-`POST /api/step-build` con `{document, core}` e token di sessione:
-
-| Esito | Stato | `code` |
-| --- | --- | --- |
-| token assente o errato | 403 | — |
-| versione del motore diversa | 409 | `core_mismatch` |
-| esportazione già in corso | 409 | `step_busy` |
-| OCP non installato | 503 | `step_unavailable` (con `install`) |
-| geometria non rappresentabile | 422 | `step_unsupported` |
-| verifica dei solidi fallita | 500 | `step_failed` |
-| file verificato | 200 | — |
-
-La risposta 200 contiene un link `/download/<token>/step-ocp`. Prima di
-pubblicarlo Studio controlla percorso (nessun link simbolico, cartella
-`step-ocp-*` sotto `output_root()/step-studio`), SHA-256 del file e del
-documento, `backend`, profilo e `solid_count` intero positivo uguale a
-`validated_bodies`. Ogni download ricontrolla l'hash: un file alterato
-restituisce 404.
+La route HTTP dello Studio web ritirato (`/api/step-build`) e le sue prove sono alla revisione `v1.6.1`.
 
 ## CLI
 
@@ -224,10 +205,6 @@ Il comando stampa il report JSON su stdout e gli errori su stderr, con codice 2.
 - `tests/test_step_ocp.py`: attese analitiche (Pappus, tronco di cono, piastre
   con fori), rifiuti, matching con duplicati e ambiguità, dipendenza assente,
   roundtrip reali per tutti gli otto tipi di corpo su documenti reali.
-- `tests/test_studio_step.py`: route con token, `core_mismatch`, dipendenza
-  assente, geometria rifiutata, identità dell'artefatto, download con hash e
-  copy aggiornata in tutte le lingue.
-- `scripts/studio_step_smoke.cjs`: smoke browser del dialogo Genera 3D.
 
 Nessuno di questi avvia FreeCAD o SolidCraft.
 
@@ -242,4 +219,4 @@ Nessuno di questi avvia FreeCAD o SolidCraft.
 - I riferimenti (datum) del piano non sono scritti nello STEP.
 - Non sono modellati filettature, tolleranze di fabbricazione o resistenza.
 - OCP è una dipendenza facoltativa: senza di essa il resto di BikeCraft
-  continua a funzionare e Studio mostra come installarla.
+  continua a funzionare.

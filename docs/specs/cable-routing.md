@@ -1,5 +1,7 @@
 # Guide, asole e percorsi cavi
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 ## Contratto 1.0 e uso in Studio
 
 In **Borracce e accessori → Passaggio cavi e tubi**, aggiungere una guida o una linea. La stessa voce in **Tubi e costruzione**, **Freni** e **Pedivelle e trasmissione** apre il dettaglio in **Borracce e accessori** e porta il focus al titolo. La posa e la funzione (incluso motore) si scelgono nel dettaglio della linea. Le modifiche di un dettaglio si confermano insieme. Il riepilogo elenca i raccordi e segnala i percorsi irrisolti.

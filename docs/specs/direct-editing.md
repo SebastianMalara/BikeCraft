@@ -1,5 +1,7 @@
 # Modifica diretta sul disegno
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 **Estensione compatibile (b, e), vista laterale.** I campi precedenti conservano significato e formato. Sui membri misurabili, `editable_parts[id].side` aggiunge i due estremi proiettati in mm, le misure della corda (lunghezza centro–centro 3D e inclinazione in laterale rispetto al suolo) e le quote contestuali disponibili. I valori sono calcolati dal core sulla posa risolta. Un consumatore può ignorare `side`. Le curve del modello condiviso sono manipolabili qui solo se hanno una proiezione curva laterale; la transazione laterale pilota `offset_z_mm`. Le curve senza freccia laterale restano gestite dalla vista nel piano del rispettivo fodero.
 
 Le inclinazioni della corda in `side.angle` seguono i campi angolari del telaio: valore positivo, asse della corda senza verso, arrotondamento visibile a un decimo di grado. La transazione conserva il verso della corda esistente mentre applica il valore positivo.

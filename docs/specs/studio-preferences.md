@@ -1,5 +1,7 @@
 # Preferenze di Studio
 
+> Web Studio passages here (screens, `/api/` routes, `scripts/` smokes, `tests/test_studio*`) are history, at revision `v1.6.1`; the current Studio is the [egui app](../../apps/bikecraft-egui/README.md).
+
 Apri **Preferenze** nella testata. Scegli la vista all’avvio, mostra o nascondi la griglia e ingrandisci il testo dell’editor. La griglia del disegno di lavoro si riflette nel relativo export SVG o immagine.
 
 Apri **Impostazioni iniziali delle tavole** per impostare formato, orientamento, unità, griglia e risoluzione raster. Per i testi generati nel cartiglio puoi scegliere italiano o inglese. Per la tavola puoi scegliere sans serif o monospaziato. Le tavole hanno un controllo separato per la propria griglia. Puoi modificare questi valori nel dialogo della tavola durante la sessione. Le pagine già aggiunte alla raccolta conservano le impostazioni con cui sono state preparate.
