@@ -527,7 +527,7 @@ fn templates_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut archive = false;
     let mut browse = false;
     let actions = [(lang.t("close"), widgets::Kind::Quiet, true)];
-    let (clicked, place) = crate::chrome::show_dialog(&ctx, "project-templates", 560.0, &actions, &mut |ui| {
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "project-templates", 560.0, &actions, None, &mut |ui| {
         let width = ui.available_width();
         crate::chrome::modal_title(ui, lang.t("template.title"));
         ui.label(RichText::new(lang.t("template_help")).size(size::FONT_SMALL).color(t.text_dim));
@@ -661,7 +661,7 @@ fn share_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     let mut pick = false;
     let mut import = false;
     let actions = [(lang.t("close"), widgets::Kind::Quiet, true)];
-    let (clicked, place) = crate::chrome::show_dialog(&ctx, "encrypted-share", 560.0, &actions, &mut |ui| {
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "encrypted-share", 560.0, &actions, None, &mut |ui| {
         let width = ui.available_width();
         crate::chrome::modal_title(ui, lang.t("share.entry"));
         ui.label(RichText::new(lang.t("share.help")).size(size::FONT_SMALL).color(t.text_dim));
@@ -796,7 +796,7 @@ fn archive_window(app: &mut BikeCraftApp, ui: &mut Ui) {
     #[cfg(not(target_family = "wasm"))]
     let saving = false;
     let actions = [(lang.t("close"), widgets::Kind::Quiet, true)];
-    let (clicked, place) = crate::chrome::show_dialog(&ctx, "project-archive", 640.0, &actions, &mut |ui| {
+    let (clicked, place) = crate::chrome::show_dialog(&ctx, "project-archive", 640.0, &actions, None, &mut |ui| {
         let width = ui.available_width();
         crate::chrome::modal_title(ui, lang.t("inspector.archive"));
         let retention = if crate::commands::WEB { "archive_retention" } else { "archive_retention_native" };

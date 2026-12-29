@@ -88,6 +88,12 @@ pub fn bench_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     text_button(ui, text, Kind::Secondary, enabled, Some(width), size::BENCH_HEIGHT)
 }
 
+pub fn touch_button(ui: &mut Ui, text: &str, kind: Kind, enabled: bool) -> Response {
+    let width = ui.max_rect().width();
+    let wrap = (button_size(ui, text, None).x > width).then_some(width);
+    text_button(ui, text, kind, enabled, wrap, size::BENCH_HEIGHT)
+}
+
 /// The text and size of a button, or of a full-width one when `wide` gives its width.
 #[inline(never)]
 fn button_layout(ui: &Ui, text: &str, wide: Option<f32>, least: f32) -> (std::sync::Arc<egui::Galley>, Vec2) {
@@ -120,7 +126,7 @@ pub fn actions_height(ui: &Ui, width: f32, actions: Actions) -> (f32, bool) {
 
 /// Draw a dialog's buttons from the right, or `stacked` one under the other. Returns the one clicked.
 #[inline(never)]
-pub fn dialog_actions(ui: &mut Ui, stacked: bool, actions: Actions) -> Option<usize> {
+pub fn dialog_actions(ui: &mut Ui, stacked: bool, actions: Actions, reason: Option<&str>) -> Option<usize> {
     let layout = if stacked { Layout::top_down(Align::Min) } else { Layout::right_to_left(Align::Center) };
     let mut clicked = None;
     // A row would otherwise take all the height left in the dialog.
@@ -129,7 +135,13 @@ pub fn dialog_actions(ui: &mut Ui, stacked: bool, actions: Actions) -> Option<us
     ui.allocate_ui_with_layout(size, layout, |ui| {
         let wide = stacked.then_some(size.x);
         for (i, &(text, kind, enabled)) in actions.iter().enumerate() {
-            if text_button(ui, text, kind, enabled, wide, size::CONTROL_HEIGHT).clicked() {
+            let resp = text_button(ui, text, kind, enabled, wide, size::CONTROL_HEIGHT);
+            if !enabled {
+                if let Some(reason) = reason {
+                    ui.ctx().accesskit_node_builder(resp.id, |node| node.set_description(reason));
+                }
+            }
+            if resp.clicked() {
                 clicked = Some(i);
             }
         }
@@ -780,19 +792,43 @@ pub fn elide(ui: &Ui, text: &str, font: egui::FontId, width: f32) -> String {
 /// the value leaves (at least `label_width` while that leaves the value 40 %),
 /// and a long value wraps too.
 pub fn value_row(ui: &mut Ui, label: &str, value: &str, label_width: f32) {
-    value_row_impl(ui, label, value, label_width, None, false);
+    value_row_impl(ui, label, value, label_width, None, false, None);
+}
+
+pub fn value_row_below(ui: &mut Ui, label: &str, value: &str, below: Option<&str>, label_width: f32) {
+    value_row_impl(ui, label, value, label_width, None, false, below);
 }
 
 pub fn lettered_value_row(ui: &mut Ui, id: Id, letter: &str, label: &str, value: &str, label_width: f32) {
-    value_row_impl(ui, label, value, label_width, Some((id, letter)), false);
+    value_row_impl(ui, label, value, label_width, Some((id, letter)), false, None);
 }
 
 /// High-contrast readout with a touch-sized target for a linked dimension.
 pub fn dimension_value_row(ui: &mut Ui, mark: Option<(Id, &str)>, label: &str, value: &str, label_width: f32) {
-    value_row_impl(ui, label, value, label_width, mark, true);
+    value_row_impl(ui, label, value, label_width, mark, true, None);
 }
 
-fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark: Option<(Id, &str)>, dimension: bool) {
+/// [`dimension_value_row`] with an optional right-aligned second line inside the row.
+pub fn dimension_value_row_below(
+    ui: &mut Ui,
+    mark: Option<(Id, &str)>,
+    label: &str,
+    value: &str,
+    below: Option<&str>,
+    label_width: f32,
+) {
+    value_row_impl(ui, label, value, label_width, mark, true, below);
+}
+
+fn value_row_impl(
+    ui: &mut Ui,
+    label: &str,
+    value: &str,
+    label_width: f32,
+    mark: Option<(Id, &str)>,
+    dimension: bool,
+    below: Option<&str>,
+) {
     let t = theme::tokens(ui.ctx());
     let indent = if mark.is_some() { 24.0 } else { 0.0 };
     let w = ui.available_width() - indent;
@@ -806,6 +842,14 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
         egui::text::LayoutJob::simple(value.to_owned(), theme::font_medium(size::FONT_LABEL), t.text, (w - label_room - 10.0).max(1.0));
     job.halign = Align::RIGHT;
     let vg = ui.painter().layout_job(job);
+    let below_galley = below.map(|text| {
+        let mut bjob =
+            egui::text::LayoutJob::simple(text.to_owned(), theme::font(size::FONT_SMALL), Color32::PLACEHOLDER, (w + indent).max(1.0));
+        bjob.halign = Align::RIGHT;
+        ui.painter().layout_job(bjob)
+    });
+    let top_h = lg.size().y.max(vg.size().y);
+    let below_h = below_galley.as_ref().map_or(0.0, |g| g.size().y + 2.0);
     let min_h = if dimension && mark.is_some() {
         32.0
     } else if mark.is_some() {
@@ -814,19 +858,25 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
         22.0
     };
     let pad = if mark.is_some() { 8.0 } else { 6.0 };
-    let (row, response) = ui.allocate_exact_size(vec2(w + indent, (lg.size().y.max(vg.size().y) + pad).max(min_h)), Sense::hover());
+    let (row, response) = ui.allocate_exact_size(vec2(w + indent, (top_h + below_h + pad).max(min_h)), Sense::hover());
+    let mut hovered = response.hovered();
     if let Some((id, letter)) = mark {
         let response = ui.interact(row, id, Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        hovered = response.hovered();
         if response.clicked() {
             response.request_focus();
         }
         response.widget_info(|| {
-            let info = if value.is_empty() { format!("{letter} — {label}") } else { format!("{letter} — {label}: {value}") };
+            let mut info = if value.is_empty() { format!("{letter} — {label}") } else { format!("{letter} — {label}: {value}") };
+            if let Some(b) = below {
+                info.push_str("; ");
+                info.push_str(b);
+            }
             egui::WidgetInfo::labeled(egui::Role::Button, true, info)
         });
         if focused {
             ui.painter().rect_filled(row, CornerRadius::same(size::RADIUS_SM), t.accent_soft);
-        } else if response.hovered() {
+        } else if hovered {
             ui.painter().rect_filled(row, CornerRadius::same(size::RADIUS_SM), t.hover);
         }
         let center = pos2(row.left() + 9.0, row.top() + 12.0);
@@ -839,13 +889,21 @@ fn value_row_impl(ui: &mut Ui, label: &str, value: &str, label_width: f32, mark:
         focus_ring(ui, &response, &t);
     } else {
         response.widget_info(|| {
-            let info = if value.is_empty() { label.to_owned() } else { format!("{label}: {value}") };
+            let mut info = if value.is_empty() { label.to_owned() } else { format!("{label}: {value}") };
+            if let Some(b) = below {
+                info.push_str("; ");
+                info.push_str(b);
+            }
             egui::WidgetInfo::labeled(egui::Role::Label, true, info)
         });
     }
     let y = row.top() + if mark.is_some() { 4.0 } else { 3.0 };
     ui.painter().galley(pos2(row.left() + indent, y), lg, label_ink);
     ui.painter().galley(pos2(row.right(), y), vg, t.text);
+    if let Some(bg) = below_galley {
+        let below_ink = if focused || hovered { t.text } else { t.text_dim };
+        ui.painter().galley(pos2(row.right(), y + top_h + 2.0), bg, below_ink);
+    }
 }
 
 /// A segmented choice; returns true when the selection changed.

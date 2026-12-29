@@ -62,8 +62,8 @@ pub struct DriveConfig {
     initial: State,
     pub scale: Scale,
     pub error: Option<String>,
-    /// The box an engine refusal is about, and the choices it judged.
-    refused: Option<(usize, State)>,
+    /// The box an engine refusal is about, if it names one, and the choices it judged.
+    refused: Option<(Option<usize>, State)>,
     /// The frame's nominal centre distance (bottom bracket to rear axle), mm.
     pub centre_mm: f64,
     /// The rear wheel's outer diameter, mm.
@@ -80,6 +80,13 @@ fn s(v: &Value) -> String {
 
 fn kind_records(kind: &'static str) -> impl Iterator<Item = &'static Value> {
     records().iter().filter(move |r| r["kind"] == kind)
+}
+
+/// Whether a parsed tooth list contains any repeated tooth count.
+fn has_duplicate_teeth(list: &[u32]) -> bool {
+    let mut seen = list.to_vec();
+    seen.sort_unstable();
+    seen.windows(2).any(|w| w[0] == w[1])
 }
 
 fn teeth_text(list: &[u32]) -> String {
@@ -267,6 +274,12 @@ impl DriveConfig {
     #[inline(never)]
     pub fn has_edits(&self) -> bool {
         self.pending_text || self.state != self.initial
+    }
+
+    /// What a teeth box holds, for a test that looks for it on screen.
+    #[cfg(test)]
+    pub(super) fn teeth_shown(&self, rings: bool) -> String {
+        if rings { self.ring_text.clone() } else { self.cog_text.clone() }
     }
 
     fn rejected_input(&self) -> Option<(usize, &str)> {
@@ -762,28 +775,49 @@ impl DriveConfig {
         if rings { dc::ring_limits(plan.front, plan.line) } else { dc::cog_limits(plan.rear) }
     }
 
-    /// Why a typed list is not taken: too few or too many sprockets, or a text that
-    /// is not a list of whole teeth counts in the core's range.
-    fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
-        let rings = key == RINGS_INPUT;
-        let (min, max) = self.teeth_room(rings);
-        if parse_teeth(text).is_some_and(|list| !(min..=max).contains(&list.len())) {
-            let count = match (rings, self.state.plan.line) {
-                (false, _) if min == max => "driveConfig.mix.oneCog",
-                (false, _) => "driveConfig.mix.cogCount",
-                (true, Line::Belt) => "driveConfig.mix.beltOneRing",
-                (true, _) => "driveConfig.mix.ringCount",
-            };
-            return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
+    /// The name on a teeth box, for the box and for a sentence about it.
+    fn teeth_label(&self, rings: bool) -> &'static str {
+        let plan = &self.state.plan;
+        match () {
+            _ if rings && plan.front == Front::Rings => "driveConfig.ringTeeth",
+            _ if rings => "driveConfig.frontTeeth",
+            // A cassette is a list even before its counts are typed.
+            _ if plan.cogs.len() > 1 || matches!(plan.rear, Rear::Cassette | Rear::HubCassette) => "driveConfig.cogTeeth",
+            _ => "driveConfig.cog",
         }
-        let range = lang.f("geometry.range.closed", &[("field", lang.t(INPUT_LABELS[key])), ("min", "8"), ("max", "100")]);
+    }
+
+    /// Why a typed list is not taken: repeated teeth, too few or too many sprockets,
+    /// or a text that is not a list of whole teeth counts in the core's range.
+    pub(super) fn teeth_refusal(&self, lang: Lang, key: usize, text: &str) -> String {
+        let rings = key == RINGS_INPUT;
+        let name = lang.t(self.teeth_label(rings));
+        let (min, max) = self.teeth_room(rings);
+        if let Some(list) = parse_teeth(text) {
+            if has_duplicate_teeth(&list) {
+                return lang.f("driveConfig.mix.duplicateTeeth", &[("field", name)]);
+            }
+            if !(min..=max).contains(&list.len()) {
+                let count = match (rings, self.state.plan.line) {
+                    (false, _) if min == max => "driveConfig.mix.oneCog",
+                    (false, _) => "driveConfig.mix.cogCount",
+                    (true, Line::Belt) => "driveConfig.mix.beltOneRing",
+                    (true, _) if max == 1 => "driveConfig.mix.oneRing",
+                    (true, _) => "driveConfig.mix.ringCount",
+                };
+                return lang.f(count, &[("min", &min.to_string()), ("max", &max.to_string())]);
+            }
+        }
+        let range = lang.f("geometry.range.closed", &[("field", name), ("min", "8"), ("max", "100")]);
         format!("{range} {}", lang.t("diagram.refusal.whole"))
     }
 
     /// Teeth typed by hand: rings or cogs, "50 / 34".
     pub fn set_teeth(&mut self, rings: bool, text: &str) -> bool {
-        let Some(mut list) = parse_teeth(text) else { return false };
-        list.dedup();
+        let Some(list) = parse_teeth(text) else { return false };
+        if has_duplicate_teeth(&list) {
+            return false;
+        }
         // A count the stage cannot take is refused, not cut short or replaced.
         let (min, max) = self.teeth_room(rings);
         if !(min..=max).contains(&list.len()) {
@@ -858,7 +892,7 @@ pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
                 _ => None,
             };
             if let Some(drive) = app.panel_mut().and_then(|p| p.drive.as_mut()) {
-                drive.refused = key.map(|key| (key, drive.state.clone()));
+                drive.refused = Some((key, drive.state.clone()));
                 drive.error = Some(e);
             }
             false
@@ -1309,7 +1343,7 @@ pub fn window(app: &mut BikeCraftApp, ui: &Ui, title: &str, icon: &str, focus_ca
             (config.refused, config.error) = (None, None);
         }
         // Mark the refused input, as the other panels do.
-        let rejected = config.rejected_input().map(|(key, _)| key).or(config.refused.as_ref().map(|(key, _)| *key));
+        let rejected = config.rejected_input().map(|(key, _)| key).or(config.refused.as_ref().and_then(|(key, _)| *key));
         if let Some(field) = config.error.as_ref().and(rejected).and_then(|key| ui.ctx().read_response(Id::NULL.with(key))) {
             ui.painter().with_clip_rect(body.expand(2.0)).rect_stroke(
                 field.rect.expand(3.0),
@@ -1631,7 +1665,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
                 }
             });
         }
-        let label = if plan.front == Front::Rings { "driveConfig.ringTeeth" } else { "driveConfig.frontTeeth" };
+        let label = c.teeth_label(true);
         let fixed = !c.state.crankset.is_empty()
             || plan.front == Front::TwoSpeed && record(&c.state.front_product)["drivetrain"]["fit"]["chainring_teeth"].is_number();
         let mut text = c.ring_text.clone();
@@ -1689,7 +1723,7 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
         });
     }
     if plan.line == Line::Chain {
-        let label = if plan.cogs.len() > 1 { "driveConfig.cogTeeth" } else { "driveConfig.cog" };
+        let label = c.teeth_label(false);
         let mut text = c.cog_text.clone();
         let fixed = !c.state.cassette.is_empty();
         let mut typed = None;
@@ -1743,10 +1777,13 @@ fn choices(ui: &mut Ui, t: &Tokens, lang: Lang, c: &mut DriveConfig) {
     } else {
         ("✓", tr("driveConfig.fitsVerdict"), t.success)
     };
-    ui.horizontal_wrapped(|ui| {
-        ui.label(RichText::new(mark).font(theme::font_semibold(size::FONT_LABEL)).color(color));
-        ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_LABEL)).color(color));
-    });
+    // No green verdict beside a refusal, or over a typed value that Apply would refuse.
+    if mark != "✓" || c.error.is_none() && c.rejected_input().is_none() {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(mark).font(theme::font_semibold(size::FONT_LABEL)).color(color));
+            ui.label(RichText::new(text).font(theme::font_semibold(size::FONT_LABEL)).color(color));
+        });
+    }
     for f in &findings {
         let color = if f.level == Level::Block { t.error } else { t.warning };
         ui.horizontal_wrapped(|ui| {

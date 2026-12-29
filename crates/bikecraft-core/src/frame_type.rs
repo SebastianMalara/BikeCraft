@@ -367,7 +367,9 @@ pub(crate) fn change(payload: &Value, resources: &Resources) -> CoreResult<Value
             &Value::Null
         };
         let mut default = special_frames::apply(&request, resources)?;
-        if config.is_object() {
+        // A stored configuration can be a second candidate, but a Longtail
+        // request can already carry exactly those inputs in the first solve.
+        if config.is_object() && request.get("configuration") != Some(config) {
             request["configuration"] = config.clone();
             if let Ok(configured) = special_frames::apply(&request, resources) {
                 default = configured;

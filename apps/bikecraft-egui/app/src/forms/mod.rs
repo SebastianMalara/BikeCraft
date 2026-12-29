@@ -968,14 +968,20 @@ pub(crate) fn apply_with_focus(
 /// An engine refusal in the panel's language, with the field its rule names.
 /// The wording and its texts load with the panel drawings (`panel_diagram/refusal.rs`).
 pub(crate) fn localize_refusal(app: &BikeCraftApp, fail: &crate::engine::Fail) -> (Option<String>, String) {
+    localize_refusal_in(app, fail, None)
+}
+
+/// [`localize_refusal`] while a form is being built or pressed: the boxes are named
+/// from `form`, never from a second build of it.
+pub(crate) fn localize_refusal_in(app: &BikeCraftApp, fail: &crate::engine::Fail, form: Option<&Form>) -> (Option<String>, String) {
     let Some(refusal) = &fail.core else { return (None, fail.text.clone()) };
     let lang = app.lang();
     // A rule that gives no detail: English keeps the core's own sentence, the
     // other languages never show it.
     // The box is chosen here, so it is the same before the words arrive and after.
-    let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal)).map(|field| box_key(app, field));
+    let field = refusal.as_deref().and_then(|refusal| refused_field(app, refusal, form)).map(|field| box_key(app, field));
     let worded = match refusal {
-        Some(refusal) => diagram::refusal(app, refusal, field.as_deref()),
+        Some(refusal) => diagram::refusal(app, refusal, field.as_deref(), form),
         None if lang == crate::i18n::Lang::En => return (None, fail.text.clone()),
         None => None,
     };
@@ -995,12 +1001,12 @@ fn box_key(app: &BikeCraftApp, field: &str) -> String {
 /// The form's key for the box a rule refuses; `None` when it blames no one box.
 /// It is the rule's own name, except where the panel has one box per part
 /// (the chain line's): there the refused sprocket picks it.
-fn refused_field<'a>(app: &BikeCraftApp, refusal: &'a bikecraft_core::Refusal) -> Option<&'a str> {
+fn refused_field<'a>(app: &BikeCraftApp, refusal: &'a bikecraft_core::Refusal, form: Option<&Form>) -> Option<&'a str> {
     if matches!(refusal.rule, "mismatch" | "disc_first" | "no_tube") {
         return None;
     }
     let field = refusal.words.as_ref().map_or(refusal.names[0], |words| words[0].as_str());
-    if let (Some((cassette, _)), Some(form)) = (refusal.sprocket, app.form()) {
+    if let (Some((cassette, _)), Some(form)) = (refusal.sprocket, form.cloned().or_else(|| app.form())) {
         let part = if cassette { "cassette" } else { "chainrings" };
         if form.field(field).is_none() && form.field(part).is_some() {
             return Some(part);

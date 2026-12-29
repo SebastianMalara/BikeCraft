@@ -1568,12 +1568,28 @@
     "pt": "A correia trabalha com uma só polia dianteira"
   },
   "driveConfig.mix.ringCount": {
-    "en": "At most {max} chainrings with this front",
-    "it": "Al massimo {max} corone con questa scelta davanti",
-    "de": "Höchstens {max} Kettenblätter mit dieser Front",
-    "es": "Como máximo {max} platos con este delantero",
-    "fr": "Au plus {max} plateaux avec cet avant",
-    "pt": "No máximo {max} pratos com esta frente"
+    "en": "With this choice under Front, at most {max} chainrings",
+    "it": "Con questa scelta in «Davanti», al massimo {max} corone",
+    "de": "Mit dieser Auswahl bei „Vorne“ höchstens {max} Kettenblätter",
+    "es": "Con esta opción en «Delante», como máximo {max} platos",
+    "fr": "Avec ce choix sous « Avant », au plus {max} plateaux",
+    "pt": "Com esta opção em «Frente», no máximo {max} pratos"
+  },
+  "driveConfig.mix.oneRing": {
+    "en": "With this choice under Front, at most 1 chainring",
+    "it": "Con questa scelta in «Davanti», al massimo 1 corona",
+    "de": "Mit dieser Auswahl bei „Vorne“ höchstens 1 Kettenblatt",
+    "es": "Con esta opción en «Delante», como máximo 1 plato",
+    "fr": "Avec ce choix sous « Avant », au plus 1 plateau",
+    "pt": "Com esta opção em «Frente», no máximo 1 prato"
+  },
+  "driveConfig.mix.duplicateTeeth": {
+    "en": "{field}: remove repeated tooth counts",
+    "it": "{field}: rimuovi i numeri di denti ripetuti",
+    "de": "{field}: entferne doppelte Zähnezahlen",
+    "es": "{field}: elimina los números de dientes repetidos",
+    "fr": "{field} : supprimez les nombres de dents en double",
+    "pt": "{field}: remova os números de dentes repetidos"
   },
   "driveConfig.mix.cogCount": {
     "en": "This rear takes {min} to {max} cogs",

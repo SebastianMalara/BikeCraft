@@ -136,6 +136,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
     let panel_area = Rect::from_min_max(work.min, pos2(work.right(), bar.top()));
 
     let plan = crate::forms::tubi::plan::active(app);
+    let special_dirty = app.panel().is_some_and(|p| p.cmd == "special" && app.panel_pending());
     // When the stay plan is active, cap the expanded sheet at the collapsed share so the
     // narrow canvas below keeps enough height for the projection, its banners and badges.
     let mut layout = panels::layout(&Request {
@@ -144,10 +145,10 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         tree: ws.tree,
         params_open,
         params_wide: content.wide,
-        params_content: content.height,
+        params_content: if special_dirty && panel_area.width() < 500.0 { content.height.max(panel_area.height() * 0.7) } else { content.height },
         params_drawing: content.drawing,
         params_tall: content.tall,
-        params_expanded_sheet: crate::form_ui::drawing_expanded(app) && !plan,
+        params_expanded_sheet: special_dirty || crate::form_ui::drawing_expanded(app) && !plan,
         params_check: app.panel().is_some_and(|p| crate::form_ui::is_check_cmd(p.cmd)),
         params_short: short,
         params_beside: content.beside,

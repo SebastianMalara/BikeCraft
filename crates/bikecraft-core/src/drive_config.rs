@@ -256,6 +256,8 @@ pub fn mix(plan: &Plan) -> Vec<Finding> {
     if !(lo..=hi).contains(&plan.rings.len()) {
         let key = if plan.line == Line::Belt {
             "driveConfig.mix.beltOneRing"
+        } else if hi == 1 {
+            "driveConfig.mix.oneRing"
         } else {
             "driveConfig.mix.ringCount"
         };
@@ -1623,5 +1625,18 @@ mod tests {
             + (z1 + z2) / 2.0
             + (z1 - z2) * (d / c).asin() / std::f64::consts::PI;
         close(belt_teeth_at(c, 50, 24), expected, 1e-9);
+    }
+
+    #[test]
+    fn one_chainring_limit_uses_singular_key() {
+        let plan = Plan {
+            front: Front::TwoSpeed,
+            line: Line::Chain,
+            rings: vec![34, 46],
+            ..Plan::default()
+        };
+        let keys: Vec<&str> = mix(&plan).into_iter().map(|f| f.key).collect();
+        assert!(keys.contains(&"driveConfig.mix.oneRing"), "{keys:?}");
+        assert!(!keys.contains(&"driveConfig.mix.ringCount"), "{keys:?}");
     }
 }

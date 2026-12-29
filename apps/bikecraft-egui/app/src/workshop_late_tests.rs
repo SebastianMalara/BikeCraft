@@ -493,8 +493,8 @@ fn refused(h: &mut Harness<'static, State>) -> Option<String> {
 fn a_refusal_is_marked_kept_and_cleared_on_the_joints_and_material_panels() {
     for lang in [Lang::It, Lang::De] {
         let tig = serde_json::json!({"default": {"method": "tig"}});
-        // A measure out of its limits: its box is marked, and a list that does
-        // not mend it leaves the refusal up.
+        // A measure out of its limits: its box is marked. A list takes the refusal
+        // away, and the next press says it again while it is still true.
         let mut h = joints_with(tig, serde_json::json!({}));
         app(&mut h).settings.lang = lang;
         settle(&mut h);
@@ -506,7 +506,8 @@ fn a_refusal_is_marked_kept_and_cleared_on_the_joints_and_material_panels() {
         let marked = p.error_field.map(|i| p.draft_keys[i].clone());
         assert_eq!(marked.as_deref(), Some("d.fillet_radius_mm"), "{lang:?}");
         put_draft(&mut h, "d.filler_alloy", "er80s_d2");
-        assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(said.as_str()), "{lang:?}: still refused");
+        assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: a list changed");
+        assert_eq!(refused(&mut h).as_deref(), Some(said.as_str()), "{lang:?}: still refused");
         // A new method takes the box away, and the refusal with it.
         app(&mut h).form_instant("frame_method", "bonded");
         settle(&mut h);
@@ -522,8 +523,8 @@ fn a_refusal_is_marked_kept_and_cleared_on_the_joints_and_material_panels() {
         put_draft(&mut h, "d.filler_alloy", "er70s_2");
         assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: put back");
 
-        // A material the joints cannot take: kept while another tube changes,
-        // gone once its own list is put back.
+        // A material the joints cannot take: gone at any list, said again at the press
+        // until its own list is put back.
         app(&mut h).close_panel();
         app(&mut h).open_command("material");
         settle(&mut h);
@@ -532,9 +533,11 @@ fn a_refusal_is_marked_kept_and_cleared_on_the_joints_and_material_panels() {
         assert_ne!(said, lang.t("refusal.fallback"), "{lang:?}");
         assert!(said.contains(&label("joints.method.tig")), "{lang:?}: {said:?}");
         put_draft(&mut h, "mat.down_tube", "steel");
-        assert_eq!(app(&mut h).panel().unwrap().error.as_deref(), Some(said.as_str()), "{lang:?}: still refused");
+        assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: another tube changed");
+        assert_eq!(refused(&mut h).as_deref(), Some(said.as_str()), "{lang:?}: still refused");
         put_draft(&mut h, "mat.top_tube", "");
         assert_eq!(app(&mut h).panel().unwrap().error, None, "{lang:?}: put back");
+        assert_ne!(refused(&mut h), Some(said), "{lang:?}: not back once mended");
     }
 }
 

@@ -119,9 +119,13 @@ pub(crate) fn context(app: &BikeCraftApp) -> Ctx<'_> {
 }
 
 pub(super) fn draft_values(app: &BikeCraftApp, form: &Form) -> Result<Map<String, Value>, String> {
+    draft_values_with_focus(app, form).map_err(|(_, message)| message)
+}
+
+pub(super) fn draft_values_with_focus(app: &BikeCraftApp, form: &Form) -> Result<Map<String, Value>, (Option<usize>, String)> {
     let panel = app.panel().expect("active form");
     let mut out = Map::new();
-    for (field, text) in form.fields.iter().zip(&panel.draft) {
+    for (i, (field, text)) in form.fields.iter().zip(&panel.draft).enumerate() {
         if field.behaviour != Behaviour::Draft || !field.enabled {
             continue;
         }
@@ -129,7 +133,7 @@ pub(super) fn draft_values(app: &BikeCraftApp, form: &Form) -> Result<Map<String
         let value = match field.kind {
             Kind::Number { unit, .. } if !text.is_empty() => {
                 let v = parse(app.settings.units, unit, text)
-                    .ok_or_else(|| app.lang().f("field_invalid", &[("field", &field.label), ("text", text)]))?;
+                    .ok_or_else(|| (Some(i), app.lang().f("field_invalid", &[("field", &field.label), ("text", text)])))?;
                 json!(v)
             }
             Kind::Number { .. } => Value::Null,

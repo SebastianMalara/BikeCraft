@@ -65,7 +65,7 @@ mod tests {
     use crate::settings::Settings;
     use egui::accesskit::Role;
     use egui::{Event, Id, Modifiers, Pos2, Rect, Vec2};
-    use egui_kittest::kittest::Queryable as _;
+    use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
     /// The configurator does not wait for the deferred texts, and only the web
     /// build has any: a key of theirs would show as "?" there.
@@ -689,5 +689,140 @@ mod tests {
             }
         }
         assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
+
+    #[test]
+    fn repeated_teeth_are_refused_and_one_ring_is_singular() {
+        use super::super::configurator::DriveConfig;
+        use bikecraft_core::drive_config::{Front, Line, Rear};
+        for lang in Lang::ALL {
+            let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+            app(&mut h).open_sample();
+            h.run_steps(4);
+            let mut cfg = DriveConfig::open(app(&mut h));
+            cfg.state.plan.rear = Rear::Cassette;
+            assert!(!cfg.set_teeth(false, "11 / 11 / 13"), "{lang:?}: adjacent duplicate cogs");
+            assert!(!cfg.set_teeth(false, "11 / 13 / 11"), "{lang:?}: non-adjacent duplicate cogs");
+            assert!(!cfg.set_teeth(true, "50 / 50"), "{lang:?}: duplicate rings");
+            let cog_msg = cfg.teeth_refusal(lang, 5, "11 / 11 / 13");
+            let ring_msg = cfg.teeth_refusal(lang, 4, "50 / 50");
+            assert!(cog_msg.contains(lang.t("driveConfig.cogTeeth")), "{lang:?}: {cog_msg:?}");
+            assert!(ring_msg.contains(lang.t("driveConfig.ringTeeth")), "{lang:?}: {ring_msg:?}");
+            cfg.state.plan.front = Front::TwoSpeed;
+            cfg.state.plan.line = Line::Chain;
+            let msg = cfg.teeth_refusal(lang, 4, "34 / 46");
+            assert_eq!(msg, lang.f("driveConfig.mix.oneRing", &[("max", "1")]), "{lang:?}: {msg:?}");
+            assert!(!msg.contains("1 chainrings"), "{lang:?}: {msg:?}");
+        }
+    }
+
+    /// The name in the sentence is the name on the box, for one sprocket and for many.
+    #[test]
+    fn a_repeated_count_names_the_box_as_it_is_named() {
+        use bikecraft_core::drive_config::{Front, Rear};
+        for lang in Lang::ALL {
+            for (front, rear, typed) in [
+                (Front::Rings, Rear::Cog, "18 / 18"),
+                (Front::Rings, Rear::Cassette, "11 / 13 / 11"),
+                (Front::Gearbox, Rear::Cog, "18 / 18"),
+                (Front::Gearbox, Rear::Cog, "front 30 / 30"),
+                (Front::Rings, Rear::Cassette, "front 50 / 50"),
+            ] {
+                let (rings, typed) = typed.strip_prefix("front ").map_or((false, typed), |t| (true, t));
+                let at = format!("{lang:?} {front:?} {rear:?} {typed}");
+                let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+                app(&mut h).open_sample();
+                h.run_steps(4);
+                open(&mut h, crate::app::DRIVE_CONFIG);
+                let drive = app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap();
+                drive.set_front(front);
+                drive.set_rear(rear);
+                // A catalogue part fixes its own counts: these are typed by hand.
+                drive.state.crankset.clear();
+                drive.state.cassette.clear();
+                h.run_steps(6);
+                let drive = app(&mut h).panel().unwrap().drive.as_ref().unwrap();
+                let shown = drive.teeth_shown(rings);
+                let node = h
+                    .query_all_by(|n| n.role() == Role::TextInput && n.value().as_deref() == Some(shown.as_str()))
+                    .next()
+                    .unwrap_or_else(|| panic!("{at}: no box holding {shown}"));
+                let name = node.accesskit_node().label().unwrap_or_default();
+                node.focus();
+                h.run_steps(2);
+                h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+                h.event(Event::Text(typed.into()));
+                h.run_steps(2);
+                let ctx = h.ctx.clone();
+                assert!(!super::super::configurator::apply(app(&mut h), &ctx), "{at}: applied");
+                let said = app(&mut h).panel().unwrap().drive.as_ref().unwrap().error.clone().unwrap_or_default();
+                assert_eq!(said, lang.f("driveConfig.mix.duplicateTeeth", &[("field", &name)]), "{at}");
+            }
+        }
+    }
+
+    /// A choice that refills or changes the draft takes the refusal away, whether or
+    /// not the refusal names a box.
+    #[test]
+    fn a_choice_takes_a_configura_refusal_away() {
+        use super::super::configurator::DriveConfig;
+        let hg = bikecraft_core::drive_config::freehub_bodies().into_iter().find(|(_, name)| name.contains("HG")).unwrap().0;
+        type Choose<'a> = &'a dyn Fn(&mut DriveConfig);
+        let choices: [(&str, Choose); 3] = [
+            ("freehub", &|d| d.pick("freehub", hg)),
+            ("speeds", &|d| d.set_speeds(if d.state.speeds == 11 { 12 } else { 11 })),
+            ("line", &|d| d.set_line(bikecraft_core::drive_config::Line::Belt)),
+        ];
+        for (at, choose) in choices {
+            let mut h = harness(Vec2::new(1440.0, 900.0), Lang::It);
+            open(&mut h, crate::app::DRIVE_CONFIG);
+            h.run_steps(4);
+            let held = app(&mut h).panel().unwrap().drive.as_ref().unwrap().teeth_shown(true);
+            h.query_all_by(|n| n.role() == Role::TextInput && n.value().as_deref() == Some(held.as_str())).next().expect("rings").focus();
+            h.run_steps(2);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text("50 / 50".into()));
+            h.run_steps(2);
+            assert!(!app(&mut h).apply_drive(), "{at}");
+            h.run_steps(8);
+            let drive = app(&mut h).panel_mut().unwrap().drive.as_mut().unwrap();
+            assert!(drive.error.is_some(), "{at}");
+            let before = drive.state.clone();
+            choose(drive);
+            assert_ne!(drive.state, before, "{at}: nothing chosen");
+            h.run_steps(8);
+            assert_eq!(app(&mut h).panel().unwrap().drive.as_ref().unwrap().error, None, "{at}");
+            assert_eq!(app(&mut h).announcements.heard(), "", "{at}: still said");
+        }
+    }
+
+    /// Configura gives no green verdict while a typed value is refused, and an alert
+    /// that a valid Apply answered is not left behind.
+    #[test]
+    fn a_refused_count_has_no_green_verdict_and_its_alert_goes_when_answered() {
+        let lang = Lang::It;
+        let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+        open(&mut h, crate::app::DRIVE_CONFIG);
+        h.run_steps(4);
+        let verdict = lang.t("driveConfig.fitsVerdict");
+        let shown = |h: &egui_kittest::Harness<'static, State>| h.query_all_by(|n| n.value().as_deref() == Some(verdict)).count();
+        assert_eq!(shown(&h), 1, "no verdict to start with");
+        let held = app(&mut h).panel().unwrap().drive.as_ref().unwrap().teeth_shown(true);
+        let type_rings = |h: &mut egui_kittest::Harness<'static, State>, held: &str, text: &str| {
+            h.query_all_by(|n| n.role() == Role::TextInput && n.value().as_deref() == Some(held)).next().expect("rings").focus();
+            h.run_steps(2);
+            h.key_press_modifiers(Modifiers::COMMAND, egui::Key::A);
+            h.event(Event::Text(text.into()));
+            h.run_steps(2);
+        };
+        type_rings(&mut h, &held, "50 / 50");
+        assert!(!app(&mut h).apply_drive());
+        h.run_steps(8);
+        assert_eq!(shown(&h), 0, "green verdict beside the refusal");
+        assert!(!app(&mut h).announcements.heard().is_empty(), "not said");
+        type_rings(&mut h, "50 / 50", &held);
+        assert!(app(&mut h).apply_drive(), "{:?}", app(&mut h).panel().unwrap().drive.as_ref().unwrap().error);
+        h.run_steps(8);
+        assert_eq!(app(&mut h).announcements.heard(), "");
     }
 }
