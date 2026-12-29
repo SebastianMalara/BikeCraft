@@ -165,6 +165,56 @@ def test_release_dates_privacy_proposal_before_build(release, monkeypatch, capsy
     assert json.loads(proposal.read_text()) == original
 
 
+PASTED = 'incollato-z5@example.invalid'
+
+
+def stopped_run(release, monkeypatch, capsys, options=()):
+    """A run with every external step stubbed, so only the driver itself can stop it."""
+    monkeypatch.setattr(release, 'run', lambda command, **kwargs: '')
+    monkeypatch.setattr(release, 'check_staged', lambda build, env: None)
+    monkeypatch.setattr(release, 'wrangler', lambda args, **kwargs: '')
+    monkeypatch.setattr(sys, 'argv', ['release_online.py', '--no-deploy', *options])
+    assert release.main() == 1
+    captured = capsys.readouterr()
+    assert PASTED not in captured.out + captured.err
+    return captured.err
+
+
+@pytest.mark.parametrize('pasted', [PASTED, {'email': PASTED}, {PASTED: 1}], ids=['text', 'value', 'key'])
+@pytest.mark.parametrize('field', ['policy_status', 'missing_fields', 'logs_enabled'])
+def test_driver_stops_on_pasted_bundle_metadata(release, monkeypatch, capsys, field, pasted):
+    manifest = make_bundle(release, monkeypatch)
+    if field == 'logs_enabled':
+        data = json.dumps({'hosting': {'logs_enabled': pasted}}).encode()
+        (release.BUNDLE / 'privacy-config.json').write_bytes(data)
+        row = next(row for row in manifest['files'] if row['path'] == 'privacy-config.json')
+        row.update(bytes=len(data), sha256=hashlib.sha256(data).hexdigest())
+    else:
+        manifest['privacy'] = {'complete': False, 'policy_status': 'draft', 'missing_fields': 2, field: pasted}
+    (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
+    assert field in stopped_run(release, monkeypatch, capsys)
+
+
+@pytest.mark.parametrize(('text', 'said'), [
+    (json.dumps({'policy': {'status': 'draft', 'version': PASTED}}), 'policy.version'),
+    (json.dumps({'policy': {'status': 'draft', 'version': {'email': PASTED}}}), 'policy.version'),
+    (json.dumps({'policy': {'status': 'draft', 'version': {PASTED: 1}}}), 'policy.version'),
+    (json.dumps([PASTED]), 'policy object'),
+    (json.dumps(PASTED), 'policy object'),
+    (json.dumps({'policy': PASTED}), 'policy object'),
+    (json.dumps({PASTED: 1}), 'policy object'),
+    ('{"policy": ' + PASTED, 'unreadable'),
+], ids=['version-text', 'version-value', 'version-key', 'list', 'string', 'policy-text', 'no-policy', 'broken'])
+@pytest.mark.parametrize('options', [['--privacy-final'], ['--privacy-release-date', '2027-01-02']],
+                         ids=['final', 'draft'])
+def test_driver_stops_on_pasted_proposal_data(release, monkeypatch, capsys, options, text, said):
+    make_bundle(release, monkeypatch)
+    proposal = release.ROOT / 'docs/deploy/privacy-config.proposta.json'
+    proposal.parent.mkdir(parents=True)
+    proposal.write_text(text)
+    assert said in stopped_run(release, monkeypatch, capsys, options)
+
+
 @pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served',
                                    'guide_missing', 'guide_wrong_language', 'sources_wrong'])
 def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):

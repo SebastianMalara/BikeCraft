@@ -60,6 +60,15 @@ class ReleaseError(RuntimeError):
     pass
 
 
+# Nothing read from the privacy proposal, the staged notice or the manifest's privacy
+# entry is printed unless it was first checked against a closed set; never a key or text.
+def read_private(path: Path):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ReleaseError(f"{path.name} is unreadable ({type(error).__name__}).") from None
+
+
 def step(title: str) -> None:
     print(f"\n== {title}", flush=True)
 
@@ -98,7 +107,7 @@ def check_clean_tree(expect_commit: str | None) -> str:
 def publication_check(head: str) -> dict:
     """Check provenance, complete inventory, bytes and all build stamps."""
     check_clean_tree(head)
-    manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    manifest = read_private(BUNDLE / "manifest.json")
     if manifest["source"]["commit"] != head:
         raise ReleaseError("The bundle was not built from this commit.")
     if manifest["source"]["tracked_worktree_clean"] is not True:
@@ -141,7 +150,12 @@ def publication_check(head: str) -> dict:
     privacy = manifest["privacy"]
     if not privacy["complete"]:
         # Not a gate: the published page says it is provisional (docs/deploy/privacy.md).
-        print(f"Note: privacy notice is {privacy['policy_status']} with {privacy['missing_fields']} "
+        status, missing = privacy["policy_status"], privacy["missing_fields"]
+        if status not in ("draft", "final"):
+            raise ReleaseError("The manifest's privacy policy_status is neither draft nor final.")
+        if type(missing) is not int:
+            raise ReleaseError("The manifest's privacy missing_fields is not a whole number.")
+        print(f"Note: privacy notice is {status} with {missing} "
               "required fields missing; the page shows it as provisional.")
     print(f"Bundle {build} of {head}: {len(listed) + 1} files, hashes match, one build id")
     return manifest
@@ -224,7 +238,7 @@ def fetch(url: str, *, follow: bool = True) -> tuple[int, dict[str, str], bytes]
 def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> None:
     """Prove the published site: same build, headers, MIME, redirect, browser."""
     base = url if url.endswith("/") else url + "/"
-    expected = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+    expected = read_private(BUNDLE / "manifest.json")
     for attempt in range(attempts):
         try:
             status, _, body = fetch(base + "version.json")
@@ -411,7 +425,7 @@ def main() -> int:
         python_env["BIKECRAFT_UX_ARTIFACTS"] = os.environ["BIKECRAFT_UX_ARTIFACTS"]
     try:
         if args.live_only:
-            manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
+            manifest = read_private(BUNDLE / "manifest.json")
             step(f"Live address {args.url}")
             check_live(args.url, manifest["build_id"], python_env)
             return 0
@@ -434,7 +448,12 @@ def main() -> int:
             gate_env = dict(python_env)
             if args.privacy_release_date is not None:
                 proposal = ROOT / "docs" / "deploy" / "privacy-config.proposta.json"
-                privacy = json.loads(proposal.read_text(encoding="utf-8"))
+                privacy = read_private(proposal)
+                if not isinstance(privacy, dict) or not isinstance(privacy.get("policy"), dict):
+                    raise ReleaseError("The privacy proposal has no policy object.")
+                version = privacy["policy"].get("version")
+                if version is not None and not (isinstance(version, str) and re.fullmatch(r"[0-9]+(\.[0-9]+)*", version)):
+                    raise ReleaseError("policy.version in the privacy proposal is not a version number.")
                 if args.privacy_final:
                     privacy["policy"]["status"] = "final"
                 day = args.privacy_release_date.isoformat()
@@ -444,15 +463,17 @@ def main() -> int:
                 build_command.extend(["--privacy-config", str(config_path)])
                 # The privacy gate compares the bundle with the configuration it was staged from.
                 gate_env["BIKECRAFT_EXPECT_PRIVACY_CONFIG"] = str(config_path)
-                print(f"Privacy proposal {privacy['policy']['version']} ({privacy['policy']['status']}), "
+                # From the command's own options, not from the proposal.
+                print(f"Privacy proposal ({'final' if args.privacy_final else 'draft'}), "
                       f"updated and effective {day}", flush=True)
 
             run(build_command, env=python_env)
             check_clean_tree(head)
             manifest = publication_check(head)
             fingerprint = bundle_fingerprint()
-            bundled_privacy = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
-            logs_enabled = bundled_privacy["hosting"]["logs_enabled"]
+            logs_enabled = read_private(BUNDLE / "privacy-config.json")["hosting"]["logs_enabled"]
+            if logs_enabled is not None and not isinstance(logs_enabled, bool):
+                raise ReleaseError("The staged notice's hosting.logs_enabled is not true, false or null.")
             declared = "null (unconfirmed)" if logs_enabled is None else json.dumps(logs_enabled)
             print(f"Bundled privacy notice declares hosting.logs_enabled = {declared}", flush=True)
 

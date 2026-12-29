@@ -23,21 +23,33 @@ def load_build_module():
 
 
 
+TEMPLATE_FAULT = ("The checked-in privacy template must stay a readable draft with no controller or "
+                  "hosting values: check deploy/online/assets/privacy-config.json by hand.")
+
+
+def template_is_blank():
+    try:
+        config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
+        meta = load_build_module().load_privacy_config(ROOT)[1]
+        return (config["format"] == "bikecraft-privacy-config-v1" and config["policy"]["status"] == "draft"
+                and all(value is None for section in ("controller", "hosting") for value in config[section].values())
+                and not meta["complete"] and meta["policy_status"] == "draft" and meta["missing_fields"] >= 10)
+    except Exception:  # noqa: BLE001 - its text and frames may hold the template
+        return False
+
+
+def require_blank_template():
+    # A filled template holds operator data: fail with fixed text and no traceback.
+    if not template_is_blank():
+        pytest.fail(TEMPLATE_FAULT, pytrace=False)
+
+
 def test_privacy_config_is_an_incomplete_template():
-    config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
-    assert config["format"] == "bikecraft-privacy-config-v1"
-    assert config["policy"]["status"] == "draft"
-    for section in ("controller", "hosting"):
-        for key, value in config[section].items():
-            assert value is None, f"{section}.{key} must stay undefined in the template"
-    module = load_build_module()
-    _config, meta = module.load_privacy_config(ROOT)
-    assert meta["complete"] is False
-    assert meta["policy_status"] == "draft"
-    assert meta["missing_fields"] >= 10
+    require_blank_template()
 
 
 def test_final_privacy_config_cannot_hide_missing_fields(tmp_path):
+    require_blank_template()
     module = load_build_module()
     config = json.loads(SOURCE_CONFIG.read_text(encoding="utf-8"))
     config["policy"]["status"] = "final"
@@ -160,24 +172,17 @@ def test_retired_session_keys_do_not_claim_to_outlive_the_tab():
     assert len(re.findall(r'^\s+retiredSessionDuration: ".+",$', script, re.M)) == 6
 
 
-def changed_fields(expected, staged, name):
-    """The dotted names of the fields that differ, never their values."""
-    if isinstance(expected, dict) and isinstance(staged, dict):
-        return [field for key in sorted(expected.keys() | staged.keys())
-                for field in changed_fields(expected.get(key, ...), staged.get(key, ...), f"{name}.{key}")]
-    return [] if expected == staged else [name.removeprefix(".")]
-
-
-def privacy_mismatches():
-    expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
+def privacy_faults(expected):
+    """Which side differs, as fixed text: never a key or a value of either."""
     try:
         expected_config, expected_meta = load_build_module().load_privacy_config(ROOT, str(expected))
         config = json.loads((BUNDLE / "privacy-config.json").read_text(encoding="utf-8"))
         manifest = json.loads((BUNDLE / "manifest.json").read_text(encoding="utf-8"))
-        return (changed_fields(expected_config, config, "")
-                + changed_fields(expected_meta, manifest["privacy"], "manifest.privacy"))
+        return [side for side, same in (("the staged privacy notice", config == expected_config),
+                                        ("the manifest's privacy entry", manifest["privacy"] == expected_meta))
+                if not same]
     except Exception as error:  # noqa: BLE001 - its text and frames may hold the notice
-        return [f"privacy-config.json or manifest.json unreadable ({type(error).__name__})"]
+        return [f"privacy-config.json or manifest.json, unreadable ({type(error).__name__}),"]
 
 
 def test_bundle_contains_privacy_page_and_selected_notice():
@@ -191,7 +196,9 @@ def test_bundle_contains_privacy_page_and_selected_notice():
     assert "https://www.garanteprivacy.it/faq/Cookie" in privacy
     assert "https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/9677876" in privacy
     # pytest.fail without a traceback: an assertion or a traceback would print the operator's values.
-    changed = privacy_mismatches()
-    if changed:
-        pytest.fail("Staged privacy notice differs in: " + ", ".join(changed), pytrace=False)
+    expected = Path(os.environ.get("BIKECRAFT_EXPECT_PRIVACY_CONFIG", SOURCE_CONFIG))
+    faults = privacy_faults(expected)
+    if faults:
+        pytest.fail(f"Not as expected: {' and '.join(faults)}. Compare {BUNDLE / 'privacy-config.json'} and "
+                    f"{BUNDLE / 'manifest.json'} with {expected} by hand.", pytrace=False)
     assert "setItem" not in (BUNDLE / "privacy.js").read_text(encoding="utf-8")
