@@ -94,7 +94,7 @@ changes through the same operation. Separate study saves and CAD exports remain
 available. Longtail retains its ordinary frame tools and clearance guards.
 
 Native and WASM execute the same Rust catalog, validation, application, resolution
-and SVG code. Python performs no competing geometry implementation. Host routes
+and SVG code. Python performs no competing geometry implementation.
 The egui app calls the same core contract. The web Studio's HTTP routes for it are
 at revision `v1.6.1`.
 
