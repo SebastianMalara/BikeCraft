@@ -51,12 +51,20 @@
   "pt": "Massa estimada"
  },
  "tube_mass_total": {
-  "it": "Totale dei tubi con materiale",
-  "en": "Total of tubes with a material",
-  "de": "Summe der Rohre mit Werkstoff",
-  "es": "Total de los tubos con material",
-  "fr": "Total des tubes avec matériau",
-  "pt": "Total dos tubos com material"
+  "it": "Subtotale dei tubi anteriori",
+  "en": "Front tubes subtotal",
+  "de": "Zwischensumme vordere Rohre",
+  "es": "Subtotal de los tubos delanteros",
+  "fr": "Sous-total des tubes avant",
+  "pt": "Subtotal dos tubos dianteiros"
+ },
+ "tube_mass_total_added": {
+  "it": "Subtotale dei tubi anteriori e aggiunti",
+  "en": "Front and added tubes subtotal",
+  "de": "Zwischensumme vordere und zusätzliche Rohre",
+  "es": "Subtotal de los tubos delanteros y añadidos",
+  "fr": "Sous-total des tubes avant et ajoutés",
+  "pt": "Subtotal dos tubos dianteiros e adicionados"
  },
  "boss_clearance": {
   "it": "Luce",
@@ -796,5 +804,13 @@
     "es": "Para ver otros tubos, elige otro proveedor.",
     "fr": "Pour voir d’autres tubes, choisissez un autre fournisseur.",
     "pt": "Para ver outros tubos, escolha outro fornecedor."
+  },
+  "tube.front_replaces": {
+    "it": "Scegliere il materiale di un tubo anteriore sostituisce il tubo del catalogo con uno liscio: il telaio può spostarsi.",
+    "en": "Choosing a material for a front tube replaces its catalogue tube with a plain one: the frame can move.",
+    "de": "Ein Material für ein vorderes Rohr ersetzt das Katalogrohr durch ein glattes: Der Rahmen kann sich verschieben.",
+    "es": "Elegir el material de un tubo delantero sustituye el tubo del catálogo por uno liso: el cuadro puede moverse.",
+    "fr": "Choisir le matériau d’un tube avant remplace le tube du catalogue par un tube lisse : le cadre peut bouger.",
+    "pt": "Escolher o material de um tubo dianteiro substitui o tubo do catálogo por um liso: o quadro pode mover-se."
   }
 }

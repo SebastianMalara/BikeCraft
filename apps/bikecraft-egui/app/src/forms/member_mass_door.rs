@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::{
     componenti::deferred::{self, Status},
-    lazy_member_mass, Ctx, Field, Form, Kind,
+    lazy_member_mass, Ctx, Draft, Field, Form, Kind,
 };
 use crate::a11y::Announcements;
 use crate::app::BikeCraftApp;
@@ -93,6 +93,11 @@ pub(crate) fn workshop_mass(ctx: &Ctx, role: &str, form: &mut Form) {
     }
 }
 
+/// The material drawing's width and height, and the top and height of each of its
+/// views: side, seat stays, chain stays. The phone shows one view at a time.
+pub(crate) const DRAWING: [f64; 2] = [270.0, 340.0];
+pub(crate) const VIEWS: [[f64; 2]; 3] = [[0.0, 144.0], [144.0, 100.0], [244.0, 96.0]];
+
 /// Populate the section inspector mass row and conflict warning once ready.
 #[inline(never)]
 pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflict_note: &mut Option<String>, form: &mut Form) {
@@ -101,6 +106,60 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
         Some(Err(err)) => *estimate = err,
         None => *estimate = waiting(c, form),
     }
+}
+
+/// The language the Materiale rows of the open panel are written in: the app's,
+/// or, while either of its two files is away or did not come, the one they were
+/// last shown in. The module and a loaded language stay loaded, so rows once
+/// shown never leave.
+fn rows_lang(app: &BikeCraftApp) -> Option<Lang> {
+    let id = egui::Id::NULL.with(("material-rows", app.panel()?.opened));
+    // The parts file does not bring the base texts; a key of the base table says
+    // whether that one is in.
+    if status(app.lang()) == Status::Ready && app.lang().has("tube.authored.materialNone") {
+        app.ctx.data_mut(|d| d.insert_temp(id, app.lang()));
+    }
+    app.ctx.data(|d| d.get_temp(id))
+}
+
+/// The Materiale panel's rows for the tubes of `member_materials`, and the wait
+/// for the texts under them, or in their place before they were ever shown.
+#[inline(never)]
+pub(crate) fn panel_rows(c: &Ctx, form: &mut Form) {
+    let shown = rows_lang(c.app);
+    if let Some(lang) = shown {
+        match cached(c.app) {
+            // One language for a whole row: its label, choices and words.
+            Ok(rep) => lazy_member_mass::rows::panel(&Ctx { lang, ..*c }, &rep, form),
+            Err(err) => form.notes.push(err),
+        }
+    }
+    let mut line = hold_part(c.lang, form);
+    if line.is_none() && shown != Some(c.lang) {
+        // The parts file is in and the base one is not: still waiting.
+        let base = waiting_text(c.lang, Status::Loading);
+        form.deferred = Some((false, base.clone()));
+        form.partial = true;
+        line = Some(base);
+    }
+    form.notes.extend(line);
+}
+
+/// A button of those rows, or the panel's Retry.
+#[inline(never)]
+pub(crate) fn panel_action(app: &mut BikeCraftApp, key: &str) {
+    if key == "parts.retry" {
+        retry();
+    } else if rows_lang(app).is_some() {
+        lazy_member_mass::rows::action(app, key);
+    }
+}
+
+/// The `member_materials` an Apply of those rows adds to the project edit: the
+/// whole map, or nothing when no row changed.
+#[inline(never)]
+pub(crate) fn panel_edit(d: &Draft) -> Option<Value> {
+    rows_lang(d.app).and_then(|_| lazy_member_mass::rows::edit(d))
 }
 
 /// Say what a weight counts, for a tube outside the report: raw catalogue

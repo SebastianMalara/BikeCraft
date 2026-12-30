@@ -242,14 +242,18 @@ fn tables(lang: Lang) -> Tables {
 /// Tests stand in for the web's cold start: until `deferred::TEXTS` is ready,
 /// the tables that arrive with the second module are not there.
 #[cfg(test)]
-fn held(key: &str) -> bool {
-    use crate::forms::componenti::deferred::{Status, TEXTS};
+fn held(lang: Lang, key: &str) -> bool {
+    use crate::forms::componenti::deferred::{Status, BASE_LATE, KEPT, TEXTS};
     static LATE: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
     let late = LATE.get_or_init(|| {
         let late = SHELL.iter().filter(|(file, _)| *file == "shell-mine.json" || file.starts_with("shell-diagram"));
         late.flat_map(|(_, text)| serde_json::from_str::<HashMap<String, serde_json::Value>>(text).unwrap().into_keys()).collect()
     });
-    TEXTS.get() != Status::Ready && late.contains(key)
+    if late.contains(key) {
+        KEPT.get() != Some(lang) && TEXTS.get() != Status::Ready
+    } else {
+        BASE_LATE.get() == Some(lang)
+    }
 }
 
 impl Lang {
@@ -275,7 +279,7 @@ impl Lang {
 
     fn lookup_with(self, key: &str, tables_of: impl Fn(Lang) -> Tables) -> Option<&'static str> {
         #[cfg(test)]
-        if held(key) {
+        if held(self, key) {
             return None;
         }
         let (shell, studio) = tables_of(self);
@@ -292,7 +296,7 @@ impl Lang {
     #[cfg_attr(target_family = "wasm", inline(never))]
     pub fn t(self, key: &str) -> &'static str {
         #[cfg(test)]
-        if held(key) {
+        if held(self, key) {
             return "?";
         }
         #[cfg(not(target_family = "wasm"))]

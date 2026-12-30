@@ -444,7 +444,7 @@ fn steering_column_row(
     let is_legacy_lj = special_frame.is_some_and(|sf| sf["family"] == "long_john");
     if is_legacy_lj {
         let info = member_material_info(spec, "steering_column", resources);
-        return Some(finish_row(
+        let mut row = finish_row(
             "steering_column",
             &info,
             None,
@@ -452,7 +452,10 @@ fn steering_column_row(
             &["whole_mass"],
             Some("legacy_long_john_cad_proxy_section"),
             Some("bakfiets_front_head"),
-        ));
+        );
+        let anchors = &special_frame?["geometry"]["frame_connectivity"]["anchors_mm"];
+        row["path"] = json!([anchors["front_bottom"], anchors["front_top"]]);
+        return Some(row);
     }
     if !is_long_john_spec(spec) {
         return None;
@@ -487,7 +490,7 @@ fn steering_column_row(
         }
         _ => (None, None, Some("unresolved_steering_column_dimensions")),
     };
-    Some(finish_row(
+    let mut row = finish_row(
         "steering_column",
         &info,
         volume,
@@ -495,7 +498,10 @@ fn steering_column_row(
         &["mitres"],
         reason,
         None,
-    ))
+    );
+    // The solved ends, for a drawing that would otherwise solve the frame again.
+    row["path"] = json!([tube["start"], tube["end"]]);
+    Some(row)
 }
 
 /// Compute the canonical eight-member mass report from a solved frame.

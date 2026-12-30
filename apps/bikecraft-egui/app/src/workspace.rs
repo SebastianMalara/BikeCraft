@@ -148,7 +148,9 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut Ui, area: Rect, previous_readings: 
         params_content: if special_dirty && panel_area.width() < 500.0 { content.height.max(panel_area.height() * 0.7) } else { content.height },
         params_drawing: content.drawing,
         params_tall: content.tall,
-        params_expanded_sheet: special_dirty || crate::form_ui::drawing_expanded(app) && !plan,
+        // The material rows are read with their picker and drawing: on a phone their
+        // sheet takes most of the height.
+        params_expanded_sheet: special_dirty || app.panel().is_some_and(|p| p.cmd == "material") || crate::form_ui::drawing_expanded(app) && !plan,
         params_check: app.panel().is_some_and(|p| crate::form_ui::is_check_cmd(p.cmd)),
         params_short: short,
         params_beside: content.beside,

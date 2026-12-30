@@ -652,6 +652,8 @@ pub fn build(app: &BikeCraftApp, cmd: &str, sel: &BTreeMap<String, String>) -> F
         for f in &mut form.fields {
             if f.behaviour == Behaviour::Draft
                 && !(cmd == "rear_triangle" && f.key == "slider_position_mm")
+                // A material is not geometry (`mm.` rows: picker, split, reset).
+                && !f.key.starts_with("mm.")
                 && !matches!(
                     f.kind,
                     Kind::Heading | Kind::Info | Kind::Table { .. } | Kind::Plot { .. } | Kind::Svg { .. } | Kind::PanelDiagram(_)

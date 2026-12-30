@@ -12,6 +12,8 @@ use crate::forms::officina::{array, filler_name, joint_name, member_label};
 use crate::forms::{Ctx, Form};
 use crate::i18n::{Lang, estimate_g};
 
+pub(super) mod rows;
+
 fn material_label(lang: Lang, id: &str) -> String {
     let key = format!("diagram.mass.material.{id}");
     lang.find(&key).map(str::to_owned).unwrap_or_else(|| lang.t(&format!("tube.authored.material.{id}")).to_owned())
@@ -57,7 +59,8 @@ fn alloy_label(lang: Lang, row: &Value) -> Option<String> {
 
 #[inline(never)]
 pub(super) fn report(app: &BikeCraftApp, document: &Value) -> Result<Value, String> {
-    member_mass::report_for_document(document, app.engine.resources()).map_err(|e| e.message)
+    let resources = app.engine.resources();
+    member_mass::report_for_document(document, resources).map_err(|e| e.message)
 }
 
 #[inline(never)]

@@ -30,7 +30,7 @@ pub const PANELS: &[Panel] = &[
         instant: rear_triangle_instant,
         action: rear_triangle_action,
     },
-    Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: no_action },
+    Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: material_action },
     Panel { cmd: "routing", frame_lock: false, build: routing, apply: apply_routing, instant: no_instant, action: routing_action },
     super::giunzioni::PANEL,
 ];
@@ -1712,10 +1712,19 @@ fn material(c: &Ctx) -> Form {
         let density = resolved["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![label, mat, density, mass_text(mass)]);
     }
+    // Until a material can be kept without one, choosing it gives a catalogue
+    // front tube a profile of its own. Said from the first frame, with the startup
+    // texts, so that nothing under it moves when the rows arrive.
+    let catalogue = |f: &Field| f.key.strip_prefix("mat.").is_some_and(|member| !overrides[member].is_object());
+    if let Some(first) = f.fields.iter_mut().find(|f| catalogue(f)) {
+        first.hint = Some(c.t("tube.front_replaces"));
+    }
+    super::member_mass_door::panel_rows(c, &mut f);
     // Fitted extra tubes carry their own material (steel, aluminium or titanium).
     let extra = c.geometry()["topology"]["extra_tubes"].as_array().cloned().unwrap_or_default();
     let solved = c.scene()["effective_geometry"]["extra_tubes"].as_array().cloned().unwrap_or_default();
     let fitted: Vec<(usize, &Value)> = extra.iter().enumerate().filter(|(_, t)| t["material"].is_string()).collect();
+    let sum = if fitted.is_empty() { "tube_mass_total" } else { "tube_mass_total_added" };
     if !fitted.is_empty() {
         f.heading(&c.t("topology.add"));
     }
@@ -1731,7 +1740,7 @@ fn material(c: &Ctx) -> Form {
         let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![name, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
     }
-    rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { grams(total) } else { "—".into() }]);
+    rows.push(vec![c.t(sum), String::new(), String::new(), if total > 0.0 { grams(total) } else { "—".into() }]);
     f.push(Field::new(
         "masses",
         c.t("tube_mass"),
@@ -1785,11 +1794,19 @@ fn apply_material(d: &Draft) -> Outcome {
     if extra {
         changes.push(("topology", topology));
     }
-    if changes.is_empty() {
+    let mut extras = Map::new();
+    extras.extend(super::member_mass_door::panel_edit(d).map(|map| ("member_materials".into(), map)));
+    if changes.is_empty() && extras.is_empty() {
         return Ok(None);
     }
-    d.engine().set_fields(d.doc(), scene, &changes, false).map(Some).map_err(|e| tube_error(d.app.lang(), &e))
+    d.engine().geometry_edit(d.doc(), scene, &changes, false, extras).map(Some).map_err(|e| tube_error(d.app.lang(), &e))
 }
+
+fn material_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    super::member_mass_door::panel_action(app, key);
+    Ok(None)
+}
+
 
 // ----- Instradamento cavi ----------------------------------------------------------------------
 //

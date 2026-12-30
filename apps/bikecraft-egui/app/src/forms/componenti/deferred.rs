@@ -32,10 +32,11 @@ pub(crate) fn status_for(lang: Lang) -> Status {
     return web::status(lang);
     #[cfg(not(target_family = "wasm"))]
     {
+        #[cfg(not(test))]
         let _ = lang;
         // As on the web: ready when both are here, failed when either one is not coming.
         #[cfg(test)]
-        return match (MODULE.get(), TEXTS.get()) {
+        return match (MODULE.get(), if KEPT.get() == Some(lang) { Status::Ready } else { TEXTS.get() }) {
             (Status::Ready, Status::Ready) => Status::Ready,
             (Status::Failed, _) | (_, Status::Failed) => Status::Failed,
             _ => Status::Loading,
@@ -73,6 +74,10 @@ thread_local! {
     pub(crate) static MODULE: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
     /// The same for the module with its texts, which a panel's drawing waits for.
     pub(crate) static TEXTS: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
+    /// A language whose texts arrived before: they stay, whatever [`TEXTS`] says of the others.
+    pub(crate) static KEPT: std::cell::Cell<Option<Lang>> = const { std::cell::Cell::new(None) };
+    /// A language whose base web file is still on its way.
+    pub(crate) static BASE_LATE: std::cell::Cell<Option<Lang>> = const { std::cell::Cell::new(None) };
     pub(crate) static RETRIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 

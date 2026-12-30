@@ -556,8 +556,13 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let mut drawing =
         form.as_ref().filter(|_| !crowded).and_then(|form| pinned_drawing(app, &mut child, form, opened, body.height(), sheet));
     if !crowded && (sheet || short_of_height(app, rect)) {
-        // A picture field of Joints is taller than the usual least room.
-        let picture = if cmd_id == "joints" { 48.0 } else { 0.0 };
+        // A picture field of Joints is taller than the usual least room, and so is a
+        // material row: its picker, mass and basis are read together.
+        let picture = match cmd_id {
+            "joints" => 48.0,
+            "material" => 150.0,
+            _ => 0.0,
+        };
         leave_room(&child, opened, body.with_max_y(body.max.y - picture));
     }
     let pinned_height = child.cursor().top() - diagram_top;
@@ -568,7 +573,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let had_focus = app.panel().and_then(|p| p.focus);
     let group = child.data(|d| d.get_temp::<usize>(Id::NULL.with(("frame-group-start", opened))));
     let width = (is_primary || form.as_ref().is_some_and(holds_drawing)).then(|| drawing_width(&child));
-    let out = egui::ScrollArea::vertical()
+    let mut area = egui::ScrollArea::vertical();
+    if let Some(y) = child.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with(("late-scroll", opened)))) {
+        area = area.vertical_scroll_offset(y);
+    }
+    let out = area
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
         .max_height(fields)
@@ -614,7 +623,14 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                 ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
             }
             widgets::reveal_focus(ui);
+            if let Some(form) = form.as_ref().filter(|_| sheet && cmd_id == "material") {
+                show_reading(ui, form, opened);
+            }
         });
+    if cmd_id == "material" {
+        let waiting = form.as_ref().is_some_and(|f| f.deferred.is_some());
+        hold_late_rows(&child, opened, waiting, form.as_ref().is_some_and(|f| f.field("mm.drawing").is_some()), &out);
+    }
     if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
     }
@@ -1526,18 +1542,130 @@ enum FormEvent {
     SpecialFlush,
 }
 
-/// Keep the thumbnail above the scrolling fields at every card height.
-fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form) {
+/// A material row's reading is long: when it gets the focus, or its words change,
+/// scroll as far as needed to show it, never past its picker.
+fn show_reading(ui: &Ui, form: &crate::forms::Form, opened: u64) {
+    // Not from under a finger that is still down.
+    if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+        return;
+    }
+    let Some(active) = ui.memory(|m| m.focused()) else { return };
+    let rear = |f: &&crate::forms::Field| f.key.starts_with("mm.") && f.letter.is_some();
+    let Some(f) = form.fields.iter().filter(rear).find(|f| frame_input_id(ui, opened, f) == active) else { return };
+    let (Some(picker), Some(hint)) = (ui.ctx().read_response(active), &f.hint) else { return };
+    let state = Id::NULL.with(("read-row", opened));
+    let now = (active, hint.clone());
+    if ui.data(|d| d.get_temp::<(Id, String)>(state)).as_ref() == Some(&now) {
+        return;
+    }
+    let text = ui.painter().layout(hint.clone(), theme::font(size::FONT_SMALL), Color32::PLACEHOLDER, ui.available_width());
+    let top = picker.rect.top() - 4.0;
+    let bottom = (picker.rect.bottom() + text.size().y + 12.0).min(top + ui.clip_rect().height() - 8.0);
+    // Done only once it is in view: a pass that egui discards loses its scroll.
+    if bottom <= ui.clip_rect().bottom() + 0.5 && top >= ui.clip_rect().top() - 0.5 {
+        ui.data_mut(|d| d.insert_temp(state, now));
+        return;
+    }
+    ui.scroll_to_rect(Rect::from_min_max(pos2(picker.rect.left(), top), pos2(picker.rect.right(), bottom)), None);
+    ui.ctx().request_repaint();
+}
+
+/// The material panel's texts arrive after it is on screen. Someone reading below
+/// where the rows come in stays on the same line; with the rows already shown in
+/// another language, the tube picker in use stays where it is.
+fn hold_late_rows<R>(ui: &Ui, opened: u64, waiting: bool, shown: bool, out: &egui::scroll_area::ScrollAreaOutput<R>) {
+    let read = |name: &str| ui.data(|d| d.get_temp::<f32>(Id::NULL.with(name)));
+    let state = Id::NULL.with(("late-rows", opened));
+    let focus = ui.data(|d| d.get_temp::<(Id, f32)>(Id::NULL.with("late-focus")));
+    // The picker that is the anchor, how far down the reading must be, and where the anchor was.
+    let held = ui.data(|d| d.get_temp::<(Option<Id>, f32, f32)>(state));
+    if let Some((picker, top, was)) = held.filter(|_| !waiting) {
+        ui.data_mut(|d| d.remove_temp::<(Option<Id>, f32, f32)>(state));
+        let offset = out.state.clamped_offset().y;
+        // Two positions of one field only: the focus may have moved since.
+        let now = match picker {
+            Some(picker) => focus.filter(|(now, _)| *now == picker).map(|(_, y)| y),
+            None => read("late-masses"),
+        };
+        if let Some(now) = now.filter(|_| offset + 1.0 >= top) {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("late-scroll", opened)), offset + now - was));
+            ui.ctx().request_discard("The material texts arrived above");
+        }
+    }
+    if waiting {
+        let anchor = if shown {
+            focus.map(|(picker, y)| (Some(picker), 0.0, y))
+        } else {
+            read("late-top").zip(read("late-masses")).map(|(top, was)| (None, top, was))
+        };
+        ui.data_mut(|d| {
+            d.remove_temp::<(Option<Id>, f32, f32)>(state);
+            if let Some(anchor) = anchor {
+                d.insert_temp(state, anchor);
+            }
+        });
+    }
+}
+
+/// Keep the thumbnail above the scrolling fields at every card height. On a phone's
+/// material sheet it follows the focus: a material row shows its own view.
+fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, opened: u64, sheet: bool) {
     if !form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_))) {
         return;
     }
     let width = ui.available_width();
     let height = SCHEMATIC_HEIGHT.min(width * 0.5).max(96.0);
+    if sheet && pinned_tube_view(app, ui, form, opened, height) {
+        return;
+    }
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-    if let Some(i) = form_schematic(ui, &app.tokens, rect, &app.doc().drawing.scene, form) {
+    if let Some(i) = form_schematic(ui, &app.tokens, rect, &app.doc().drawing.scene, form, opened) {
         focus_next_frame(app, ui, i);
     }
     ui.add_space(4.0);
+}
+
+/// The view of the material drawing that holds the tube of the focused row, or of
+/// the last one that had the focus. False while a front tube has it, or none yet.
+fn pinned_tube_view(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, opened: u64, height: f32) -> bool {
+    let Some(Kind::Diagram { svg, marks, .. }) = form.field("mm.drawing").map(|f| &f.kind) else { return false };
+    let picker = |f: &crate::forms::Field| tube_picker(&f);
+    let focused = app.panel().and_then(|p| p.focus).and_then(|i| form.fields.get(i)).filter(|f| picker(f)).or_else(|| {
+        let active = ui.memory(|m| m.focused())?;
+        form.fields.iter().find(|f| picker(f) && frame_input_id(ui, opened, f) == active)
+    });
+    let state = Id::NULL.with(("pinned-tube", opened));
+    let key = match focused {
+        Some(f) => {
+            ui.data_mut(|d| d.insert_temp(state, f.key.clone()));
+            f.key.clone()
+        }
+        None => ui.data(|d| d.get_temp::<String>(state)).unwrap_or_default(),
+    };
+    let Some(row) = form.field(&key).filter(|_| key.starts_with("mm.")) else { return false };
+    use crate::forms::member_mass_door::{DRAWING, VIEWS};
+    let [width_units, height_units] = DRAWING.map(|v| v as f32);
+    let [top, band] = VIEWS[if key.contains("seat") { 1 } else if key.contains("chain") { 2 } else { 0 }].map(|v| v as f32);
+    // The whole drawing seen through a window on one view.
+    let view = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {top} {width_units} {band}">{svg}</svg>"#);
+    let Some(img) = form_svg(ui, app.engine.svg_options(), "", &view, height, false) else { return true };
+    ui.interact(img, state.with("view"), Sense::hover())
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &row.label));
+    for &(letter, [x, y]) in marks {
+        let y = (y * height_units - top) / band;
+        let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
+        if !(0.0..=1.0).contains(&y) {
+            continue;
+        }
+        let field = &form.fields[index];
+        let center = img.min + vec2(x * img.width(), y * img.height());
+        let on = field.key == key;
+        if badge(ui, state.with(letter), img, center, (&letter.to_string(), &field.label, true), on, false).clicked() {
+            focus_next_frame(app, ui, index);
+        }
+    }
+    ui.add_space(4.0);
+    true
 }
 
 /// What stays in view while a form's fields scroll: its schematic and its diagram.
@@ -1551,7 +1679,7 @@ fn pinned_drawing(
 ) -> Option<FormDiagram> {
     let mut drawing = None;
     widgets::beside_fields(ui, &mut |ui| {
-        pinned_schematic(app, ui, form);
+        pinned_schematic(app, ui, form, opened, sheet);
         drawing = form_diagram(app, ui, form, opened, body_h, sheet);
     });
     drawing
@@ -1584,6 +1712,25 @@ fn leave_room(ui: &Ui, opened: u64, body: Rect) {
 
 fn letters_shown(form: &crate::forms::Form) -> bool {
     form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
+}
+
+/// A tube's picker: a front one, or a material row's.
+fn tube_picker(f: &&crate::forms::Field) -> bool {
+    f.key.starts_with("mat.") || f.key.starts_with("mm.") && f.letter.is_some()
+}
+
+/// Whether the keyboard is on a tube's picker, which stays while texts are waited
+/// for or retried: nothing about that moves it from there.
+pub(crate) fn picking_tube(ui: &Ui, opened: u64, form: &crate::forms::Form) -> bool {
+    let focused = ui.memory(|m| m.focused());
+    let mut pickers = form.fields.iter().filter(tube_picker);
+    pickers.any(|f| focused == Some(frame_input_id(ui, opened, f)))
+}
+
+/// The tube picker used last in this opening, where the keyboard goes back.
+pub(crate) fn last_tube_picker(ui: &Ui, opened: u64, form: &crate::forms::Form) -> Option<Id> {
+    let key = ui.data(|d| d.get_temp::<String>(Id::NULL.with(("last-picker", opened))))?;
+    form.field(&key).map(|f| frame_input_id(ui, opened, f))
 }
 
 pub(crate) fn frame_input_id(ui: &Ui, opened: u64, f: &crate::forms::Field) -> Id {
@@ -2468,7 +2615,22 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             diagram::waiting(ui, app.lang(), deferred::Status::Failed, true);
         }
     }
+    // Where the material rows arrive once their texts have loaded, see [`hold_late_rows`].
+    let late = form.fields.iter().position(|f| !f.key.starts_with("mat.")).filter(|_| form.field("masses").is_some());
+    ui.data_mut(|d| d.remove::<(Id, f32)>(Id::NULL.with("late-focus")));
     for (i, f) in form.fields.iter().enumerate() {
+        let used = tube_picker(&f) && ui.memory(|m| m.focused()) == Some(frame_input_id(ui, opened, f));
+        if used {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("last-picker", opened)), f.key.clone()));
+            let at = (frame_input_id(ui, opened, f), ui.cursor().top() - ui.min_rect().top());
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with("late-focus"), at));
+        }
+        for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses")] {
+            if here {
+                let y = ui.cursor().top() - ui.min_rect().top();
+                ui.data_mut(|d| d.insert_temp(Id::NULL.with(mark), y));
+            }
+        }
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
         }
@@ -2877,7 +3039,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 Kind::Diagram { svg, height, marks } => {
                     if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
                         let linked = |letter| form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled);
-                        let target = |index: usize| Id::NULL.with(("form-field", &form.fields[index].key));
+                        // Only the material drawing's rows are pickers with their own widget id.
+                        let target = |index: usize| match f.key.as_str() {
+                            "mm.drawing" => frame_input_id(ui, opened, &form.fields[index]),
+                            _ => Id::NULL.with(("form-field", &form.fields[index].key)),
+                        };
                         let profile = f.key == "body_guide";
                         let marked = || marks.iter().filter_map(|&(letter, _)| Some((letter, linked(letter)?)));
                         let mut active = if profile {
@@ -2959,7 +3125,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     if let Some(reason) = lock_reason {
                         ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
                     }
-                    if focus_retry && f.key == "parts.retry" {
+                    // Not from a tube picker in use: it would scroll the list from under it.
+                    if focus_retry && f.key == "parts.retry" && !picking_tube(ui, opened, form) {
                         button.request_focus();
                     }
                     if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {
@@ -2981,8 +3148,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         } else {
             row(ui);
         }
-        if frame && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
+        // The badges of the material drawing light up with their rows, too; the front
+        // pickers are known so that the phone's drawing can leave a rear row for them.
+        if (frame || f.key.starts_with("mm.") || f.key.starts_with("mat.")) && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
+            // A tap opens a list without taking the focus: the drawing follows it too.
+            if (f.key.starts_with("mm.") || f.key.starts_with("mat.")) && ui.ctx().read_response(input_id).is_some_and(|r| r.clicked()) {
+                ui.data_mut(|d| d.insert_temp(Id::NULL.with(("pinned-tube", opened)), f.key.clone()));
+                ui.ctx().request_repaint();
+            }
         }
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.handlebar.pending")).size(size::FONT_SMALL).color(t.text));
@@ -3062,7 +3236,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             // Scroll the control itself into view so it remains tappable.
             let control = input_rect.or_else(|| ui.ctx().read_response(input_id).map(|r| r.rect));
             let target = control.unwrap_or(row);
-            ui.scroll_to_rect(target, Some(egui::Align::Center));
+            // A material row on a phone is read with what is written under it.
+            if wide && app.panel().is_some_and(|p| p.cmd == "material") {
+                let top = target.top() - 4.0;
+                let bottom = row.bottom().min(top + ui.clip_rect().height() - 8.0);
+                ui.scroll_to_rect(Rect::from_x_y_ranges(target.x_range(), top..=bottom), None);
+            } else {
+                ui.scroll_to_rect(target, Some(egui::Align::Center));
+            }
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }
@@ -3857,7 +4038,7 @@ fn free_beside(placed: &[egui::Pos2], home: egui::Pos2) -> egui::Pos2 {
 
 /// The panel's schematic of the real frame: ground points of the solved frame,
 /// the form's members in the accent and its letters; returns the clicked field.
-fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, form: &crate::forms::Form) -> Option<usize> {
+fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, form: &crate::forms::Form, opened: u64) -> Option<usize> {
     let p = ui.painter();
     p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let gp = &scene["ground_points"];
@@ -3922,7 +4103,8 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         c.y -= 12.0;
         c = free_beside(&placed, c).clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
         placed.push(c);
-        let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
+        let input = if f.key.starts_with("mat.") { frame_input_id(ui, opened, f) } else { Id::NULL.with(("form-field", &f.key)) };
+        let focused = ui.memory(|m| m.has_focus(input));
         if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, (&letter.to_string(), &f.label, true), focused, false).clicked() {
             clicked = Some(i);
         }
