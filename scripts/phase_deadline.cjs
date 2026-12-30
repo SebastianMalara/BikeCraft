@@ -17,11 +17,9 @@
 // code is needed here.
 'use strict';
 
-// Measured on the busy build Mac (1-minute load average): a browser close
-// takes more than 1 s once the load is above 47 and completes below 37, so
-// the old 1 s bound failed 20 of 20 otherwise green smoke runs at load
-// 82-176. 5 s covers the observed range with margin; a close that never
-// ends still fails after it.
+// The old 1 s limit failed 20 of 20 otherwise green runs at load 82–176.
+// The 5 s limit still expires under contention. Run the release check
+// at a 1-minute load below 45.
 const CLOSE_MS = 5000;
 
 // Start the close, wait at most ms for it, then report in any case. The result

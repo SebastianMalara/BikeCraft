@@ -174,10 +174,11 @@ async function downloadNamed(page, mark, role, name, label, exact = false) {
 // Run a command through the named search field: focus it by name, type the
 // query, wait for the typed value to be there, press Enter and wait for the
 // caller's evidence that the command ran — all inside one bounded phase. The
-// evidence must be new: the destination is verified absent before Enter, and
-// the query is read back from the same named search field and must differ from
-// what it held before typing. The old script pressed a fixed key sequence with
-// fixed sleeps around it.
+// evidence must be new: the destination is verified absent right after typing,
+// immediately before Enter (a panel that appears while typing cannot pass as
+// the command's result), and the query is read back from the same named search
+// field and must differ from what it held before typing. The old script pressed
+// a fixed key sequence with fixed sleeps around it.
 async function command(page, query, evidence) {
     const result = await phase(page, 'command', COMMAND_MS, async mark => {
         const t0 = performance.now();
@@ -200,12 +201,6 @@ async function command(page, query, evidence) {
         if (before !== '') {
             throw new Error(`the search field already holds ${JSON.stringify(before)} before typing`);
         }
-        mark(evidence.label);
-        const destination = page.locator('#studio-tree').getByRole(evidence.role,
-            evidence.exact ? { name: evidence.name, exact: true } : { name: evidence.name });
-        if (await destination.count() !== 0) {
-            throw new Error(`${evidence.label} is already present before Enter`);
-        }
         mark(`typing "${query}"`);
         await page.keyboard.type(query);
         mark('the typed query in the same search field');
@@ -214,6 +209,12 @@ async function command(page, query, evidence) {
             return el && el.getAttribute('aria-label') === name && el.value === q && q !== before;
         }, { name: SEARCH_NAME, q: query, before }, { polling: 50, timeout: 0 });
         lap('type');
+        mark(evidence.label);
+        const destination = page.locator('#studio-tree').getByRole(evidence.role,
+            evidence.exact ? { name: evidence.name, exact: true } : { name: evidence.name });
+        if (await destination.count() !== 0) {
+            throw new Error(`the command phase: ${evidence.label} is already present before Enter`);
+        }
         mark('running the command (Enter)');
         await page.keyboard.press('Enter');
         mark(evidence.label);
@@ -375,10 +376,26 @@ const statusText = page => page.evaluate(() => (document.querySelector('[role=st
 async function exercise(page) {
     const errors = [];
     const assets = [];
+    // Export requests are recorded from page creation: the PDF must be cold —
+    // no export-worker or export-module request before the press (a prewarm
+    // during reopen or panel display must not pass as the press's own work),
+    // and the module response must come after it. The app starts the worker
+    // only inside export_run (app/src/export_job.rs:254-256 called from
+    // :280-281); its font prewarm fetches fonts/... and never /export/
+    // (export_job.rs fetch_fonts), and the staged index.html has no prefetch.
+    const exportRequests = [];
+    const exportModuleResponses = [];
+    let pdfPressed = false;
     page.on('pageerror', error => errors.push(error.message));
+    page.on('request', request => {
+        const pathname = new URL(request.url()).pathname;
+        if (/export-worker\.js|\/export\//.test(pathname)) exportRequests.push(pathname);
+    });
     page.on('response', response => {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
-        assets.push(new URL(response.url()).pathname);
+        const pathname = new URL(response.url()).pathname;
+        assets.push(pathname);
+        if (pathname.endsWith('/export/bikecraft_export_bg.wasm')) exportModuleResponses.push(pdfPressed);
     });
     await ready(page, { goto: true, label: 'load' });
     // The revision of the build really served, written into the run's log; the
@@ -403,7 +420,7 @@ async function exercise(page) {
         mark(`the fresh "${CREATED}" notice for ${ROAD_NAME}`);
         await page.waitForFunction(({ created, road, before }) => {
             const status = (document.querySelector('[role=status]') || {}).textContent || '';
-            return status !== before && status.includes(created) && status.includes(road);
+            return status !== before && status.replace(/\u200b$/, '') === `${created}: ${road}`;
         }, { created: CREATED, road: ROAD_NAME, before }, { polling: 50, timeout: 0 });
         return downloadNamed(page, mark, 'button', tipName(SAVE_NAME), SAVE_NAME);
     });
@@ -466,7 +483,7 @@ async function exercise(page) {
         mark(`the fresh "${OPENED}" notice for ${REOPEN_FILE}`);
         await page.waitForFunction(({ opened, file, before }) => {
             const status = (document.querySelector('[role=status]') || {}).textContent || '';
-            return status !== before && status.includes(opened) && status.includes(file);
+            return status !== before && status.replace(/\u200b$/, '') === `${opened}: ${file}`;
         }, { opened: OPENED, file: REOPEN_FILE, before }, { polling: 50, timeout: 0 });
     });
     console.log(`Studio: reopen ${reopenPhase.ms} ms`);
@@ -479,9 +496,13 @@ async function exercise(page) {
     await command(page, 'pdf', { role: 'button', name: PDF_NAME, exact: true, label: `the "${PDF_NAME}" button` });
     await shot(page, '05-pdf-panel');
     const pdfPhase = await phase(page, 'pdf', PDF_MS, async mark => {
+        mark('no export-worker or export-module request before the press');
+        assert.equal(exportRequests.length, 0,
+            `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
         const downloaded = page.waitForEvent('download', { timeout: 0 });
         downloaded.catch(() => {}); // observed: a deadline during the click must not crash the process
         await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true);
+        pdfPressed = true;
         mark(`the download from the "${PDF_NAME}" control`);
         const file = await downloaded;
         mark('the PDF file on disk');
@@ -492,7 +513,8 @@ async function exercise(page) {
     const pdf = pdfPhase.value;
     console.log(`Studio: PDF download ${pdfPhase.ms} ms`);
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-    assert.ok(assets.some(asset => asset.endsWith('/export/bikecraft_export_bg.wasm')), 'export module did not load');
+    assert.ok(exportModuleResponses.some(afterPress => afterPress),
+        'the pdf phase: the export module response did not come after the press');
     await shot(page, '06-first-export');
     assert.deepEqual(errors, []);
     console.log(`Studio: edited, saved, reopened and downloaded first PDF (${pdf.length} bytes)`);
