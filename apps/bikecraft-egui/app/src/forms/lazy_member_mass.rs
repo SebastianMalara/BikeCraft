@@ -60,12 +60,7 @@ fn alloy_label(lang: Lang, row: &Value) -> Option<String> {
 #[inline(never)]
 pub(super) fn report(app: &BikeCraftApp, document: &Value) -> Result<Value, String> {
     let resources = app.engine.resources();
-    let mut report = member_mass::report_for_document(document, resources).map_err(|e| e.message)?;
-    let column = report["members"].as_array_mut().and_then(|rows| rows.iter_mut().find(|r| r["member"] == "steering_column"));
-    if let Some(row) = column {
-        row["path"] = rows::column(resources, document);
-    }
-    Ok(report)
+    member_mass::report_for_document(document, resources).map_err(|e| e.message)
 }
 
 #[inline(never)]

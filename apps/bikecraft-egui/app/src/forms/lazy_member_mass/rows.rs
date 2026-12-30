@@ -201,23 +201,6 @@ fn path(scene: &Value, member: &str) -> Vec<Point> {
         .collect()
 }
 
-/// The Long John column's two ends, for its row of the report (the drawing scene
-/// carries no added tubes): the family study's anchors on the legacy frame, else
-/// the solved tube.
-pub(super) fn column(resources: &bikecraft_core::Resources, document: &Value) -> Value {
-    if document["special_frame"].is_object() {
-        let study = bikecraft_core::special_frames::resolve(document, resources).unwrap_or_default();
-        let anchors = &study["geometry"]["frame_connectivity"]["anchors_mm"];
-        return json!([anchors["front_bottom"], anchors["front_top"]]);
-    }
-    let geometry = if document["frame"].is_object() { &document["frame"]["geometry"] } else { &document["geometry"] };
-    let solved = bikecraft_core::models::frame_spec(geometry)
-        .and_then(|spec| bikecraft_core::geometry::solve(&spec, resources))
-        .unwrap_or_default();
-    let tube = array(&solved["extra_tubes"]).iter().find(|t| t["id"] == "steering-column");
-    tube.map_or(Value::Null, |t| json!([t["start"], t["end"]]))
-}
-
 /// Maps model coordinates into a box of the drawing.
 struct Fit {
     scale: [f64; 2],
