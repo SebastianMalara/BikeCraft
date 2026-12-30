@@ -251,6 +251,17 @@ fn the_long_john_column_is_one_row_with_its_own_key_on_both_formats() {
         assert_eq!(map(&a), json!({"steering_column": "carbon"}), "{material}");
         let row = hint(&a, "mm.steering_column");
         assert_eq!(row.contains("≈"), material, "{row}");
+        // The fitted column: pi x wall x (outer - wall) x solved length x 1.55 g/cm3 of carbon.
+        if material {
+            let spec = bikecraft_core::models::frame_spec(&a.doc().document["geometry"]).unwrap();
+            let solved = bikecraft_core::geometry::solve(&spec, a.engine.resources()).unwrap();
+            let tubes = &solved["extra_tubes"];
+            let column = tubes.as_array().unwrap().iter().find(|t| t["id"] == "steering-column").expect("the column");
+            let of = |key: &str| column[key].as_f64().unwrap();
+            let grams = std::f64::consts::PI * of("wall_mm") * (of("diameter_mm") - of("wall_mm")) * of("length_mm") * 1.55 / 1000.0;
+            assert!((grams - 166.0).abs() < 0.5, "{grams}");
+            assert!(row.starts_with("≈ 166 g"), "{row}");
+        }
         assert_eq!(row.contains("vecchio Long John"), !material, "{row}");
     }
 }
@@ -591,6 +602,13 @@ fn a_conflicting_stay_survives_edit_save_reopen_export_and_undo() {
     // 52 mm outside, 44 mm bore, 155 mm long, carbon at 1.55 g/cm³: 144.9 g.
     assert!(hint(&again, "mm.head_tube").starts_with("≈ 145 g"), "{}", hint(&again, "mm.head_tube"));
     let row = hint(&again, "mm.chain_left");
+    // The stay's metal: its annulus along the solved centreline, at carbon's density.
+    let stay = &again.doc().drawing.scene["rear_triangle"]["stays"]["chain_left"];
+    let path: Vec<P> = stay["sections"].as_array().unwrap().iter().map(|s| p3(&s["origin_mm"])).collect();
+    let length: f64 = path.windows(2).map(|w| (0..3).map(|i| (w[1][i] - w[0][i]).powi(2)).sum::<f64>().sqrt()).sum();
+    let (outer, wall) = (stay["diameter_mm"].as_f64().unwrap(), stay["wall_mm"].as_f64().unwrap());
+    let grams = std::f64::consts::PI * wall * (outer - wall) * length * 1.55 / 1000.0;
+    assert!(row.starts_with(&format!("≈ {grams:.0} g")), "{grams}: {row}");
     for part in ["Tubo modellato", "innesti dei forcellini", "1,55 g/cm³", "Acciaio", "ZON114V10425"] {
         assert!(row.contains(part), "{part}: {row}");
     }
@@ -900,5 +918,48 @@ fn a_front_picker_after_a_rear_row_brings_the_schematic_back() {
         }
         steps(&mut h);
         assert!(!view(&h), "tap {tap}: the rear view stays over a front picker");
+    }
+}
+
+/// A lofted stay's mass, worked out by hand: a constant ellipse of 30 x 20 mm with
+/// a 1 mm wall has pi/4 x (30 x 20 - 28 x 18) = 75.398 mm2 of metal.
+#[test]
+fn a_profiled_stay_weighs_its_section_times_its_length_times_the_density() {
+    let mut doc = bridge_doc();
+    doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["wall_mm"] = json!(1.0);
+    doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["section"] =
+        json!({"stations": [{"from_tip_mm": 0.0, "side_mm": 30.0, "plan_mm": 20.0}]});
+    doc["geometry"]["member_materials"] = json!({"chain_left": "steel"});
+    let mut a = loaded(Lang::It, doc);
+    a.open_command("material");
+    // A straight stay: its length is the distance between its ends.
+    let sections = &a.doc().drawing.scene["rear_triangle"]["stays"]["chain_left"]["sections"];
+    let sections = sections.as_array().unwrap();
+    let (from, to) = (p3(&sections[0]["origin_mm"]), p3(&sections[sections.len() - 1]["origin_mm"]));
+    let length = (0..3).map(|i| (to[i] - from[i]).powi(2)).sum::<f64>().sqrt();
+    let grams = 75.398 * length * 7.85 / 1000.0;
+    let row = hint(&a, "mm.chain_left");
+    assert!(row.starts_with(&format!("≈ {grams:.0} g")), "{grams} g by hand, {length} mm: {row}");
+}
+
+/// The side switch and back leaves both rear rows with their own material.
+#[test]
+fn materiale_reopened_after_the_side_switch_still_reads_each_side() {
+    let mut a = panel();
+    a.form_action("mm.split.seat");
+    set(&mut a, "mm.seat_left", "steel");
+    set(&mut a, "mm.seat_drive", "titanium");
+    apply(&mut a);
+    a.close_panel();
+    a.open_command("seatstays");
+    for on in ["true", "false"] {
+        a.form_instant("per_side", on);
+    }
+    a.close_panel();
+    a.open_command("material");
+    assert_eq!((typed(&a, "mm.seat_left").as_str(), typed(&a, "mm.seat_drive").as_str()), ("steel", "titanium"));
+    for (side, alloy) in [("left", "Acciaio"), ("drive", "Titanio")] {
+        let row = hint(&a, &format!("mm.seat_{side}"));
+        assert!(row.contains(alloy) && row.starts_with('≈'), "{side}: {row}");
     }
 }
