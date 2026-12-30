@@ -925,9 +925,22 @@ fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
     Field::new(key, c.t(label), Kind::Button, "").enabled(enabled)
 }
 
+/// What the built revision's STEP leaves out: its report's omissions, or its
+/// mesh's when the build has no report at all (a present but empty report
+/// yields an empty list, not the mesh's).
+fn step_omitted(b: &BuiltView) -> Vec<String> {
+    match &b.output.report {
+        Some(report) => report["omitted"].as_array().into_iter().flatten()
+            .filter_map(|id| id.as_str().map(str::to_owned)).collect(),
+        None => b.output.mesh.omitted.clone(),
+    }
+}
+
 /// Studio's build feedback (`syncBuild`): the state, the progress and the last
-/// build's revision, current or earlier.
-fn status_fields(c: &Ctx, form: &mut Form) -> State {
+/// build's revision, current or earlier. `named` lists the omission ids already
+/// named in this panel (the note above the OBJ download); they are filtered out
+/// before the revision hint is built, so the hint is constructed once.
+fn status_fields(c: &Ctx, form: &mut Form, named: &[String]) -> State {
     let state = state(c.app);
     let status = match &state {
         State::Idle => c.t("genera.idle"),
@@ -959,13 +972,10 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
         };
         let label = format!("{} {} · {bodies}", c.t("genera.revision"), b.digest);
         let mut revision = Field::new("genera.revisionRow", label, Kind::Info, "");
-        // A STEP build can include cuts the preview mesh cannot draw.
-        let step_omitted = b.output.report.as_ref().map(|report| {
-            report["omitted"].as_array().into_iter().flatten()
-                .filter_map(|id| id.as_str().map(str::to_owned))
-                .collect::<Vec<_>>()
-        });
-        revision.hint = super::modello::omitted_note(c.lang, step_omitted.as_deref().unwrap_or(&b.output.mesh.omitted));
+        // A STEP build can include cuts the preview mesh cannot draw; the omissions
+        // this panel already names are filtered out before the hint is built.
+        let distinct: Vec<String> = step_omitted(&b).into_iter().filter(|id| !named.contains(id)).collect();
+        revision.hint = super::modello::omitted_note(c.lang, &distinct);
         form.push(revision);
         form.notes.push(c.t(if b.current { "build.currentResults" } else { "build.staleResults" }));
     }
@@ -985,7 +995,7 @@ fn generate_form(c: &Ctx) -> Form {
     let mut form = Form::default();
     // Keep the switch before the rows that appear when a build finishes.
     form.push(cope_field(c));
-    let state = status_fields(c, &mut form);
+    let state = status_fields(c, &mut form, &[]);
     build_controls(c, &mut form, &state);
     if let Some(b) = built(c.app) {
         results_table(c, &mut form, &b);
@@ -1032,7 +1042,7 @@ fn open_form(c: &Ctx, program: Program, key: &str) -> Form {
         }
         None => form.notes.push(c.lang.f("genera.openIn.missing", &[("program", name)])),
     }
-    let state = status_fields(c, &mut form);
+    let state = status_fields(c, &mut form, &[]);
     let running = matches!(state, State::Running { .. });
     let label = c.lang.f("genera.openIn", &[("program", name)]);
     form.push(Field::new(key, label, Kind::Button, "").enabled(opener.is_some() && STEP && !running));
@@ -1067,7 +1077,7 @@ fn open_freecad_form(c: &Ctx) -> Form {
 fn step_form(c: &Ctx) -> Form {
     let mut form = Form::default();
     form.push(cope_field(c));
-    let state = status_fields(c, &mut form);
+    let state = status_fields(c, &mut form, &[]);
     let ready = built(c.app).is_some_and(|b| b.current && b.output.step.is_some());
     form.push(button(c, DOWNLOAD_STEP, "freecad.downloadStep", ready));
     build_controls(c, &mut form, &state);
@@ -1093,11 +1103,21 @@ fn bodies_form(c: &Ctx) -> Form {
     let body = selected_body(c.app, c.sel, &mesh).unwrap_or_default();
     let tubes = c.app.tubes();
     let names = mesh.bodies.iter().map(|b| (b.id.clone(), super::modello::body_label(c.lang, &tubes, &c.app.doc().document, &c.app.doc().drawing.scene, &b.id))).collect();
-    form.push(c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector));
+    // The single-body OBJ keeps the mesh's omissions in its file header; the panel
+    // shows the preview's own note on the row above that download.
+    let mut selector = c.choice(BODY, "componentExport.body", names, &body).behaviour(Behaviour::Selector);
+    selector.hint = super::modello::omitted_note(c.lang, &mesh.omitted);
+    form.push(selector);
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
-        let state = status_fields(c, &mut form);
-        let ready = built(c.app).is_some_and(|b| b.current && b.output.body_steps.iter().any(|(name, _)| *name == body));
+        // One warning per omission in this panel: the note above the OBJ
+        // download already names the current mesh's omissions, so the revision
+        // row keeps only what the built STEP leaves out beyond them — a stale
+        // build's different omissions still show, tied to its revision. The
+        // filter happens before the hint is built, inside status_fields.
+        let state = status_fields(c, &mut form, &mesh.omitted);
+        let built = built(c.app);
+        let ready = built.as_ref().is_some_and(|b| b.current && b.output.body_steps.iter().any(|(name, _)| *name == body));
         form.push(button(c, DOWNLOAD_BODY_STEP, "componentExport.step", ready));
         build_controls(c, &mut form, &state);
     }
@@ -1124,7 +1144,7 @@ fn mesh_form(c: &Ctx) -> Form {
 fn reports_form(c: &Ctx) -> Form {
     let mut form = Form::default();
     if STEP {
-        let state = status_fields(c, &mut form);
+        let state = status_fields(c, &mut form, &[]);
         let ready = built(c.app).is_some_and(|b| b.output.report.is_some());
         form.push(button(c, DOWNLOAD_VALIDATION, "build.report.validation", ready));
         build_controls(c, &mut form, &state);
