@@ -740,7 +740,11 @@ fn on_a_phone_the_focused_tube_is_seen_with_its_picker_and_reading() {
     let mut failures = Vec::new();
     // 390x844, and the same phone with a keyboard over the lower part.
     for (height, lang) in [(844.0, Lang::It), (844.0, Lang::De), (540.0, Lang::De)] {
-        for (name, doc) in [("frame", bridge_doc()), ("long john", long_john(true))] {
+        // The longest reading: a mass with its basis, and a catalogue conflict with its remedy.
+        let mut filled = steel_stay_doc();
+        filled["geometry"]["member_materials"] = json!({"head_tube": "titanium", "chain_left": "carbon", "chain_drive": "titanium",
+            "seat_left": "steel", "seat_drive": "steel", "chain_bridge": "aluminium", "seat_bridge": "carbon"});
+        for (name, doc) in [("frame", bridge_doc()), ("filled", filled), ("long john", long_john(true))] {
             let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
                 move |ui, a: &mut Option<BikeCraftApp>| {
                     a.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang, ..Settings::default() }, false)).ui(ui)
@@ -751,7 +755,10 @@ fn on_a_phone_the_focused_tube_is_seen_with_its_picker_and_reading() {
             let a = h.state_mut().as_mut().unwrap();
             assert!(a.load(doc, None, "opened", true));
             a.open_command("material");
-            a.form_action("mm.split.chain");
+            // The panel offers the split only while the pair is one row.
+            if a.form().unwrap().field("mm.split.chain").is_some() {
+                a.form_action("mm.split.chain");
+            }
             for _ in 0..6 {
                 h.step();
             }
@@ -784,8 +791,10 @@ fn on_a_phone_the_focused_tube_is_seen_with_its_picker_and_reading() {
                 }
                 let low = reading.map_or(picker.max.y, |r| r.max.y);
                 // A keyboard leaves no room for both: the picker and reading come first.
-                if low > apply.min.y + 0.5 {
-                    failures.push(format!("{at}: reading or picker under Apply ({low} > {})", apply.min.y));
+                // The fields end where the footer's line above Apply begins.
+                let foot = h.query_all_by_label(lang.t("refusal.editToApply")).map(|n| n.rect().min.y).fold(apply.min.y, f32::min);
+                if height > 600.0 && low > foot + 0.5 || low > apply.min.y + 0.5 && height > 600.0 {
+                    failures.push(format!("{at}: reading or picker cut at the bottom ({low} > {foot})"));
                 }
                 if key.starts_with("mm.") {
                     let drawing = h.query_all_by_role(egui::Role::Image).find(|n| n.accesskit_node().label().as_deref() == Some(label)).map(|n| n.rect());

@@ -277,7 +277,7 @@ impl Fit {
 
 // A narrow card's width, so the words keep their size there.
 const WIDTH: f64 = 270.0;
-const HEIGHT: f64 = 330.0;
+const HEIGHT: f64 = 340.0;
 
 fn line(svg: &mut String, fit: &Fit, path: &[Point], strong: bool) {
     let style = if strong { r#"data-drawing-annotations="" stroke-width="4""# } else { r#"stroke-width="1.4" opacity=".7""# };

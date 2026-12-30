@@ -623,6 +623,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
                 ui.label(egui::RichText::new(lang.t("stub_body")).size(size::FONT_BODY).color(t.text_dim));
             }
             widgets::reveal_focus(ui);
+            if let Some(form) = form.as_ref().filter(|_| sheet && cmd_id == "material") {
+                show_reading(ui, form, opened);
+            }
         });
     if cmd_id == "material" {
         hold_late_rows(&child, opened, form.as_ref().is_some_and(|f| f.deferred.is_some()), &out);
@@ -1538,6 +1541,33 @@ enum FormEvent {
     SpecialFlush,
 }
 
+/// A material row's reading is long: when it gets the focus, or its words change,
+/// scroll as far as needed to show it, never past its picker.
+fn show_reading(ui: &Ui, form: &crate::forms::Form, opened: u64) {
+    // Not from under a finger that is still down.
+    if ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
+        return;
+    }
+    let Some(active) = ui.memory(|m| m.focused()) else { return };
+    let Some(f) = form.fields.iter().find(|f| f.letter.is_some() && frame_input_id(ui, opened, f) == active) else { return };
+    let (Some(picker), Some(hint)) = (ui.ctx().read_response(active), &f.hint) else { return };
+    let state = Id::NULL.with(("read-row", opened));
+    let now = (active, hint.clone());
+    if ui.data(|d| d.get_temp::<(Id, String)>(state)).as_ref() == Some(&now) {
+        return;
+    }
+    let text = ui.painter().layout(hint.clone(), theme::font(size::FONT_SMALL), Color32::PLACEHOLDER, ui.available_width());
+    let top = picker.rect.top() - 4.0;
+    let bottom = (picker.rect.bottom() + text.size().y + 12.0).min(top + ui.clip_rect().height() - 8.0);
+    // Done only once it is in view: a pass that egui discards loses its scroll.
+    if bottom <= ui.clip_rect().bottom() + 0.5 && top >= ui.clip_rect().top() - 0.5 {
+        ui.data_mut(|d| d.insert_temp(state, now));
+        return;
+    }
+    ui.scroll_to_rect(Rect::from_min_max(pos2(picker.rect.left(), top), pos2(picker.rect.right(), bottom)), None);
+    ui.ctx().request_repaint();
+}
+
 /// The material rows come in above the front table when their texts have loaded:
 /// someone already reading below that point stays on the same line.
 fn hold_late_rows<R>(ui: &Ui, opened: u64, waiting: bool, out: &egui::scroll_area::ScrollAreaOutput<R>) {
@@ -1596,15 +1626,15 @@ fn pinned_tube_view(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Fo
     // The three views stacked in the drawing: side, seat stays, chain stays.
     let (top, band) = match key {
         _ if key.contains("seat") => (144.0, 100.0),
-        _ if key.contains("chain") => (244.0, 86.0),
+        _ if key.contains("chain") => (244.0, 96.0),
         _ => (0.0, 144.0),
     };
-    let view = svg.replacen(r#"viewBox="0 0 270 330""#, &format!(r#"viewBox="0 {top} 270 {band}""#), 1);
+    let view = svg.replacen(r#"viewBox="0 0 270 340""#, &format!(r#"viewBox="0 {top} 270 {band}""#), 1);
     let Some(img) = form_svg(ui, app.engine.svg_options(), "", &view, height, false) else { return true };
     ui.interact(img, state.with("view"), Sense::hover())
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &row.label));
     for &(letter, [x, y]) in marks {
-        let y = (y * 330.0 - top) / band;
+        let y = (y * 340.0 - top) / band;
         let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
         if !(0.0..=1.0).contains(&y) {
             continue;
@@ -3155,7 +3185,14 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             // Scroll the control itself into view so it remains tappable.
             let control = input_rect.or_else(|| ui.ctx().read_response(input_id).map(|r| r.rect));
             let target = control.unwrap_or(row);
-            ui.scroll_to_rect(target, Some(egui::Align::Center));
+            // A material row on a phone is read with what is written under it.
+            if wide && app.panel().is_some_and(|p| p.cmd == "material") {
+                let top = target.top() - 4.0;
+                let bottom = row.bottom().min(top + ui.clip_rect().height() - 8.0);
+                ui.scroll_to_rect(Rect::from_x_y_ranges(target.x_range(), top..=bottom), None);
+            } else {
+                ui.scroll_to_rect(target, Some(egui::Align::Center));
+            }
             if pinned && row.height() <= ui.clip_rect().height() && !ui.clip_rect().y_range().contains(row.center().y) {
                 focus_next_frame(app, ui, i);
             }
