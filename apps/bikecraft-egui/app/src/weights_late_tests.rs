@@ -1,7 +1,7 @@
 //! The joint sheet and the files that carry its notes, opened before the tube
 //! weight texts have arrived.
 use crate::app::BikeCraftApp;
-use crate::forms::componenti::deferred::{Status, KEPT, MODULE, RETRIES, TEXTS};
+use crate::forms::componenti::deferred::{Status, BASE_LATE, KEPT, MODULE, RETRIES, TEXTS};
 use crate::forms::{esporta, officina, Kind};
 use crate::i18n::Lang;
 use crate::io::Action;
@@ -558,4 +558,140 @@ fn pressing_retry_gives_the_focus_back_to_the_picker_without_a_jump() {
         assert_eq!(picker(&h), before, "{height} pointer {pointer}: arrived");
     }
     TEXTS.set(Status::Ready);
+}
+
+/// A language comes in two files, its base texts and the texts that arrive with
+/// the module. The rows change language when both are there, in either order, and
+/// everything a row and the drawing say is in one language until then.
+#[test]
+fn material_rows_change_language_only_with_both_of_its_files() {
+    type Rows = Vec<(String, String, String, String, Option<String>)>;
+    let rows = |a: &BikeCraftApp| -> Rows {
+        let fields = a.form().unwrap().fields;
+        let mine = fields.iter().filter(|f| f.key.starts_with("mm."));
+        mine.map(|f| (f.key.clone(), f.label.clone(), format!("{:?}", f.kind), f.value.clone(), f.hint.clone())).collect()
+    };
+    let ready = || {
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Ready);
+        BASE_LATE.set(None);
+        KEPT.set(Some(Lang::It));
+    };
+    // A catalogue steel stay marked carbon, for the conflict line; `draft` adds a
+    // choice not applied, for the words and the subtotal that wait for Apply.
+    let open = |lang: Lang, draft: bool| {
+        let mut a = app();
+        let mut doc = a.doc().document.clone();
+        doc["geometry"]["member_materials"] = json!({"chain_left": "carbon"});
+        doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425", "source": "columbus-2023-bent-stays p. 28", "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        a.settings.lang = lang;
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("material");
+        if draft {
+            let i = a.form().unwrap().fields.iter().position(|f| f.key == "mm.pair.seat").expect("the seat pair");
+            a.panel_mut().unwrap().draft[i] = "carbon".into();
+        }
+        a
+    };
+    for draft in [false, true] {
+        for base_first in [true, false] {
+            for failed in [false, true] {
+                let at = format!("draft {draft}, base first {base_first}, failed {failed}");
+                ready();
+                let spanish = rows(&open(Lang::Es, draft));
+                let mut a = open(Lang::It, draft);
+                let italian = rows(&a);
+                assert!(italian.iter().any(|r| r.4.as_deref().is_some_and(|h| h.contains('⚠'))), "{at}");
+                assert_ne!(italian, spanish, "{at}");
+
+                a.settings.lang = Lang::Es;
+                BASE_LATE.set(Some(Lang::Es));
+                TEXTS.set(Status::Loading);
+                a.refresh_draft();
+                assert_eq!(rows(&a), italian, "{at}: both away");
+                if failed {
+                    TEXTS.set(Status::Failed);
+                    assert_eq!(rows(&a), italian, "{at}: failed");
+                    a.form_action("parts.retry");
+                    TEXTS.set(Status::Loading);
+                    assert_eq!(rows(&a), italian, "{at}: retrying");
+                }
+                if base_first {
+                    BASE_LATE.set(None);
+                } else {
+                    TEXTS.set(Status::Ready);
+                }
+                assert_eq!(rows(&a), italian, "{at}: one file");
+                assert!(a.form().unwrap().deferred.is_some(), "{at}: still waiting");
+                BASE_LATE.set(None);
+                TEXTS.set(Status::Ready);
+                a.refresh_draft();
+                assert_eq!(rows(&a), spanish, "{at}: both");
+                assert!(a.form().unwrap().deferred.is_none(), "{at}");
+            }
+        }
+    }
+    // Opened with the base file still on its way: the wait is said, then the rows.
+    ready();
+    KEPT.set(None);
+    BASE_LATE.set(Some(Lang::Es));
+    let a = open(Lang::Es, false);
+    assert!(rows(&a).is_empty() && a.form().unwrap().deferred.is_some());
+    BASE_LATE.set(None);
+    assert!(!rows(&a).is_empty());
+}
+
+/// Focus that moves to another picker in the very frame the texts arrive does not
+/// scroll the list by the distance between the two.
+#[test]
+fn a_focus_that_moves_as_the_texts_arrive_does_not_scroll_the_list() {
+    use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
+    MODULE.set(Status::Ready);
+    TEXTS.set(Status::Ready);
+    KEPT.set(Some(Lang::It));
+    let mut h = Harness::builder().with_size(egui::vec2(390.0, 844.0)).with_max_steps(12).build_ui_state(
+        |ui, a: &mut Option<BikeCraftApp>| {
+            a.get_or_insert_with(|| {
+                let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                let mut fresh = app();
+                assert!(a.load(fresh.doc_mut().document.clone(), None, "opened", true));
+                a.open_command("material");
+                a
+            })
+            .ui(ui)
+        },
+        None,
+    );
+    let steps = |h: &mut Harness<'_, Option<BikeCraftApp>>| (0..8).for_each(|_| h.step());
+    steps(&mut h);
+    let field = |h: &Harness<'_, Option<BikeCraftApp>>, key: &str| h.state().as_ref().unwrap().form().unwrap().field(key).unwrap().clone();
+    let rect = |h: &Harness<'_, Option<BikeCraftApp>>, key: &str| {
+        let label = field(h, key).label;
+        let node = h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(label.as_str()));
+        node.map(|n| n.rect()).expect("its picker")
+    };
+    let (from, to) = ("mm.pair.seat", "mm.pair.chain");
+    let badge = |h: &Harness<'_, Option<BikeCraftApp>>, key: &str| format!("{} — {}", field(h, key).letter.unwrap(), field(h, key).label);
+    let mut ids = Vec::new();
+    for key in [to, from] {
+        let name = badge(&h, key);
+        h.query_all_by_label(&name).next().expect("its letter").click_accesskit();
+        steps(&mut h);
+        ids.push(h.ctx.memory(|m| m.focused()).expect("the picker has the focus"));
+    }
+    TEXTS.set(Status::Loading);
+    h.state_mut().as_mut().unwrap().settings.lang = Lang::De;
+    steps(&mut h);
+    let (a, b) = (rect(&h, from), rect(&h, to));
+    assert!(b.min.y - a.min.y > 60.0, "two rows apart: {a:?} {b:?}");
+    h.ctx.memory_mut(|m| m.request_focus(ids[0]));
+    TEXTS.set(Status::Ready);
+    steps(&mut h);
+    let after = rect(&h, to);
+    assert!((after.min.y - b.min.y).abs() < 40.0, "the list jumped: {} to {}", b.min.y, after.min.y);
+    TEXTS.set(Status::Ready);
+    KEPT.set(None);
 }

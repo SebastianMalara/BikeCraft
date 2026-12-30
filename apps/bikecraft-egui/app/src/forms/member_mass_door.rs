@@ -109,11 +109,14 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
 }
 
 /// The language the Materiale rows of the open panel are written in: the app's,
-/// or, while its texts are away or did not come, the one they were last shown in.
-/// The module and a loaded language stay loaded, so rows once shown never leave.
+/// or, while either of its two files is away or did not come, the one they were
+/// last shown in. The module and a loaded language stay loaded, so rows once
+/// shown never leave.
 fn rows_lang(app: &BikeCraftApp) -> Option<Lang> {
     let id = egui::Id::NULL.with(("material-rows", app.panel()?.opened));
-    if status(app.lang()) == Status::Ready {
+    // The parts file does not bring the base texts; a key of the base table says
+    // whether that one is in.
+    if status(app.lang()) == Status::Ready && app.lang().has("tube.authored.materialNone") {
         app.ctx.data_mut(|d| d.insert_temp(id, app.lang()));
     }
     app.ctx.data(|d| d.get_temp(id))
@@ -123,14 +126,22 @@ fn rows_lang(app: &BikeCraftApp) -> Option<Lang> {
 /// for the texts under them, or in their place before they were ever shown.
 #[inline(never)]
 pub(crate) fn panel_rows(c: &Ctx, form: &mut Form) {
-    if let Some(lang) = rows_lang(c.app) {
+    let shown = rows_lang(c.app);
+    if let Some(lang) = shown {
         match cached(c.app) {
             // One language for a whole row: its label, choices and words.
             Ok(rep) => lazy_member_mass::rows::panel(&Ctx { lang, ..*c }, &rep, form),
             Err(err) => form.notes.push(err),
         }
     }
-    let line = hold_part(c.lang, form);
+    let mut line = hold_part(c.lang, form);
+    if line.is_none() && shown != Some(c.lang) {
+        // The parts file is in and the base one is not: still waiting.
+        let base = waiting_text(c.lang, Status::Loading);
+        form.deferred = Some((false, base.clone()));
+        form.partial = true;
+        line = Some(base);
+    }
     form.notes.extend(line);
 }
 

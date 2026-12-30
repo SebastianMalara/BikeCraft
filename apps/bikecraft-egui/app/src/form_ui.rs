@@ -1576,24 +1576,30 @@ fn show_reading(ui: &Ui, form: &crate::forms::Form, opened: u64) {
 fn hold_late_rows<R>(ui: &Ui, opened: u64, waiting: bool, shown: bool, out: &egui::scroll_area::ScrollAreaOutput<R>) {
     let read = |name: &str| ui.data(|d| d.get_temp::<f32>(Id::NULL.with(name)));
     let state = Id::NULL.with(("late-rows", opened));
-    // Whether the picker is the anchor, how far down the reading must be, and where the anchor was.
-    let held = ui.data(|d| d.get_temp::<(bool, f32, f32)>(state));
-    if let Some((by_focus, top, was)) = held.filter(|_| !waiting) {
-        ui.data_mut(|d| d.remove_temp::<(bool, f32, f32)>(state));
+    let focus = ui.data(|d| d.get_temp::<(Id, f32)>(Id::NULL.with("late-focus")));
+    // The picker that is the anchor, how far down the reading must be, and where the anchor was.
+    let held = ui.data(|d| d.get_temp::<(Option<Id>, f32, f32)>(state));
+    if let Some((picker, top, was)) = held.filter(|_| !waiting) {
+        ui.data_mut(|d| d.remove_temp::<(Option<Id>, f32, f32)>(state));
         let offset = out.state.clamped_offset().y;
-        if let Some(now) = read(if by_focus { "late-focus" } else { "late-masses" }).filter(|_| offset + 1.0 >= top) {
+        // Two positions of one field only: the focus may have moved since.
+        let now = match picker {
+            Some(picker) => focus.filter(|(now, _)| *now == picker).map(|(_, y)| y),
+            None => read("late-masses"),
+        };
+        if let Some(now) = now.filter(|_| offset + 1.0 >= top) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("late-scroll", opened)), offset + now - was));
             ui.ctx().request_discard("The material texts arrived above");
         }
     }
     if waiting {
         let anchor = if shown {
-            read("late-focus").map(|y| (true, 0.0, y))
+            focus.map(|(picker, y)| (Some(picker), 0.0, y))
         } else {
-            read("late-top").zip(read("late-masses")).map(|(top, was)| (false, top, was))
+            read("late-top").zip(read("late-masses")).map(|(top, was)| (None, top, was))
         };
         ui.data_mut(|d| {
-            d.remove_temp::<(bool, f32, f32)>(state);
+            d.remove_temp::<(Option<Id>, f32, f32)>(state);
             if let Some(anchor) = anchor {
                 d.insert_temp(state, anchor);
             }
@@ -2611,13 +2617,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     // Where the material rows arrive once their texts have loaded, see [`hold_late_rows`].
     let late = form.fields.iter().position(|f| !f.key.starts_with("mat.")).filter(|_| form.field("masses").is_some());
-    ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("late-focus")));
+    ui.data_mut(|d| d.remove::<(Id, f32)>(Id::NULL.with("late-focus")));
     for (i, f) in form.fields.iter().enumerate() {
         let used = tube_picker(&f) && ui.memory(|m| m.focused()) == Some(frame_input_id(ui, opened, f));
         if used {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("last-picker", opened)), f.key.clone()));
+            let at = (frame_input_id(ui, opened, f), ui.cursor().top() - ui.min_rect().top());
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with("late-focus"), at));
         }
-        for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses"), (used, "late-focus")] {
+        for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses")] {
             if here {
                 let y = ui.cursor().top() - ui.min_rect().top();
                 ui.data_mut(|d| d.insert_temp(Id::NULL.with(mark), y));

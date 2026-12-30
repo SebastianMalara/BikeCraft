@@ -76,6 +76,8 @@ thread_local! {
     pub(crate) static TEXTS: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
     /// A language whose texts arrived before: they stay, whatever [`TEXTS`] says of the others.
     pub(crate) static KEPT: std::cell::Cell<Option<Lang>> = const { std::cell::Cell::new(None) };
+    /// A language whose base web file is still on its way.
+    pub(crate) static BASE_LATE: std::cell::Cell<Option<Lang>> = const { std::cell::Cell::new(None) };
     pub(crate) static RETRIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 

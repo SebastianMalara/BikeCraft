@@ -243,13 +243,17 @@ fn tables(lang: Lang) -> Tables {
 /// the tables that arrive with the second module are not there.
 #[cfg(test)]
 fn held(lang: Lang, key: &str) -> bool {
-    use crate::forms::componenti::deferred::{Status, KEPT, TEXTS};
+    use crate::forms::componenti::deferred::{Status, BASE_LATE, KEPT, TEXTS};
     static LATE: OnceLock<std::collections::HashSet<String>> = OnceLock::new();
     let late = LATE.get_or_init(|| {
         let late = SHELL.iter().filter(|(file, _)| *file == "shell-mine.json" || file.starts_with("shell-diagram"));
         late.flat_map(|(_, text)| serde_json::from_str::<HashMap<String, serde_json::Value>>(text).unwrap().into_keys()).collect()
     });
-    KEPT.get() != Some(lang) && TEXTS.get() != Status::Ready && late.contains(key)
+    if late.contains(key) {
+        KEPT.get() != Some(lang) && TEXTS.get() != Status::Ready
+    } else {
+        BASE_LATE.get() == Some(lang)
+    }
 }
 
 impl Lang {
