@@ -497,3 +497,54 @@ fn a_rear_picker_in_use_follows_the_rows_into_the_new_language() {
     TEXTS.set(Status::Ready);
     KEPT.set(None);
 }
+
+/// Retry pressed by hand, by pointer or by a screen reader, hands the focus back
+/// to the picker used last, and neither it nor the table under it moves.
+#[test]
+fn pressing_retry_gives_the_focus_back_to_the_picker_without_a_jump() {
+    use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
+    for (height, pointer) in [(540.0, true), (540.0, false), (844.0, true)] {
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Loading);
+        let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
+            |ui, a: &mut Option<BikeCraftApp>| {
+                a.get_or_insert_with(|| {
+                    let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                    let mut fresh = app();
+                    assert!(a.load(fresh.doc_mut().document.clone(), None, "opened", true));
+                    a.open_command("material");
+                    a
+                })
+                .ui(ui)
+            },
+            None,
+        );
+        let steps = |h: &mut Harness<'_, Option<BikeCraftApp>>| (0..8).for_each(|_| h.step());
+        steps(&mut h);
+        let label = h.state().as_ref().unwrap().form().unwrap().field("mat.seat_tube").unwrap().label.clone();
+        let picker = |h: &Harness<'_, Option<BikeCraftApp>>| {
+            let node = h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(label.as_str()));
+            node.map(|n| (n.accesskit_node().is_focused(), n.rect())).expect("the seat tube picker")
+        };
+        h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(label.as_str())).unwrap().focus();
+        steps(&mut h);
+        let before = picker(&h);
+        TEXTS.set(Status::Failed);
+        steps(&mut h);
+        assert_eq!(picker(&h), before, "{height}: failed");
+        let retry = h.get_by_label(Lang::It.t("parts.retry"));
+        if pointer {
+            retry.click();
+        } else {
+            retry.click_accesskit();
+        }
+        h.step();
+        TEXTS.set(Status::Loading);
+        steps(&mut h);
+        assert_eq!(picker(&h), before, "{height} pointer {pointer}: retrying");
+        TEXTS.set(Status::Ready);
+        steps(&mut h);
+        assert_eq!(picker(&h), before, "{height} pointer {pointer}: arrived");
+    }
+    TEXTS.set(Status::Ready);
+}

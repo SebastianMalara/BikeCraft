@@ -1721,6 +1721,12 @@ pub(crate) fn picking_tube(ui: &Ui, opened: u64, form: &crate::forms::Form) -> b
     pickers.any(|f| focused == Some(frame_input_id(ui, opened, f)))
 }
 
+/// The tube picker used last in this opening, where the keyboard goes back.
+pub(crate) fn last_tube_picker(ui: &Ui, opened: u64, form: &crate::forms::Form) -> Option<Id> {
+    let key = ui.data(|d| d.get_temp::<String>(Id::NULL.with(("last-picker", opened))))?;
+    form.field(&key).map(|f| frame_input_id(ui, opened, f))
+}
+
 pub(crate) fn frame_input_id(ui: &Ui, opened: u64, f: &crate::forms::Field) -> Id {
     ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("frame-input", opened, &f.key)))).unwrap_or_else(|| Id::NULL.with(("form-field", &f.key)))
 }
@@ -2608,6 +2614,9 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("late-focus")));
     for (i, f) in form.fields.iter().enumerate() {
         let used = tube_picker(&f) && ui.memory(|m| m.focused()) == Some(frame_input_id(ui, opened, f));
+        if used {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("last-picker", opened)), f.key.clone()));
+        }
         for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses"), (used, "late-focus")] {
             if here {
                 let y = ui.cursor().top() - ui.min_rect().top();
