@@ -34,6 +34,49 @@ async function command(page, query) {
     await page.waitForTimeout(350);
 }
 
+// The primary panel's diagram arrives deferred and shifts its six fields down
+// (the Reach box moves about 150 pt); its letter chips appear with it. Wait for
+// the settled panel so no click is aimed at a layout that is about to move.
+async function settlePrimaryPanel(page) {
+    await page.getByRole('region', {name: 'Primary dimensions', exact: true}).waitFor({timeout: 60000});
+    await page.getByRole('button', {name: 'A — Reach', exact: true}).waitFor({timeout: 60000});
+}
+
+// Type `value` into the named Reach control and press Done. Waits for the
+// control to have focus and for the typed value to settle, records both values,
+// and tells a refused Apply from a closed panel before anything is saved.
+async function editReach(page, value) {
+    const reach = page.getByRole('textbox', {name: 'Reach', exact: true});
+    await reach.waitFor({timeout: 60000});
+    const reachId = await reach.getAttribute('id');
+    const box = await reach.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {delay: 75});
+    await page.waitForFunction(id => document.querySelector('canvas').getAttribute('aria-activedescendant') === id,
+        reachId, {timeout: 30000});
+    const focused = await reach.inputValue();
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Shift+End');
+    await page.keyboard.type(String(value));
+    await page.waitForFunction(({id, text}) => document.getElementById(id).value === text,
+        {id: reachId, text: String(value)}, {timeout: 30000});
+    const typed = await reach.inputValue();
+    const done = page.getByRole('button', {name: 'Done', exact: true});
+    const doneBox = await done.boundingBox();
+    await page.mouse.click(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2, {delay: 75});
+    const outcome = await page.waitForFunction(() => {
+        const panel = document.querySelector('[role=region][aria-label="Primary dimensions"]');
+        if (!panel) {
+            const status = document.querySelector('[role=status]');
+            return {state: 'closed', status: status ? status.textContent : ''};
+        }
+        const alert = document.querySelector('[role=alert]');
+        if (alert && alert.textContent.trim()) return {state: 'refused', reason: alert.textContent.trim()};
+        if (panel.querySelector('[aria-invalid=true]')) return {state: 'refused', reason: 'the panel marks a field invalid'};
+        return false;
+    }, null, {timeout: 60000, polling: 100}).then(handle => handle.jsonValue());
+    return {focused, typed, outcome};
+}
+
 async function download(page, x, y, timeout = 10000) {
     const [file] = await Promise.all([page.waitForEvent('download', {timeout}), click(page, x, y)]);
     return fs.readFile(await file.path());
@@ -58,13 +101,22 @@ async function exercise(page) {
     assert.equal(original.geometry.name, 'Road');
 
     await command(page, 'primary dimensions');
+    await settlePrimaryPanel(page);
     await shot(page, '02-dimensions');
-    await click(page, 1505, 473); // Reach field.
-    await page.keyboard.press('Home');
-    await page.keyboard.press('Shift+End');
-    await page.keyboard.type('391');
-    await click(page, 1594, 898); // Done.
+    const reach = await editReach(page, 391);
+    console.log(`Reach: focused ${reach.focused}, typed ${reach.typed}, ` +
+        (reach.outcome.state === 'closed'
+            ? `panel closed (${reach.outcome.status})`
+            : `Apply refused: ${reach.outcome.reason}`));
+    if (reach.outcome.state === 'refused') {
+        throw new Error(`Apply of Reach ${reach.typed} was refused (focused value ${reach.focused}): ${reach.outcome.reason}`);
+    }
     const saved = JSON.parse(await download(page, 156, 17));
+    if (saved.geometry.reach === original.geometry.reach) {
+        // A valid applied draft that leaves the saved project unchanged is a fault of the app.
+        throw new Error(`app fault: the Reach draft ${reach.typed} (focused ${reach.focused}) was applied and the panel ` +
+            `closed (${reach.outcome.status}), but the saved project still has reach ${saved.geometry.reach}`);
+    }
     assert.notEqual(saved.geometry.reach, original.geometry.reach);
     assert.ok(Math.abs(saved.geometry.reach - 391) < 0.05, `saved reach ${saved.geometry.reach}`);
     await shot(page, '03-saved');
