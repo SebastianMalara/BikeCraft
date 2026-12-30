@@ -22,10 +22,10 @@ fn members(target: &str) -> Vec<&str> {
     }
 }
 
-/// Whether both sides read the same, so one ×2 row says all there is.
-fn same(a: &Value, b: &Value) -> bool {
-    let grams = |row: &Value| row["mass_g"].as_f64().map(|g| (g * 10.0).round());
-    grams(a) == grams(b) && ["material", "material_source", "unavailable_reason", "conflict"].iter().all(|key| a[key] == b[key])
+/// Whether both sides read the same, so one ×2 row says all there is: the same
+/// words on screen, from the same basis.
+fn same(lang: Lang, a: &Value, b: &Value) -> bool {
+    reading(lang, a, false) == reading(lang, b, false) && ["basis", "excluded", "density_basis"].iter().all(|key| a[key] == b[key])
 }
 
 fn label(lang: Lang, c: &Ctx, target: &str) -> String {
@@ -82,7 +82,7 @@ pub(in crate::forms) fn panel(c: &Ctx, report: &Value, form: &mut Form) {
         match SIDES.iter().find(|(_, sides)| sides.contains(&member)) {
             Some((pair, [left, drive])) => {
                 let split = c.sel.contains_key(&format!("mm.split.{pair}"));
-                let both = row(left).zip(row(drive)).filter(|(a, b)| !split && same(a, b));
+                let both = row(left).zip(row(drive)).filter(|(a, b)| !split && same(lang, a, b));
                 match both {
                     Some(_) if member == *left => targets.push((format!("pair.{pair}"), r)),
                     Some(_) => {}
@@ -348,4 +348,27 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
         })
         .collect();
     (svg, marks)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn stay(mass_g: f64) -> Value {
+        json!({"mass_g": mass_g, "material": "steel", "material_source": "chosen", "basis": "modelled_stock",
+            "excluded": ["mitres"], "density_g_cm3": 7.85, "density_basis": "nominal_steel", "conflict": null})
+    }
+
+    #[test]
+    fn a_pair_is_one_row_only_when_both_sides_read_the_same() {
+        let a = stay(100.0);
+        assert!(same(Lang::It, &a, &a.clone()));
+        // 100 g and 101 g on screen.
+        assert!(!same(Lang::It, &stay(100.46), &stay(100.54)));
+        for (key, value) in [("basis", json!("unavailable")), ("excluded", json!([])), ("density_basis", json!("nominal_titanium"))] {
+            let mut b = a.clone();
+            b[key] = value;
+            assert!(!same(Lang::It, &a, &b), "{key}");
+        }
+    }
 }
