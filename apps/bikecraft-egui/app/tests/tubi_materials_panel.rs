@@ -566,3 +566,166 @@ fn a_front_tube_from_the_catalogue_says_what_choosing_its_material_does() {
     // All three are plain tubes of their own now: nothing left to replace.
     assert_eq!(note(&a), "");
 }
+
+#[test]
+fn a_conflicting_stay_survives_edit_save_reopen_export_and_undo() {
+    let purchase = |a: &BikeCraftApp| {
+        let setup = json!({"origin":"bb","tilt_deg":0,"head_lower_extension_mm":0,"head_upper_extension_mm":0});
+        let workshop = a.engine.query("frame.workshop", json!({"document": &a.doc().document, "setup": setup, "fillers": true})).unwrap();
+        let csv = bikecraft_egui::forms::esporta::tube_purchase_csv(
+            &workshop, &a.doc().drawing.scene["tube_details"], &a.doc().document, 10.0, Lang::It);
+        let line = |file: &str| file.lines().find(|l| l.contains("chainstay_left")).unwrap().to_owned();
+        (line(&csv), line(workshop["cutlist_csv"].as_str().unwrap()))
+    };
+    let mut a = loaded(Lang::It, steel_stay_doc());
+    a.open_command("material");
+    set(&mut a, "mm.head_tube", "carbon");
+    set(&mut a, "mm.chain_left", "carbon");
+    apply(&mut a);
+    let saved = map(&a);
+    assert_eq!(saved, json!({"head_tube": "carbon", "chain_left": "carbon"}));
+    let bytes = bikecraft_host::project::save(&a.doc().document);
+    let mut again = loaded(Lang::It, bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap());
+    again.open_command("material");
+    assert_eq!(map(&again), saved);
+    // 52 mm outside, 44 mm bore, 155 mm long, carbon at 1.55 g/cm³: 144.9 g.
+    assert!(hint(&again, "mm.head_tube").starts_with("≈ 145 g"), "{}", hint(&again, "mm.head_tube"));
+    let row = hint(&again, "mm.chain_left");
+    for part in ["Tubo modellato", "innesti dei forcellini", "1,55 g/cm³", "Acciaio", "ZON114V10425"] {
+        assert!(row.contains(part), "{part}: {row}");
+    }
+    let (bought, cut) = purchase(&again);
+    assert!(bought.contains("carbon") && bought.contains("ZON114V10425"), "{bought}");
+    assert!(cut.ends_with("\"carbon\",\"steel\",\"material_conflict\""), "{cut}");
+    undo(&mut a);
+    assert!(map(&a).is_null());
+    assert!(purchase(&a).1.ends_with("\"\",\"steel\",\"\""), "{}", purchase(&a).1);
+}
+
+#[test]
+fn a_refused_choice_applies_nothing() {
+    let mut a = panel();
+    let (before, n) = (a.doc().document.clone(), steps(&a));
+    set(&mut a, "mat.down_tube", "steel");
+    set(&mut a, "mm.head_tube", "unobtainium");
+    assert!(!a.apply_panel());
+    assert_eq!((a.doc().document.clone(), steps(&a)), (before, n));
+}
+
+#[test]
+fn a_bridge_removed_and_added_again_comes_back_without_a_material() {
+    let mut a = panel();
+    set(&mut a, "mm.chain_bridge", "steel");
+    set(&mut a, "mm.head_tube", "steel");
+    apply(&mut a);
+    // No panel removes a bridge; this is the public edit the app's engine sends.
+    let rear = a.doc().document["geometry"]["rear_triangle"].clone();
+    let change = |a: &BikeCraftApp, rear: &Value| {
+        a.engine.operation("project.geometry", json!({"document": a.doc().document, "changes": {"rear_triangle": rear}})).unwrap()
+    };
+    let mut without = rear.clone();
+    without["bridges"].as_object_mut().unwrap().remove("chain_bridge");
+    let doc = change(&a, &without);
+    let mut a = loaded(Lang::It, doc);
+    a.open_command("material");
+    assert!(!pickers(&a).contains(&"chain_bridge".to_owned()));
+    assert_eq!(map(&a), json!({"head_tube": "steel"}));
+    let doc = change(&a, &rear);
+    let mut a = loaded(Lang::It, doc);
+    a.open_command("material");
+    assert_eq!(typed(&a, "mm.chain_bridge"), "");
+    assert_eq!(map(&a), json!({"head_tube": "steel"}));
+}
+
+#[test]
+fn a_frame_without_a_rear_triangle_takes_a_stay_material_and_says_it_has_no_mass() {
+    let road: Value = serde_json::from_str(include_str!("../../../../tests/fixtures/core_contract/v1/road.json")).unwrap();
+    assert!(road["geometry"]["rear_triangle"].is_null());
+    let mut a = loaded(Lang::It, road);
+    a.open_command("material");
+    set(&mut a, "mm.pair.seat", "steel");
+    apply(&mut a);
+    assert_eq!(map(&a), json!({"seat_left": "steel", "seat_drive": "steel"}));
+    let row = hint(&a, "mm.pair.seat");
+    assert!(row.contains("Nessun carro posteriore") && !row.contains("≈"), "{row}");
+}
+
+#[test]
+fn each_size_keeps_its_material_and_an_older_size_run_preview_is_refused() {
+    let mut a = panel();
+    set(&mut a, "mm.head_tube", "carbon");
+    apply(&mut a);
+    let run = |a: &BikeCraftApp, p: Value| bikecraft_core::size_run::run(&p, a.engine.resources());
+    let rules = json!({"base": "M", "source": "metal_endurance_road_m", "smaller": 1, "larger": 1});
+    let preview = run(&a, json!({"action": "preview", "document": a.doc().document, "rules": rules})).unwrap();
+    let family =
+        run(&a, json!({"action": "apply", "document": a.doc().document, "rules": rules, "expected": preview["expected"]})).unwrap();
+    let size = |a: &BikeCraftApp, doc: &Value, id: i64| {
+        let doc = run(a, json!({"action": "activate", "document": doc, "id": id})).unwrap()["document"].clone();
+        let mut b = loaded(Lang::It, doc);
+        b.open_command("material");
+        b
+    };
+    let mut large = size(&a, &family["document"], 1);
+    assert_eq!(typed(&large, "mm.head_tube"), "carbon");
+    let before = run(&large, json!({"action": "preview", "document": large.doc().document})).unwrap();
+    set(&mut large, "mm.head_tube", "steel");
+    apply(&mut large);
+    let doc = large.doc().document.clone();
+    let stale = run(&large, json!({"action": "apply", "document": doc, "expected": before["expected"]}));
+    assert!(stale.unwrap_err().message.contains("Preview the current base"));
+    assert_eq!(typed(&size(&a, &doc, 0), "mm.head_tube"), "carbon");
+    let base = size(&a, &doc, 0).doc().document.clone();
+    assert_eq!(typed(&size(&a, &base, 1), "mm.head_tube"), "steel");
+}
+
+#[test]
+fn a_rows_letter_lights_with_it_and_leads_back_to_it() {
+    use egui_kittest::{kittest::Queryable as _, Harness};
+    for (width, height) in [(1440.0, 900.0), (390.0, 844.0)] {
+        let mut h = Harness::builder().with_size(egui::vec2(width, height)).with_max_steps(12).build_ui_state(
+            |ui, a: &mut Option<BikeCraftApp>| {
+                a.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false)).ui(ui)
+            },
+            None,
+        );
+        h.step();
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(bridge_doc(), None, "opened", true));
+        a.open_command("material");
+        a.form_action("mm.split.seat");
+        a.form_action("mm.split.chain");
+        for _ in 0..6 {
+            h.step();
+        }
+        let letter = |h: &Harness<'_, Option<BikeCraftApp>>, key: &str| {
+            let f = h.state().as_ref().unwrap().form().unwrap();
+            let field = f.field(key).unwrap();
+            (field.letter.unwrap(), field.label.clone())
+        };
+        // Whether the badge of a row is painted in its active colour.
+        let lit = |h: &Harness<'_, Option<BikeCraftApp>>, name: &str| {
+            let center = h.get_by_label(name).rect().center();
+            let on = bikecraft_ui_kit::theme::tokens(&h.ctx).badge_colors(true).0;
+            h.output().shapes.iter().any(|s| {
+                matches!(&s.shape, egui::Shape::Circle(c) if c.center.distance(center) < 1.0 && c.radius == 9.0 && c.fill == on)
+            })
+        };
+        let rows = ["mm.head_tube", "mm.chain_left", "mm.chain_drive"];
+        for key in rows {
+            let (mark, label) = letter(&h, key);
+            let name = format!("{mark} — {label}");
+            h.get_by_label(&name).click_accesskit();
+            for _ in 0..6 {
+                h.step();
+            }
+            let focused = h.query_all_by_label(&label).any(|n| n.is_focused());
+            assert!(focused, "{width}: the letter {mark} does not reach the row {label}");
+            assert!(lit(&h, &name), "{width}: {name} is not lit while its row has the focus");
+            for other in rows.iter().filter(|k| **k != key) {
+                let (mark, label) = letter(&h, other);
+                assert!(!lit(&h, &format!("{mark} — {label}")), "{width}: {label} is lit too");
+            }
+        }
+    }
+}

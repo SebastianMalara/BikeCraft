@@ -1,7 +1,7 @@
 //! The joint sheet and the files that carry its notes, opened before the tube
 //! weight texts have arrived.
 use crate::app::BikeCraftApp;
-use crate::forms::componenti::deferred::{Status, MODULE, TEXTS};
+use crate::forms::componenti::deferred::{Status, MODULE, RETRIES, TEXTS};
 use crate::forms::{esporta, officina, Kind};
 use crate::i18n::Lang;
 use crate::settings::Settings;
@@ -129,4 +129,29 @@ fn project_checks_hold_a_material_conflict_until_the_texts_arrive() {
         assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed, "{key}");
     }
     TEXTS.set(Status::Ready);
+}
+
+/// Retry on the open panel, after the module or its texts failed, brings the
+/// rows back and keeps a choice not yet applied.
+#[test]
+fn retry_on_the_same_panel_brings_the_material_rows_back() {
+    for module in [true, false] {
+        let fail = |status| if module { MODULE.set(status) } else { TEXTS.set(status) };
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Ready);
+        let mut a = app();
+        a.open_command("material");
+        let index = |a: &BikeCraftApp, key: &str| a.form().unwrap().fields.iter().position(|f| f.key == key);
+        let i = index(&a, "mat.down_tube").unwrap();
+        a.panel_mut().unwrap().draft[i] = "steel".into();
+        fail(Status::Failed);
+        assert!(index(&a, "mm.head_tube").is_none());
+        let before = RETRIES.get();
+        a.form_action("parts.retry");
+        assert_eq!(RETRIES.get(), before + 1, "module {module}");
+        fail(Status::Ready);
+        assert!(index(&a, "mm.head_tube").is_some());
+        let i = index(&a, "mat.down_tube").unwrap();
+        assert_eq!(a.panel().unwrap().draft[i], "steel", "module {module}");
+    }
 }
