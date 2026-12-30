@@ -573,7 +573,11 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let had_focus = app.panel().and_then(|p| p.focus);
     let group = child.data(|d| d.get_temp::<usize>(Id::NULL.with(("frame-group-start", opened))));
     let width = (is_primary || form.as_ref().is_some_and(holds_drawing)).then(|| drawing_width(&child));
-    let out = egui::ScrollArea::vertical()
+    let mut area = egui::ScrollArea::vertical();
+    if let Some(y) = child.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with(("late-scroll", opened)))) {
+        area = area.vertical_scroll_offset(y);
+    }
+    let out = area
         .id_salt(("params-scroll", opened, seat_plan, group.filter(|_| cmd_id == "sleeves")))
         .auto_shrink([false, false])
         .max_height(fields)
@@ -620,6 +624,9 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             }
             widgets::reveal_focus(ui);
         });
+    if cmd_id == "material" {
+        hold_late_rows(&child, opened, form.as_ref().is_some_and(|f| f.deferred.is_some()), &out);
+    }
     if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
     }
@@ -1529,6 +1536,25 @@ enum FormEvent {
     Apply(Option<usize>),
     Preview,
     SpecialFlush,
+}
+
+/// The material rows come in above the front table when their texts have loaded:
+/// someone already reading below that point stays on the same line.
+fn hold_late_rows<R>(ui: &Ui, opened: u64, waiting: bool, out: &egui::scroll_area::ScrollAreaOutput<R>) {
+    let read = |name: &str| ui.data(|d| d.get_temp::<f32>(Id::NULL.with(name)));
+    let (Some(top), Some(masses)) = (read("late-top"), read("late-masses")) else { return };
+    let state = Id::NULL.with(("late-rows", opened));
+    if let Some((top, was)) = ui.data(|d| d.get_temp::<(f32, f32)>(state)).filter(|_| !waiting) {
+        ui.data_mut(|d| d.remove_temp::<(f32, f32)>(state));
+        let offset = out.state.clamped_offset().y;
+        if offset + 1.0 >= top {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("late-scroll", opened)), offset + masses - was));
+            ui.ctx().request_discard("The material rows arrived above");
+        }
+    }
+    if waiting {
+        ui.data_mut(|d| d.insert_temp(state, (top, masses)));
+    }
 }
 
 /// Keep the thumbnail above the scrolling fields at every card height. On a phone's
@@ -2522,7 +2548,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
             diagram::waiting(ui, app.lang(), deferred::Status::Failed, true);
         }
     }
+    // Where the material rows arrive once their texts have loaded, see [`hold_late_rows`].
+    let late = form.fields.iter().position(|f| !f.key.starts_with("mat.")).filter(|_| form.field("masses").is_some());
     for (i, f) in form.fields.iter().enumerate() {
+        for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses")] {
+            if here {
+                let y = ui.cursor().top() - ui.min_rect().top();
+                ui.data_mut(|d| d.insert_temp(Id::NULL.with(mark), y));
+            }
+        }
         if compact_stay_switch && matches!(f.kind, Kind::PanelDiagram("seatstay_section")) {
             ui.spacing_mut().item_spacing.y = row_spacing;
         }

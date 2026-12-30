@@ -155,3 +155,60 @@ fn retry_on_the_same_panel_brings_the_material_rows_back() {
         assert_eq!(a.panel().unwrap().draft[i], "steel", "module {module}");
     }
 }
+
+/// The rows that arrive late go above what the person is reading: the first row
+/// in view stays where it is, and the focus with it.
+#[test]
+fn late_material_rows_do_not_move_the_row_in_view() {
+    use egui_kittest::{kittest::Queryable as _, Harness};
+    // At the top of a phone, and on the front table of a low one (keyboard open).
+    for (height, scroll) in [(844.0, 0.0), (540.0, -300.0)] {
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Loading);
+        let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
+            |ui, a: &mut Option<BikeCraftApp>| {
+                a.get_or_insert_with(|| {
+                    let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                    let mut fresh = app();
+                    let doc = fresh.doc_mut().document.clone();
+                    assert!(a.load(doc, None, "opened", true));
+                    a.open_command("material");
+                    a
+                })
+                .ui(ui)
+            },
+            None,
+        );
+        for _ in 0..6 {
+            h.step();
+        }
+        let picker = |h: &Harness<'_, Option<BikeCraftApp>>| h.query_all_by_role(egui::Role::ComboBox).find(|n| n.is_focused()).map(|n| n.rect());
+        let first = Lang::It.t("tube.role.top_tube");
+        let over = h.query_all_by_label(first).next().unwrap().rect().center();
+        if scroll == 0.0 {
+            h.query_all_by_role(egui::Role::ComboBox).find(|n| n.rect().min.y > 150.0).expect("a picker").focus();
+        }
+        h.hover_at(over);
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, scroll),
+            modifiers: Default::default(),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        for _ in 0..8 {
+            h.step();
+        }
+        let seen = if scroll == 0.0 { first } else { Lang::It.t("tube.member") };
+        let row = |h: &Harness<'_, Option<BikeCraftApp>>| h.query_all_by_label(seen).next().map(|n| n.rect().min.y);
+        let before = (row(&h).expect("the row is there"), picker(&h));
+        TEXTS.set(Status::Ready);
+        for _ in 0..8 {
+            h.step();
+        }
+        assert!(h.state().as_ref().unwrap().form().unwrap().field("mm.head_tube").is_some());
+        let after = (row(&h).unwrap(), picker(&h));
+        assert!((after.0 - before.0).abs() < 1.0, "scroll {scroll}: the row moved from {} to {}", before.0, after.0);
+        assert_eq!(after.1, before.1, "scroll {scroll}: focus");
+    }
+}
