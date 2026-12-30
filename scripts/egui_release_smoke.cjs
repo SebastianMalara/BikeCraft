@@ -16,32 +16,30 @@ async function shot(page, name) {
 }
 
 // The words the smoke waits for come from the app's own tables (the run forces
-// lang=en), so a rewording fails loudly instead of passing silently. shell.json
-// holds the shell words, studio.en.json the studio words (starter names, the
-// export sheet's buttons); a key missing from both falls back.
-function shellWord(key, fallback) {
-    try {
-        const dir = path.join(__dirname, '..', 'apps/bikecraft-egui/app/assets/i18n');
-        for (const file of ['shell.json', 'studio.en.json']) {
-            const table = require(path.join(dir, file));
-            if (table[key] && table[key].en) return table[key].en;
-        }
-    } catch {
-        // fall through to the fallback
-    }
-    return fallback;
+// lang=en), so a rewording fails loudly instead of passing silently. Each table
+// is read in its real shape — shell.json stores objects with an `en` field,
+// studio.en.json plain strings — and a missing key is an error, never a
+// hardcoded fallback.
+function shellWord(key) {
+    const dir = path.join(__dirname, '..', 'apps/bikecraft-egui/app/assets/i18n');
+    const shell = require(path.join(dir, 'shell.json'));
+    if (shell[key] && typeof shell[key].en === 'string') return shell[key].en;
+    const studio = require(path.join(dir, 'studio.en.json'));
+    if (typeof studio[key] === 'string') return studio[key];
+    throw new Error(`no "${key}" in the app's word tables (shell.json en fields, studio.en.json strings)`);
 }
-const PANEL_NAME = shellWord('cmd.primary', 'Primary dimensions');
-const REACH_NAME = shellWord('field.reach', 'Reach');
-const DONE_NAME = shellWord('done', 'Done');
-const APPLIED = shellWord('primary_applied', 'Primary dimensions applied.');
-const ROAD_NAME = shellWord('preset.road', 'Road');
-const SAVE_NAME = shellWord('save', 'Save');
-const OPEN_NAME = shellWord('open', 'Open…');
-const SEARCH_NAME = shellWord('search', 'Search commands (S)');
-const PDF_NAME = shellWord('sheet.downloadPdf', 'Download PDF');
-const CREATED = shellWord('created', 'Created');
-const OPENED = shellWord('opened', 'Opened');
+const PANEL_NAME = shellWord('cmd.primary');
+const REACH_NAME = shellWord('field.reach');
+const DONE_NAME = shellWord('done');
+const APPLIED = shellWord('primary_applied');
+const ROAD_NAME = shellWord('preset.road');
+const SAVE_NAME = shellWord('save');
+const OPEN_NAME = shellWord('open');
+const SEARCH_NAME = shellWord('search');
+const PDF_NAME = shellWord('sheet.downloadPdf');
+const CREATED = shellWord('created');
+const OPENED = shellWord('opened');
+const REOPEN_FILE = 'edited.json';
 
 // Toolbar tips append the shortcut to the label ("Save (⌘S)") and the glyph
 // depends on the platform, so a toolbar control is matched by its label
@@ -53,34 +51,43 @@ const tipName = label => new RegExp('^' + escapeRegExp(label) + ' \\(.*\\)$');
 
 // One deadline per phase, raced by phase() from phase_deadline.cjs. Inside a
 // phase there are plain awaits with mark() before each command, and the phase
-// timer is the only budget: every inner wait carries timeout: 0. The old
-// script gave these steps fixed sleeps and per-call timeouts; the phases below
-// share that envelope instead of growing it. Worst case, new 515.0 s against
-// the old script's 514.1 s plus its unbounded command typing: ready 90 s (old
-// 90.3 s: the first frame's 90 s plus a fixed 300 ms), starter and first
-// download 10 s (old a fixed click plus the download's 10 s timeout), command
-// 12 s each (old fixed waits plus unbounded typing), panel 2.5 s, edit 6.5 s,
-// save 2 s (unchanged from the Reach rework), reopen 10 s (old a fixed click,
-// the file chooser's 30 s default, a fixed 500 ms and a 10 s download), the
-// reopened download 10 s, PDF 90 s, recovery 90 s (old the alert's 90 s plus
-// the page load's 30 s default).
+// timer is the only budget: every wait the phase owns carries an explicit
+// timeout: 0 where the API supports one (fileChooser.setFiles has none; the
+// phase close ends it). A phase expiry means fail and close, not cancel: the
+// caller stops, the page close is bounded at CLOSE_MS, mark() refuses onward
+// work, and the release wrapper's own 1800 s outer guard (release_online.py
+// run()) still bounds the whole run.
+// The sum below covers the declared phases only; outside them sit the build
+// stamp read, the screenshots and the bounded browser close. Phase sum
+// 515.0 s against the old script's comparable subtotal of about 634 s (its
+// 514 s of waits plus four 30 s navigation defaults) plus uncapped command
+// typing: ready 90 s, project 12 s, command 20 s each, panel 2.5 s, edit 8.5 s,
+// save 2 s, reopen 10 s, download 10 s, PDF 70 s, recovery 90 s. Reallocated
+// only where the measurements asked, total unchanged: edit took 5.7-5.8 s of
+// its old 6.5 s under mere ambient load (review round 1), and at a constant
+// load of 37-52 (above the previous 34.59 start) typing "primary dimensions"
+// exceeded 11 s twice while the PDF download peaked at 2.6 s of its 90 s, so
+// time moved from the PDF phase to the command and project phases and from
+// the command phases to edit.
 const READY_MS = 90000;
-const PROJECT_MS = 10000;
-const COMMAND_MS = 12000;
+const PROJECT_MS = 12000;
+const COMMAND_MS = 20000;
 const PANEL_MS = 2500;
-const EDIT_MS = 6500;
+const EDIT_MS = 8500;
 const SAVE_MS = 2000;
 const REOPEN_MS = 10000;
 const DOWNLOAD_MS = 10000;
-const PDF_MS = 90000;
+const PDF_MS = 70000;
 const RECOVERY_MS = 90000;
 
-// The page really rendered: the first frame plus the mirrored tree, inside one
-// bounded phase. Options load or reload the page first, inside the same budget
-// (the old script let navigation keep its own 30 s default on top of the 90 s
-// first-frame wait).
+// The page really rendered: the first frame, the mirrored tree and a named,
+// enabled home control, inside one bounded phase. A nonempty tree alone can be
+// partial or stale within the new document, so the home control is the proof
+// the app is usable. Options load or reload the page first, inside the same
+// budget (the old script let navigation keep its own 30 s default on top of
+// the 90 s first-frame wait).
 async function ready(page, options = {}) {
-    await phase(page, 'ready', READY_MS, async mark => {
+    const result = await phase(page, 'ready', READY_MS, async mark => {
         if (options.goto) {
             mark('loading the page');
             const response = await page.goto(entry.href, { timeout: 0 });
@@ -97,35 +104,62 @@ async function ready(page, options = {}) {
             const tree = document.querySelector('#studio-tree');
             return tree && tree.childElementCount > 0;
         }, null, { polling: 100, timeout: 0 });
+        mark(`the "${SEARCH_NAME}" home control`);
+        // The app bar's named search field is the proof the home screen rendered
+        // usable: unique where the Road tile is not (once recent projects exist
+        // a second "Road" button appears), named and enabled.
+        const home = page.locator('#studio-tree').getByRole('textbox', { name: SEARCH_NAME, exact: true });
+        await home.waitFor({ timeout: 0 });
+        if (!(await home.isEnabled({ timeout: 0 }))) {
+            throw new Error(`the "${SEARCH_NAME}" home control is not enabled`);
+        }
     });
+    console.log(`Studio: ready${options.label ? ' ' + options.label : ''} ${result.ms} ms`);
+    return result;
 }
 
-// Click a control by its accessible name. The mirror tree takes no pointer
-// events (web/a11y-bridge.js), so the click goes through the canvas at the
-// control's current box centre — the same pattern the Reach and Done steps
-// use — and every wait is bounded by the caller's phase. The mark labels name
-// the control, so a deadline error says which control did not answer.
+// Click a control by its accessible name. The lookup is scoped to the mirror
+// tree, strict mode rejects duplicates, and the control must be enabled, not
+// just visible. The box is read twice and must be equal, immediately before
+// the press, so a control that moved between lookup and press is caught here
+// instead of being clicked at its old place; no screenshot or other wait sits
+// between the reads and the press. The mirror tree takes no pointer events
+// (web/a11y-bridge.js), so the click goes through the canvas at the box centre
+// — the same pattern the Reach and Done steps use. The mirror cannot see an
+// overlay painted on the canvas, so visibility here proves nothing about
+// hit-testing: the step's result (the evidence each caller waits for) is what
+// catches a covered control. The 75 ms press-to-release delay is unchanged.
 async function clickNamed(page, mark, role, name, label, exact = false) {
     mark(`the "${label}" control`);
-    const locator = page.getByRole(role, exact ? { name, exact: true } : { name });
+    const locator = page.locator('#studio-tree').getByRole(role, exact ? { name, exact: true } : { name });
     await locator.waitFor({ timeout: 0 });
+    if (!(await locator.isEnabled({ timeout: 0 }))) {
+        throw new Error(`the "${label}" control is not enabled`);
+    }
     mark(`the "${label}" control box`);
-    const box = await locator.boundingBox();
-    if (!box) throw new Error(`the "${label}" control has no box to click`);
+    const first = await locator.boundingBox({ timeout: 0 });
+    const second = await locator.boundingBox({ timeout: 0 });
+    if (!first || !second) throw new Error(`the "${label}" control has no box to click`);
+    if (first.x !== second.x || first.y !== second.y || first.width !== second.width || first.height !== second.height) {
+        throw new Error(`the "${label}" control moved between two box reads ` +
+            `(${JSON.stringify(first)} then ${JSON.stringify(second)})`);
+    }
     mark(`clicking the "${label}" control`);
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 75 });
+    await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2, { delay: 75 });
 }
 
 // Download through the named button: the download event is the evidence that
 // the step happened, inside the caller's phase. The listener is attached
-// before the click (Promise.all observes both, so a deadline during the click
-// leaves no unhandled rejection), and the file is read and parsed inside the
-// same budget.
+// before the click and observed, so a deadline during the click leaves no
+// unhandled rejection; while the event is awaited the mark still names the
+// control. The file is read and parsed inside the same budget. This one helper
+// serves all three JSON saves (first download, save, reopened download).
 async function downloadNamed(page, mark, role, name, label, exact = false) {
-    const [file] = await Promise.all([
-        page.waitForEvent('download', { timeout: 0 }),
-        clickNamed(page, mark, role, name, label, exact),
-    ]);
+    const downloaded = page.waitForEvent('download', { timeout: 0 });
+    downloaded.catch(() => {}); // observed: a deadline during the click must not crash the process
+    await clickNamed(page, mark, role, name, label, exact);
+    mark(`the download from the "${label}" control`);
+    const file = await downloaded;
     mark('the downloaded file on disk');
     const filePath = await file.path();
     mark(`reading the download from the "${label}" control`);
@@ -137,9 +171,15 @@ async function downloadNamed(page, mark, role, name, label, exact = false) {
 // Run a command through the named search field: focus it by name, type the
 // query, wait for the typed value to be there, press Enter and wait for the
 // caller's evidence that the command ran — all inside one bounded phase. The
-// old script pressed a fixed key sequence with fixed sleeps around it.
+// evidence must be new: the destination is verified absent before Enter, and
+// the query is read back from the same named search field and must differ from
+// what it held before typing. The old script pressed a fixed key sequence with
+// fixed sleeps around it.
 async function command(page, query, evidence) {
     const result = await phase(page, 'command', COMMAND_MS, async mark => {
+        const t0 = performance.now();
+        const laps = {};
+        const lap = name => { laps[name] = Math.round(performance.now() - t0); };
         mark('dismissing any open panel');
         await page.keyboard.press('Escape');
         await clickNamed(page, mark, 'textbox', SEARCH_NAME, SEARCH_NAME, true);
@@ -148,16 +188,36 @@ async function command(page, query, evidence) {
             const el = document.activeElement;
             return el && el.tagName === 'INPUT' && el.getAttribute('aria-label') === name;
         }, SEARCH_NAME, { polling: 50, timeout: 0 });
+        lap('focus');
+        mark('the search field before typing');
+        const before = await page.evaluate(name => {
+            const el = document.activeElement;
+            return el && el.getAttribute('aria-label') === name ? el.value : null;
+        }, SEARCH_NAME);
+        if (before !== '') {
+            throw new Error(`the search field already holds ${JSON.stringify(before)} before typing`);
+        }
+        mark(evidence.label);
+        const destination = page.locator('#studio-tree').getByRole(evidence.role,
+            evidence.exact ? { name: evidence.name, exact: true } : { name: evidence.name });
+        if (await destination.count() !== 0) {
+            throw new Error(`${evidence.label} is already present before Enter`);
+        }
         mark(`typing "${query}"`);
         await page.keyboard.type(query);
-        mark('the typed query in the search field');
-        await page.waitForFunction(q => document.activeElement && document.activeElement.value === q,
-            query, { polling: 50, timeout: 0 });
+        mark('the typed query in the same search field');
+        await page.waitForFunction(({ name, q, before }) => {
+            const el = document.activeElement;
+            return el && el.getAttribute('aria-label') === name && el.value === q && q !== before;
+        }, { name: SEARCH_NAME, q: query, before }, { polling: 50, timeout: 0 });
+        lap('type');
         mark('running the command (Enter)');
         await page.keyboard.press('Enter');
         mark(evidence.label);
-        await page.getByRole(evidence.role, evidence.exact ? { name: evidence.name, exact: true } : { name: evidence.name })
-            .waitFor({ timeout: 0 });
+        await destination.waitFor({ timeout: 0 });
+        lap('run');
+        console.log(`Studio: command "${query}" steps focus ${laps.focus} ms, ` +
+            `type ${laps.type - laps.focus} ms, run ${laps.run - laps.type} ms`);
     });
     console.log(`Studio: command "${query}" ${result.ms} ms`);
     return result;
@@ -165,22 +225,21 @@ async function command(page, query, evidence) {
 
 // Wait for the settled primary panel: the region, the diagram's letter chips
 // (they appear when the deferred diagram arrives and shifts the fields down
-// about 150 pt) and the Reach box with its node id — all inside the panel phase.
+// about 150 pt) and the Reach node id — all inside the panel phase. The box is
+// not carried out: editReach re-acquires it immediately before its press, so
+// no screenshot or wait can sit between the read and the click.
 async function settlePrimaryPanel(page) {
     return phase(page, 'panel', PANEL_MS, async mark => {
         const chip = `A — ${REACH_NAME}`;
         mark(`the "${PANEL_NAME}" panel region`);
-        await page.getByRole('region', {name: PANEL_NAME, exact: true}).waitFor();
+        await page.locator('#studio-tree').getByRole('region', { name: PANEL_NAME, exact: true }).waitFor({ timeout: 0 });
         mark(`the "${chip}" chip (the panel diagram)`);
-        await page.getByRole('button', {name: chip, exact: true}).waitFor();
-        const reach = page.getByRole('textbox', {name: REACH_NAME, exact: true});
+        await page.locator('#studio-tree').getByRole('button', { name: chip, exact: true }).waitFor({ timeout: 0 });
+        const reach = page.locator('#studio-tree').getByRole('textbox', { name: REACH_NAME, exact: true });
         mark(`the ${REACH_NAME} textbox`);
-        await reach.waitFor();
-        mark(`the ${REACH_NAME} box`);
-        const box = await reach.boundingBox();
-        if (!box) throw new Error(`the ${REACH_NAME} control has no box to click`);
+        await reach.waitFor({ timeout: 0 });
         mark(`the ${REACH_NAME} node id`);
-        return { reachId: await reach.getAttribute('id'), box };
+        return { reachId: await reach.getAttribute('id', { timeout: 0 }) };
     });
 }
 
@@ -190,20 +249,25 @@ async function settlePrimaryPanel(page) {
 // by fresh evidence only: success is a fresh applied signal plus the panel
 // closed; a refusal counts only when new and belonging to this panel; anything
 // else is ambiguous and reported with both values and the last status. The
-// status and any refusal already read are cached for the deadline error.
+// status and any refusal already read are cached for the deadline error. The
+// step laps are logged so the phase's slow step is visible under load; the
+// app-level proof stays the fresh Done signal plus the saved Reach.
 async function editReach(page, value, panel) {
     return phase(page, 'edit', EDIT_MS, async (mark, cache) => {
+        const t0 = performance.now();
+        const laps = {};
+        const lap = name => { laps[name] = Math.round(performance.now() - t0); };
         const text = String(value);
-        const { reachId, box } = panel;
+        const { reachId } = panel;
         const readValue = () => page.evaluate(id => document.getElementById(id).value, reachId);
-        mark(`clicking the ${REACH_NAME} control`);
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 75 });
+        await clickNamed(page, mark, 'textbox', REACH_NAME, REACH_NAME, true);
         // Focus: the canvas names the focused control. Values are read through
         // the captured node id: while editing, the bridge moves the accessible
         // name to the browser's text agent.
         mark(`focus on the ${REACH_NAME} control`);
         await page.waitForFunction(id => document.querySelector('canvas').getAttribute('aria-activedescendant') === id,
-            reachId, { polling: 50 });
+            reachId, { polling: 50, timeout: 0 });
+        lap('focus');
         mark(`reading the focused ${REACH_NAME} value`);
         const focused = await readValue();
         mark('selecting the text from the start (Home)');
@@ -212,19 +276,33 @@ async function editReach(page, value, panel) {
         await page.keyboard.press('Shift+End');
         mark(`typing ${text}`);
         await page.keyboard.type(text);
+        lap('type');
         mark(`the typed value settling on ${text}`);
         await page.waitForFunction(({ id, text }) => document.getElementById(id).value === text,
-            { id: reachId, text }, { polling: 50 });
+            { id: reachId, text }, { polling: 50, timeout: 0 });
         mark(`the typed value holding on ${text}`);
-        // Evidence, not a fixed sleep: the value must still be there two
-        // frames later (the old script waited a fixed 150 ms here).
-        await page.waitForFunction(({ id, text }) => new Promise(resolve => {
-            const el = document.getElementById(id);
+        // One awaited evaluation, not a waitForFunction predicate: Playwright
+        // tests a predicate's truthiness before awaiting it, so a returned
+        // Promise would pass unconditionally. The node is looked up again in
+        // each frame (the bridge can replace it) and both samples must equal
+        // the typed text; a first-frame mismatch fails even when the last read
+        // matches. The real proof stays the fresh Done signal plus the saved
+        // Reach (the old script waited a fixed 150 ms here).
+        const held = await page.evaluate(({ id, text }) => new Promise(resolve => {
             requestAnimationFrame(() => {
-                const first = el.value;
-                requestAnimationFrame(() => resolve(first === text && el.value === text));
+                const first = document.getElementById(id);
+                const firstValue = first ? first.value : null;
+                requestAnimationFrame(() => {
+                    const second = document.getElementById(id);
+                    resolve({ firstValue, secondValue: second ? second.value : null, text });
+                });
             });
-        }), { id: reachId, text }, { polling: 50, timeout: 0 });
+        }), { id: reachId, text });
+        if (held.firstValue !== text || held.secondValue !== text) {
+            throw new Error(`the edit phase: the ${REACH_NAME} control did not hold ${text} across two frames ` +
+                `(frame 1: ${JSON.stringify(held.firstValue)}, frame 2: ${JSON.stringify(held.secondValue)})`);
+        }
+        lap('settle');
         mark(`reading the held ${REACH_NAME} value`);
         const typed = await readValue();
         if (typed !== text) {
@@ -241,11 +319,7 @@ async function editReach(page, value, panel) {
             };
         }, PANEL_NAME);
         cache(`status: ${before.status}${before.alert ? `; alert: ${before.alert}` : ''}`);
-        mark(`the ${DONE_NAME} button box`);
-        const doneBox = await page.getByRole('button', { name: DONE_NAME, exact: true }).boundingBox();
-        if (!doneBox) throw new Error(`the ${DONE_NAME} button has no box to click`);
-        mark(`clicking ${DONE_NAME}`);
-        await page.mouse.click(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2, { delay: 75 });
+        await clickNamed(page, mark, 'button', DONE_NAME, DONE_NAME, true);
         mark('the Done outcome (fresh applied signal plus panel closure)');
         const handle = await page.waitForFunction(({ name, applied, before }) => {
             const panel = document.querySelector(`#studio-tree [role=region][aria-label="${name}"]`);
@@ -281,10 +355,13 @@ async function editReach(page, value, panel) {
                 return { state: 'ambiguous', why: 'the panel closed without a fresh applied signal', status };
             }
             return false;
-        }, { name: PANEL_NAME, applied: APPLIED, before }, { polling: 100 });
+        }, { name: PANEL_NAME, applied: APPLIED, before }, { polling: 100, timeout: 0 });
         mark('reading the Done outcome');
         const outcome = await handle.jsonValue();
+        lap('done');
         if (outcome.state === 'refused') cache(`refusal: ${outcome.reason}`);
+        console.log(`Reach: edit steps focus ${laps.focus} ms, select+type ${laps.type - laps.focus} ms, ` +
+            `settle ${laps.settle - laps.type} ms, Done ${laps.done - laps.settle} ms`);
         return { focused, typed, outcome };
     });
 }
@@ -300,7 +377,7 @@ async function exercise(page) {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
         assets.push(new URL(response.url()).pathname);
     });
-    await ready(page, { goto: true });
+    await ready(page, { goto: true, label: 'load' });
     // The revision of the build really served, written into the run's log; the
     // optional second argument pins it (the release gate passes the build id).
     // Read without a locator wait: an unstamped build has no meta to wait for.
@@ -320,11 +397,11 @@ async function exercise(page) {
         mark('the status before the starter');
         const before = await statusText(page);
         await clickNamed(page, mark, 'button', ROAD_NAME, ROAD_NAME, true);
-        mark(`the fresh "${CREATED}" status`);
-        await page.waitForFunction(({ created, before }) => {
+        mark(`the fresh "${CREATED}" notice for ${ROAD_NAME}`);
+        await page.waitForFunction(({ created, road, before }) => {
             const status = (document.querySelector('[role=status]') || {}).textContent || '';
-            return status !== before && status.includes(created);
-        }, { created: CREATED, before }, { polling: 50, timeout: 0 });
+            return status !== before && status.includes(created) && status.includes(road);
+        }, { created: CREATED, road: ROAD_NAME, before }, { polling: 50, timeout: 0 });
         return downloadNamed(page, mark, 'button', tipName(SAVE_NAME), SAVE_NAME);
     });
     const original = projectPhase.value;
@@ -350,20 +427,11 @@ async function exercise(page) {
         throw new Error(`ambiguous Done outcome: ${reach.outcome.why} (focused ${reach.focused}, typed ${reach.typed}, last status: ${reach.outcome.status})`);
     }
     // The save phase covers the download start, the file on disk, reading it
-    // and parsing it, all under the one phase deadline. File and JSON errors
-    // keep their own identity; only the deadline produces the phase error.
-    const savePhase = await phase(page, 'save', SAVE_MS, async mark => {
-        const [file] = await Promise.all([
-            page.waitForEvent('download', { timeout: 0 }),
-            clickNamed(page, mark, 'button', tipName(SAVE_NAME), SAVE_NAME),
-        ]);
-        mark('the saved file on disk');
-        const savePath = await file.path();
-        mark('reading the saved file');
-        const savedText = await fs.readFile(savePath, 'utf8');
-        mark('parsing the saved project');
-        return JSON.parse(savedText);
-    });
+    // and parsing it, all under the one phase deadline, through the same helper
+    // as the other two JSON saves. File and JSON errors keep their own identity;
+    // only the deadline produces the phase error.
+    const savePhase = await phase(page, 'save', SAVE_MS, async mark =>
+        downloadNamed(page, mark, 'button', tipName(SAVE_NAME), SAVE_NAME));
     const saved = savePhase.value;
     console.log(`Reach: save ${savePhase.ms} ms; saved reach ${saved.geometry.reach}`);
     if (saved.geometry.reach === original.geometry.reach) {
@@ -374,25 +442,29 @@ async function exercise(page) {
     }
     assert.ok(Math.abs(saved.geometry.reach - 391) < 0.05, `saved reach ${saved.geometry.reach}`);
     await shot(page, '03-saved');
-    await ready(page, { reload: true });
+    await ready(page, { reload: true, label: 'reload' });
     // Reopen through the named Open button: the file chooser is the evidence
-    // the button worked, the fresh "Opened" status the evidence the file loaded.
+    // the button worked, the fresh "Opened" notice naming the reopened file the
+    // evidence the file loaded (replaces the fixed 500 ms). The listener is
+    // attached before the click and observed, and the mark names the control
+    // while the chooser is awaited.
     const reopenPhase = await phase(page, 'reopen', REOPEN_MS, async mark => {
         mark('the status before the reopen');
         const before = await statusText(page);
-        const [chooser] = await Promise.all([
-            page.waitForEvent('filechooser', { timeout: 0 }),
-            clickNamed(page, mark, 'button', tipName(OPEN_NAME), OPEN_NAME),
-        ]);
+        const chooserPromise = page.waitForEvent('filechooser', { timeout: 0 });
+        chooserPromise.catch(() => {}); // observed: a deadline during the click must not crash the process
+        await clickNamed(page, mark, 'button', tipName(OPEN_NAME), OPEN_NAME);
+        mark(`the file chooser from the "${OPEN_NAME}" control`);
+        const chooser = await chooserPromise;
         mark('setting the reopened file');
         await chooser.setFiles({
-            name: 'edited.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
+            name: REOPEN_FILE, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(saved)),
         });
-        mark(`the fresh "${OPENED}" status`);
-        await page.waitForFunction(({ opened, before }) => {
+        mark(`the fresh "${OPENED}" notice for ${REOPEN_FILE}`);
+        await page.waitForFunction(({ opened, file, before }) => {
             const status = (document.querySelector('[role=status]') || {}).textContent || '';
-            return status !== before && status.includes(opened);
-        }, { opened: OPENED, before }, { polling: 50, timeout: 0 });
+            return status !== before && status.includes(opened) && status.includes(file);
+        }, { opened: OPENED, file: REOPEN_FILE, before }, { polling: 50, timeout: 0 });
     });
     console.log(`Studio: reopen ${reopenPhase.ms} ms`);
     const comparePhase = await phase(page, 'download', DOWNLOAD_MS, async mark =>
@@ -404,10 +476,11 @@ async function exercise(page) {
     await command(page, 'pdf', { role: 'button', name: PDF_NAME, exact: true, label: `the "${PDF_NAME}" button` });
     await shot(page, '05-pdf-panel');
     const pdfPhase = await phase(page, 'pdf', PDF_MS, async mark => {
-        const [file] = await Promise.all([
-            page.waitForEvent('download', { timeout: 0 }),
-            clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true),
-        ]);
+        const downloaded = page.waitForEvent('download', { timeout: 0 });
+        downloaded.catch(() => {}); // observed: a deadline during the click must not crash the process
+        await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true);
+        mark(`the download from the "${PDF_NAME}" control`);
+        const file = await downloaded;
         mark('the PDF file on disk');
         const pdfPath = await file.path();
         mark('reading the PDF');
@@ -427,7 +500,7 @@ async function recovery(context) {
     const page = await context.newPage();
     const wasm = /\/bikecraft_bg\.wasm$/;
     await page.route(wasm, route => route.abort());
-    await phase(page, 'recovery', RECOVERY_MS, async mark => {
+    const recoveryPhase = await phase(page, 'recovery', RECOVERY_MS, async mark => {
         mark('loading the page with the startup module blocked');
         const response = await page.goto(entry.href, { timeout: 0 });
         assert.equal(response.status(), 200);
@@ -435,11 +508,12 @@ async function recovery(context) {
         const alert = page.locator('#loading.failed[role=alert]');
         await alert.waitFor({ timeout: 0 });
         mark('reading the startup failure alert');
-        assert.match(await alert.textContent(), /BikeCraft could not start/);
+        assert.match(await alert.textContent({ timeout: 0 }), /BikeCraft could not start/);
     });
+    console.log(`Studio: recovery ${recoveryPhase.ms} ms`);
     await shot(page, '07-startup-failed');
     await page.unroute(wasm);
-    await ready(page, { reload: true });
+    await ready(page, { reload: true, label: 'recovery' });
     await shot(page, '08-recovered');
     console.log('Studio: failed startup displayed an error and reload recovered');
 }
