@@ -334,3 +334,161 @@ fn a_saved_choice_for_a_missing_tube_does_not_block_apply() {
     let again = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
     assert_eq!(again["geometry"]["member_materials"], want);
 }
+
+// ----- the drawing against the solved frame ------------------------------------------------
+
+type P = [f64; 3];
+
+struct Drawing {
+    /// Thin lines of the side view.
+    frame: Vec<Vec<[f64; 2]>>,
+    /// Head tube, column, then seat and chain views: left, right, bridge.
+    tubes: Vec<Vec<[f64; 2]>>,
+    svg: String,
+    letters: std::collections::BTreeMap<String, [f64; 2]>,
+}
+
+fn drawn(a: &BikeCraftApp) -> Drawing {
+    let f = form(a);
+    let Kind::Diagram { svg, marks, .. } = &f.field("mm.drawing").unwrap().kind else { panic!("no drawing") };
+    let size: Vec<f64> = svg.split("viewBox=\"").nth(1).unwrap().split('"').next().unwrap().split(' ').map(|n| n.parse().unwrap()).collect();
+    let lines = |strong: bool| {
+        svg.split("<polyline ")
+            .skip(1)
+            .filter(|s| s.starts_with("data-drawing") == strong)
+            .map(|s| {
+                let points = s.split("points=\"").nth(1).unwrap().split('"').next().unwrap();
+                points.split_whitespace().map(|p| p.split_once(',').unwrap()).map(|(x, y)| [x.parse().unwrap(), y.parse().unwrap()]).collect()
+            })
+            .collect()
+    };
+    let letters = marks
+        .iter()
+        .map(|(letter, [x, y])| {
+            let row = f.fields.iter().find(|r| r.letter == Some(*letter)).unwrap();
+            (row.key[3..].to_owned(), [f64::from(*x) * size[2], f64::from(*y) * size[3]])
+        })
+        .collect();
+    Drawing { frame: lines(false), tubes: lines(true), svg: svg.clone(), letters }
+}
+
+fn p3(v: &Value) -> P {
+    [v[0].as_f64().unwrap(), v[1].as_f64().unwrap(), v[2].as_f64().unwrap()]
+}
+
+/// Model to drawing, from two solved points and where the drawing put them.
+fn view(from: [(P, [f64; 2]); 2], up: usize, other: (P, [f64; 2])) -> impl Fn(P) -> [f64; 2] {
+    let [(a, pa), (b, pb)] = from;
+    let kx = (pb[0] - pa[0]) / (b[0] - a[0]);
+    let ky = (other.1[1] - pa[1]) / (other.0[up] - a[up]);
+    let _ = pb;
+    move |p: P| [pa[0] + (p[0] - a[0]) * kx, pa[1] + (p[up] - a[up]) * ky]
+}
+
+fn near(a: [f64; 2], b: [f64; 2]) -> bool {
+    (a[0] - b[0]).abs() < 1.0 && (a[1] - b[1]).abs() < 1.0
+}
+
+/// The point at `fraction` of a path's length.
+fn along(path: &[P], fraction: f64) -> P {
+    let step = |a: &P, b: &P| (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
+    let mut left = path.windows(2).map(|w| step(&w[0], &w[1])).sum::<f64>() * fraction;
+    for w in path.windows(2) {
+        let length = step(&w[0], &w[1]);
+        if length >= left && length > 0.0 {
+            return std::array::from_fn(|i| w[0][i] + (w[1][i] - w[0][i]) * left / length);
+        }
+        left -= length;
+    }
+    path[path.len() - 1]
+}
+
+/// Check every line and letter of the drawing against the solved frame.
+fn check_drawing(a: &BikeCraftApp, split: bool) {
+    let d = drawn(a);
+    let scene = a.doc().drawing.scene.clone();
+    let at = |name: &str| p3(&scene["ground_points"][name]);
+    let (hb, ht) = (at("head_bottom"), at("head_top"));
+    // Uniform scale, so the long rear axle to bottom bracket line fixes the side view.
+    let (rear, bb) = (at("rear_axle"), at("bb"));
+    let [from, to] = [d.frame[0][0], d.frame[0][1]];
+    let k = (to[0] - from[0]) / (bb[0] - rear[0]);
+    let side = |p: P| [from[0] + (p[0] - rear[0]) * k, from[1] - (p[2] - rear[2]) * k];
+    assert!(near(side(hb), d.tubes[0][0]) && near(side(ht), d.tubes[0][1]), "head tube");
+    let has = |a: &str, b: &str| d.frame.iter().any(|l| near(l[0], side(at(a))) && near(l[1], side(at(b))));
+    assert!(has("rear_axle", "bb") && has("head_bottom", "front_axle"), "{:?}", d.frame);
+    let doc = a.doc().document.clone();
+    let omitted = |key: &str| doc["geometry"]["topology"][key] == true;
+    assert_eq!(has("seat_top", "head_top"), !omitted("omit_top_tube"), "top tube");
+    assert_eq!(has("bb", "head_bottom"), !omitted("omit_down_tube"), "down tube");
+    let badge = |member: &str, want: [f64; 2]| {
+        let got = d.letters.get(member).unwrap_or_else(|| panic!("no letter for {member}: {:?}", d.letters));
+        assert!(near(*got, want), "{member}: {got:?} not {want:?}");
+    };
+    let beside = |p: [f64; 2]| [p[0] + 16.0, p[1]];
+    badge("head_tube", beside(side(along(&[hb, ht], 0.5))));
+    if d.letters.contains_key("steering_column") {
+        let spec = bikecraft_core::models::frame_spec(&doc["geometry"]).unwrap();
+        let solved = bikecraft_core::geometry::solve(&spec, a.engine.resources()).unwrap();
+        let tube = solved["extra_tubes"].as_array().unwrap().iter().find(|t| t["id"] == "steering-column").unwrap();
+        let pose = bikecraft_core::ground::GroundPose::for_geometry(&solved);
+        let ends = [pose.place(p3(&tube["start"])), pose.place(p3(&tube["end"]))];
+        assert!(near(d.tubes[1][0], side(ends[0])) && near(d.tubes[1][1], side(ends[1])), "column: {:?}", d.tubes[1]);
+        badge("steering_column", beside(side(along(&ends, 0.5))));
+    }
+    for (pair, first) in [("seat", 2), ("chain", 5)] {
+        let stay = |end: &str| -> Vec<P> {
+            let sections = &scene["rear_triangle"]["stays"][format!("{pair}_{end}")]["sections"];
+            sections.as_array().unwrap().iter().map(|s| p3(&s["origin_mm"])).collect()
+        };
+        let (l, r) = (stay("left"), stay("drive"));
+        let last = l.len() - 1;
+        // The sides are furthest apart at the dropout, which fixes the width.
+        let (far, near_end) = if l[0][0] <= l[last][0] { (0, last) } else { (last, 0) };
+        let top = view([(l[far], d.tubes[first][far]), (l[near_end], d.tubes[first][near_end])], 1, (r[far], d.tubes[first + 1][far]));
+        for (path, line) in [(&l, &d.tubes[first]), (&r, &d.tubes[first + 1])] {
+            let off = path.iter().zip(line).find(|(p, got)| !near(top(**p), **got));
+            assert!(path.len() == line.len() && off.is_none(), "{pair}: {:?}", off.map(|(p, got)| (p, top(*p), got)));
+        }
+        assert!(top(l[far])[1] < top(r[far])[1], "left is drawn above right");
+        if split {
+            badge(&format!("{pair}_left"), top(along(&l, 0.5)));
+            badge(&format!("{pair}_drive"), top(along(&r, 0.5)));
+        } else {
+            // One letter between the sides, with a leader to each.
+            // A third of the way from the dropout, the rearward end.
+            let from_dropout = |p: &[P]| along(p, if p[0][0] <= p[p.len() - 1][0] { 0.3 } else { 0.7 });
+            let ends = [top(from_dropout(&l)), top(from_dropout(&r))];
+            let mid = [(ends[0][0] + ends[1][0]) / 2.0, (ends[0][1] + ends[1][1]) / 2.0];
+            badge(&format!("pair.{pair}"), mid);
+            for end in ends {
+                let leader = d.svg.split("d=\"M ").skip(1).any(|s| {
+                    let n: Vec<f64> = s.split('"').next().unwrap().split([' ', 'L']).filter_map(|n| n.parse().ok()).collect();
+                    near([n[0], n[1]], mid) && near([n[2], n[3]], end)
+                });
+                assert!(leader, "{pair}: no leader to {end:?}");
+            }
+        }
+        if let Some(b) = scene["rear_triangle"]["bridges"][format!("{pair}_bridge")]["sections"].as_array() {
+            let b: Vec<P> = b.iter().map(|s| p3(&s["origin_mm"])).collect();
+            badge(&format!("{pair}_bridge"), beside(top(along(&b, 0.5))));
+        }
+    }
+}
+
+#[test]
+fn every_letter_sits_on_its_own_solved_tube() {
+    let mut a = panel();
+    check_drawing(&a, false);
+    a.form_action("mm.split.seat");
+    a.form_action("mm.split.chain");
+    check_drawing(&a, true);
+}
+
+#[test]
+fn a_long_john_draws_the_tubes_it_has_with_the_column_in_place() {
+    let mut a = loaded(Lang::It, long_john(true));
+    a.open_command("material");
+    assert!(pickers(&a).contains(&"steering_column".to_owned()), "{:?}", pickers(&a));
+    check_drawing(&a, false);
+}

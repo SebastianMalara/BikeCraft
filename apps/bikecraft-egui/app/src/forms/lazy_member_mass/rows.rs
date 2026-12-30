@@ -3,7 +3,7 @@
 //! Split out with its parent; reach it only through `member_mass_door`.
 use std::fmt::Write as _;
 
-use bikecraft_core::models::has_member;
+use bikecraft_core::{ground::GroundPose, models::has_member};
 use serde_json::{json, Map, Value};
 
 use super::{alloy_label, conflict_summary, material_label, reason_label};
@@ -188,7 +188,8 @@ fn path(scene: &Value, member: &str) -> Vec<Point> {
     let kind = if member.ends_with("bridge") { "bridges" } else { "stays" };
     let solved: Vec<Point> =
         array(&scene["rear_triangle"][kind][member]["sections"]).iter().filter_map(|s| point(&s["origin_mm"])).collect();
-    if solved.len() > 1 || kind == "bridges" {
+    // A rear triangle that leaves a stay out has none to draw.
+    if solved.len() > 1 || kind == "bridges" || scene["rear_triangle"].is_object() {
         return solved;
     }
     let points = &scene["ground_points"];
@@ -264,10 +265,10 @@ fn caption(svg: &mut String, x: f64, y: f64, text: &str) {
     let _ = write!(svg, r#"<text x="{x:.0}" y="{y:.0}" stroke="none" fill="black">{text}</text>"#);
 }
 
-/// The point halfway along a path, by length.
-fn middle(path: &[Point]) -> Option<Point> {
+/// The point at `fraction` of a path's length.
+fn along(path: &[Point], fraction: f64) -> Option<Point> {
     let step = |a: &Point, b: &Point| (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
-    let mut left: f64 = path.windows(2).map(|w| step(&w[0], &w[1])).sum::<f64>() / 2.0;
+    let mut left: f64 = path.windows(2).map(|w| step(&w[0], &w[1])).sum::<f64>() * fraction;
     for w in path.windows(2) {
         let length = step(&w[0], &w[1]);
         if length >= left && length > 0.0 {
@@ -275,7 +276,7 @@ fn middle(path: &[Point]) -> Option<Point> {
         }
         left -= length;
     }
-    path.first().copied()
+    path.last().copied()
 }
 
 /// The frame from the side with the head tube and the Long John column, then the
@@ -285,17 +286,22 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
     let at = |name: &str| point(&scene["ground_points"][name]);
     let segment = |a: &str, b: &str| -> Vec<Point> { at(a).into_iter().chain(at(b)).collect() };
     let head = segment("head_bottom", "head_top");
-    let column: Vec<Point> = array(column).iter().filter_map(point).collect();
+    // The column is solved in model coordinates, the scene's points stand on the ground.
+    let pose = scene["ground_pitch_deg"].is_number().then(|| GroundPose::for_geometry(scene));
+    let column: Vec<Point> = array(column).iter().filter_map(point).map(|p| pose.map_or(p, |pose| pose.place(p))).collect();
+    // Only the tubes this frame has: a Long John has no top or down tube.
+    let topology = &c.geometry()["topology"];
     let frame: Vec<Vec<Point>> = [
-        ("rear_axle", "bb"),
-        ("bb", "seat_top"),
-        ("seat_top", "head_top"),
-        ("bb", "head_bottom"),
-        ("rear_axle", "seat_stay_joint"),
-        ("head_bottom", "front_axle"),
+        ("rear_axle", "bb", ""),
+        ("bb", "seat_top", "omit_seat_tube"),
+        ("seat_top", "head_top", "omit_top_tube"),
+        ("bb", "head_bottom", "omit_down_tube"),
+        ("rear_axle", "seat_stay_joint", ""),
+        ("head_bottom", "front_axle", ""),
     ]
     .iter()
-    .map(|(a, b)| segment(a, b))
+    .filter(|(_, _, omit)| topology[omit] != true)
+    .map(|(a, b, _)| segment(a, b))
     .collect();
     let all: Vec<Point> = frame.iter().flatten().chain(&head).chain(&column).copied().collect();
     let side = Fit::new(&all, [0, 2], [20.0, 24.0, WIDTH - 40.0, 112.0], true);
@@ -311,9 +317,9 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
     let mut places = Vec::new();
     for (member, tube) in [("head_tube", &head), ("steering_column", &column)] {
         // Beside the tube, so the letter does not hide the one it names.
-        if let Some(p) = middle(tube) {
+        if let Some(p) = along(tube, 0.5) {
             let [x, y] = side.at(&p);
-            places.push((member, [x + 16.0, y]));
+            places.push((member.to_owned(), [x + 16.0, y]));
         }
     }
     for (pair, sides, top) in [("seat", SIDES[0].1, 144.0), ("chain", SIDES[1].1, 244.0)] {
@@ -335,10 +341,26 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
             }
         }
         for (member, tube) in [(sides[0], &paths[0]), (sides[1], &paths[1]), (bridge, &paths[2])] {
-            if let Some(p) = middle(tube) {
+            if let Some(p) = along(tube, 0.5) {
                 // The bridge is short: its letter goes beside it.
                 let [x, y] = fit.at(&p);
-                places.push((member, [x + if member == bridge { 16.0 } else { 0.0 }, y]));
+                places.push((member.to_owned(), [x + if member == bridge { 16.0 } else { 0.0 }, y]));
+            }
+        }
+        // A pair's one letter sits between its sides, with a leader to each;
+        // near the dropout, where they are apart.
+        let target = format!("pair.{pair}");
+        if lettered.iter().any(|(_, t)| *t == target) {
+            let near_dropout = |tube: &[Point]| {
+                let forward = tube.first()?[0] <= tube.last()?[0];
+                along(tube, if forward { 0.3 } else { 0.7 }).map(|p| fit.at(&p))
+            };
+            if let Some((left, drive)) = near_dropout(&paths[0]).zip(near_dropout(&paths[1])) {
+                let at = [(left[0] + drive[0]) / 2.0, (left[1] + drive[1]) / 2.0];
+                for end in [left, drive] {
+                    let _ = write!(svg, r#"<path stroke-width="1" d="M {:.1} {:.1} L {:.1} {:.1}"/>"#, at[0], at[1], end[0], end[1]);
+                }
+                places.push((target, at));
             }
         }
     }
@@ -346,9 +368,7 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
     let marks = lettered
         .iter()
         .filter_map(|&(letter, target)| {
-            // A pair's one letter sits on its right side.
-            let member = members(target).pop()?;
-            let [x, y] = places.iter().find(|(m, _)| *m == member)?.1;
+            let [x, y] = places.iter().find(|(m, _)| m == target)?.1;
             Some((letter, [(x / WIDTH) as f32, (y / HEIGHT) as f32]))
         })
         .collect();
