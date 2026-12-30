@@ -521,6 +521,101 @@ fn single_bodies_reports_and_names_follow_studio() {
     assert_eq!(parsed["solid_count"], 9);
 }
 
+/// The export bodies panel shows the preview's omission note as one visible
+/// warning directly above the single-body OBJ download — for the default body,
+/// for a bridge and for any other body (the note and the file header share the
+/// mesh's model-wide meaning) — and none for a complete mesh. A built STEP that
+/// omits the same thing adds no second warning; a stale build's different
+/// omission still shows on its revision row.
+#[test]
+fn bodies_panel_shows_one_visible_warning_above_the_obj_download() {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable;
+
+    let note = "Not in this model: Sliding dropout plates (left and right), Bridge brake holes and nut recesses.";
+    let stale_note = "Not in this model: Sliding dropout plates (left and right).";
+    let obj_button = "Download body mesh (OBJ)";
+    let mut h = harness(Vec2::new(1650.0, 962.0), ThemeMode::Light, 1.0, false);
+    let drilled = |app: &mut BikeCraftApp| {
+        let mut frame = example("albarda-custom-m");
+        frame["geometry"]["rear_triangle"] = example("mixte-rear-stay-study")["rear_triangle"].take();
+        frame["geometry"]["rear_triangle"]["dropouts"]["mode"] = json!("slider");
+        frame["geometry"]["rear_triangle"]["bridges"] = json!({
+            "chain_bridge":{"axle_to_hole_face_xz_mm":310,"diameter_mm":14,"wall_mm":1,"brake_hole_diameter_mm":6}
+        });
+        assert!(app.load(frame, None, "opened", true));
+        app.settings.lang = Lang::En;
+        app.open_command("export_bodies");
+    };
+    let settle = |h: &mut Harness<'static, Option<BikeCraftApp>>| {
+        for _ in 0..4 {
+            h.step();
+        }
+    };
+    // One visible warning, rendered above the OBJ button.
+    let warning_above_button = |h: &Harness<'static, Option<BikeCraftApp>>, text: &str| {
+        let warnings: Vec<_> = h.query_all_by_label(text).collect();
+        assert_eq!(warnings.len(), 1, "expected exactly one visible warning {text:?}");
+        let button = h.get_by_role_and_label(Role::Button, obj_button);
+        assert!(warnings[0].rect().bottom() <= button.rect().top(),
+            "warning {:?} not above the OBJ button {:?}", warnings[0].rect(), button.rect());
+    };
+
+    drilled(h.state_mut().as_mut().unwrap());
+    settle(&mut h);
+    // Default body: one warning above the button, and the file header agrees.
+    warning_above_button(&h, note);
+    {
+        let app = h.state_mut().as_mut().unwrap();
+        let mesh = genera::current_mesh(app).unwrap();
+        assert_eq!(mesh.omitted, ["sliding_dropouts", "bridge_brake_holes"]);
+        let file = genera::encode(app, genera::DOWNLOAD_BODY_OBJ).unwrap();
+        let text = String::from_utf8(file.bytes).unwrap();
+        assert!(text.contains("# Not included: sliding_dropouts, bridge_brake_holes"), "{text}");
+    }
+    // A bridge and any other body keep the same single model-wide warning.
+    for body in ["rear_chain_bridge", "seat_tube"] {
+        h.state_mut().as_mut().unwrap().form_select("genera.body", body.into());
+        settle(&mut h);
+        warning_above_button(&h, note);
+    }
+    // A complete mesh shows no warning.
+    {
+        let app = h.state_mut().as_mut().unwrap();
+        assert!(app.load(example("albarda-custom-m"), None, "opened", true));
+        app.open_command("export_bodies");
+    }
+    settle(&mut h);
+    assert_eq!(h.query_all_by_label(note).count(), 0, "complete mesh must show no warning");
+    h.get_by_role_and_label(Role::Button, obj_button);
+
+    // The double case: a current build whose STEP report omits the same thing
+    // adds no second warning — the revision row's hint is deduplicated away.
+    drilled(h.state_mut().as_mut().unwrap());
+    settle(&mut h);
+    {
+        let app = h.state_mut().as_mut().unwrap();
+        app.form_action("genera.generate");
+        genera::wait(app);
+    }
+    settle(&mut h);
+    warning_above_button(&h, note);
+    {
+        let app = h.state_mut().as_mut().unwrap();
+        let form = app.form().unwrap();
+        assert!(form.field("genera.revisionRow").unwrap().hint.is_none(), "deduplicated revision hint");
+    }
+    // A stale build's different omission still shows, once, on its revision row.
+    {
+        let app = h.state_mut().as_mut().unwrap();
+        app.commit(example("albarda-custom-m"), "edit", "");
+        app.open_command("export_bodies");
+    }
+    settle(&mut h);
+    assert_eq!(h.query_all_by_label(note).count(), 0, "the current mesh is complete now");
+    assert_eq!(h.query_all_by_label(stale_note).count(), 1, "the stale STEP omission still shows");
+}
+
 #[test]
 fn mass_report_and_bom_use_assembly_mass_properties_and_p4_writer() {
     for name in ["gravel-mass", "albarda-custom-m"] {
