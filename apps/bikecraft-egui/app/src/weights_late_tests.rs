@@ -162,7 +162,7 @@ fn retry_on_the_same_panel_brings_the_material_rows_back() {
 fn late_material_rows_do_not_move_the_row_in_view() {
     use egui_kittest::{kittest::Queryable as _, Harness};
     // At the top of a phone, and on the front table of a low one (keyboard open).
-    for (height, scroll) in [(844.0, 0.0), (540.0, -300.0)] {
+    for (height, scroll) in [(844.0, 0.0), (540.0, -340.0)] {
         MODULE.set(Status::Ready);
         TEXTS.set(Status::Loading);
         let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
@@ -272,4 +272,49 @@ fn a_pick_on_a_rear_row_outlives_the_rows_going_away() {
         let others = form(&h).fields.iter().filter(|f| f.key != key).filter_map(|f| f.hint.clone()).filter(|h| h.starts_with(recalc)).count();
         assert!(others <= 1, "only the chosen row (and the sum) waits: {others}");
     }
+}
+
+/// A front picker in focus stays where it is while the rows are waited for, fail,
+/// are retried and arrive; the warning about plain tubes is there all along.
+#[test]
+fn a_front_picker_in_focus_does_not_move_when_the_texts_arrive() {
+    use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
+    // Full phone height: on a low one the picker sits at the end of the list, and
+    // moves when the Retry button under it goes away.
+    for (member, height) in [("down_tube", 844.0), ("seat_tube", 844.0)] {
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Loading);
+        let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
+            |ui, a: &mut Option<BikeCraftApp>| {
+                a.get_or_insert_with(|| {
+                    let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                    let mut fresh = app();
+                    assert!(a.load(fresh.doc_mut().document.clone(), None, "opened", true));
+                    a.open_command("material");
+                    a
+                })
+                .ui(ui)
+            },
+            None,
+        );
+        let steps = |h: &mut Harness<'_, Option<BikeCraftApp>>| (0..8).for_each(|_| h.step());
+        steps(&mut h);
+        let label = h.state().as_ref().unwrap().form().unwrap().field(&format!("mat.{member}")).unwrap().label.clone();
+        let picker = |h: &Harness<'_, Option<BikeCraftApp>>| {
+            h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(label.as_str())).map(|n| n.rect())
+        };
+        h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(label.as_str())).unwrap().focus();
+        steps(&mut h);
+        let warned = |h: &Harness<'_, Option<BikeCraftApp>>| {
+            h.query_all_by_label(Lang::It.t("tube.front_replaces")).next().is_some()
+        };
+        let before = picker(&h).unwrap();
+        for status in [Status::Failed, Status::Loading, Status::Ready] {
+            TEXTS.set(status);
+            steps(&mut h);
+            assert_eq!(picker(&h), Some(before), "{member} {height} {status:?}: the picker moved");
+            assert!(warned(&h), "{member} {height}");
+        }
+    }
+    TEXTS.set(Status::Ready);
 }

@@ -804,5 +804,13 @@
     "es": "Para ver otros tubos, elige otro proveedor.",
     "fr": "Pour voir d’autres tubes, choisissez un autre fournisseur.",
     "pt": "Para ver outros tubos, escolha outro fornecedor."
+  },
+  "tube.front_replaces": {
+    "it": "Scegliere il materiale di un tubo anteriore sostituisce il tubo del catalogo con uno liscio: il telaio può spostarsi.",
+    "en": "Choosing a material for a front tube replaces its catalogue tube with a plain one: the frame can move.",
+    "de": "Ein Material für ein vorderes Rohr ersetzt das Katalogrohr durch ein glattes: Der Rahmen kann sich verschieben.",
+    "es": "Elegir el material de un tubo delantero sustituye el tubo del catálogo por uno liso: el cuadro puede moverse.",
+    "fr": "Choisir le matériau d’un tube avant remplace le tube du catalogue par un tube lisse : le cadre peut bouger.",
+    "pt": "Escolher o material de um tubo dianteiro substitui o tubo do catálogo por um liso: o quadro pode mover-se."
   }
 }

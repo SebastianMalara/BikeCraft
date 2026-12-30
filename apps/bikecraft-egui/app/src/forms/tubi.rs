@@ -1712,6 +1712,13 @@ fn material(c: &Ctx) -> Form {
         let density = resolved["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![label, mat, density, mass_text(mass)]);
     }
+    // Until a material can be kept without one, choosing it gives a catalogue
+    // front tube a profile of its own. Said from the first frame, with the startup
+    // texts, so that nothing under it moves when the rows arrive.
+    let catalogue = |f: &Field| f.key.strip_prefix("mat.").is_some_and(|member| !overrides[member].is_object());
+    if let Some(first) = f.fields.iter_mut().find(|f| catalogue(f)) {
+        first.hint = Some(c.t("tube.front_replaces"));
+    }
     super::member_mass_door::panel_rows(c, &mut f);
     // Fitted extra tubes carry their own material (steel, aluminium or titanium).
     let extra = c.geometry()["topology"]["extra_tubes"].as_array().cloned().unwrap_or_default();

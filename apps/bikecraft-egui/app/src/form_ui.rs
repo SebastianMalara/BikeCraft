@@ -3082,7 +3082,12 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     if let Some(reason) = lock_reason {
                         ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
                     }
-                    if focus_retry && f.key == "parts.retry" {
+                    // Not from a tube picker in use: it would scroll the list from under it.
+                    let picking = || ui.memory(|m| m.focused()).is_some_and(|id| {
+                        let pickers = form.fields.iter().filter(|f| f.key.starts_with("mat."));
+                        pickers.into_iter().any(|f| frame_input_id(ui, opened, f) == id)
+                    });
+                    if focus_retry && f.key == "parts.retry" && !picking() {
                         button.request_focus();
                     }
                     if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {

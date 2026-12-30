@@ -169,15 +169,6 @@ pub(in crate::forms) fn panel(c: &Ctx, report: &Value, form: &mut Form) {
     };
     let sum = if row("steering_column").is_some() { "diagram.mass.subtotal_column" } else { "diagram.mass.subtotal" };
     form.push(Field::new("mm.subtotal", lang.t(sum), Kind::Info, total).hint(left));
-    // Until a material can be kept without one, choosing it gives a catalogue
-    // front tube a profile of its own: say so on the first such picker.
-    let own = &c.scene()["effective_geometry"]["tube_overrides"];
-    let catalogue = |f: &Field| f.key.strip_prefix("mat.").is_some_and(|member| !own[member].is_object());
-    if form.fields.iter().any(catalogue) {
-        if let Some(first) = form.fields.iter_mut().find(|f| f.key.starts_with("mat.")) {
-            first.hint = Some(lang.t("diagram.mass.front_replaces").to_owned());
-        }
-    }
 }
 
 /// Split a pair into its sides, or drop a row's choice: neither edits the project.
