@@ -793,7 +793,9 @@ fn on_a_phone_the_focused_tube_is_seen_with_its_picker_and_reading() {
                 // A keyboard leaves no room for both: the picker and reading come first.
                 // The fields end where the footer's line above Apply begins.
                 let foot = h.query_all_by_label(lang.t("refusal.editToApply")).map(|n| n.rect().min.y).fold(apply.min.y, f32::min);
-                if height > 600.0 && low > foot + 0.5 || low > apply.min.y + 0.5 && height > 600.0 {
+                // With a keyboard open the longest reading scrolls; the picker never goes under Apply.
+                let low = if height > 600.0 { low } else { picker.max.y };
+                if low > foot + 0.5 || low > apply.min.y + 0.5 {
                     failures.push(format!("{at}: reading or picker cut at the bottom ({low} > {foot})"));
                 }
                 if key.starts_with("mm.") {
