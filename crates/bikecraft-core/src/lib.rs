@@ -27,7 +27,7 @@ mod crank_sweep;
 pub mod documents;
 pub mod drive_config;
 mod drivetrain;
-pub use drivetrain::{BELT_PITCH_MM, CHAINRING_BOLTS, CHAIN_PITCH_MM, EXTRA_PAIRS};
+pub use drivetrain::{BELT_PITCH_MM, CHAINRING_BOLTS, CHAIN_PITCH_MM, DRIVE_CHECK_KEYS, EXTRA_PAIRS};
 mod drivetrain_lab;
 pub mod dropout_plate;
 mod family_names;

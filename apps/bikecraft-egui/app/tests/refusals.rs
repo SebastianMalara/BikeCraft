@@ -805,3 +805,404 @@ fn a_refused_box_put_back_leaves_no_refusal() {
     assert!(refused > 500, "{refused}");
     assert!(stuck.is_empty(), "{}: {stuck:#?}", stuck.len());
 }
+
+#[test]
+fn short_tube_stock_refusal_uses_localized_stock_message() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+
+    for lang in [Lang::En, Lang::It, Lang::De] {
+        let mut a = app(lang, ALBARDA);
+        // Create nontrivial history with both undo and redo available.
+        let step1 = a.engine.set_fields(&a.doc().document, &a.doc().drawing.scene, &[("reach", serde_json::json!(384.0))], false).unwrap();
+        a.commit(step1, "edit", "reach 1");
+        let step2 = a.engine.set_fields(&a.doc().document, &a.doc().drawing.scene, &[("reach", serde_json::json!(386.0))], false).unwrap();
+        a.commit(step2, "edit", "reach 2");
+        a.go_to(1);
+        assert!(a.doc().history.can_undo() && a.doc().history.can_redo(), "{lang:?}: nontrivial history");
+
+        let before = bikecraft_host::project::save(&a.doc().document);
+        let steps = a.doc().history.steps().len();
+        let current = a.doc().history.current();
+        let revision = a.doc().history.revision().to_owned();
+        let can_undo = a.doc().history.can_undo();
+        let can_redo = a.doc().history.can_redo();
+        a.open_command("longtail");
+        let draft_before = a.panel().unwrap().draft.clone();
+        a.form_action("apply_project");
+
+        let panel = a.panel().expect("panel stays open on refusal");
+        let error = panel.error.clone().expect("longtail apply refuses short stock");
+        assert_eq!(bikecraft_host::project::save(&a.doc().document), before, "{lang:?}: document");
+        assert_eq!(a.doc().history.steps().len(), steps, "{lang:?}: history len");
+        assert_eq!(a.doc().history.current(), current, "{lang:?}: history cursor");
+        assert_eq!(a.doc().history.revision(), revision, "{lang:?}: history revision");
+        assert_eq!(a.doc().history.can_undo(), can_undo, "{lang:?}: can_undo");
+        assert_eq!(a.doc().history.can_redo(), can_redo, "{lang:?}: can_redo");
+        assert_eq!(panel.draft, draft_before, "{lang:?}: draft");
+
+        let expected = match lang {
+            Lang::En => "The tube ZONA12750 (Down tube) is too short. Stock is 750 mm. You need at least 762.3 mm including trim. To see other tubes, open Tubes › Tube catalog and choose another supplier.".to_owned(),
+            Lang::It => "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura. Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore.".to_owned(),
+            Lang::De => "Das Rohr ZONA12750 (Unterrohr) ist zu kurz. Verfügbar sind 750 mm. Du brauchst mindestens 762,3 mm einschließlich Beschnitt. Weitere Rohre findest du unter Rohre › Rohrkatalog bei einem anderen Hersteller.".to_owned(),
+            _ => unreachable!(),
+        };
+        assert_eq!(error, expected, "{lang:?}: actual refusal = {error:?}");
+    }
+
+    // Inside Tube catalog, the refusal names the tube of the draft being applied, not the saved doc.
+    let mut a = app(Lang::It, ALBARDA);
+    a.open_command("tube_catalog");
+    let form = a.form().unwrap();
+    let idx = form.fields.iter().position(|f| f.key == "down_tube").unwrap();
+    let mut draft = a.panel().unwrap().draft.clone();
+    // Pick a real shorter catalog tube from the app's loaded catalog (515 mm vs Albarda down tube).
+    let short_code = "MTV317E104".to_string();
+    draft[idx] = short_code.clone();
+    a.panel_mut().unwrap().draft = draft;
+    assert!(!a.apply_panel(), "shorter draft tube should be refused");
+    let panel = a.panel().unwrap();
+    let err = panel.error.clone().expect("catalog refusal");
+    assert!(err.contains(&short_code) && !err.contains("ZONA12750"), "draft tube expected: {err}");
+    assert!(err.ends_with("Per vedere altri tubi, cambia fornitore."), "{err}");
+    assert_eq!(panel.error_field, None, "stock_short must not mark a catalogue box");
+    assert_eq!(panel.focus, Some(idx), "keyboard focus stays on the edited catalogue box");
+
+    // Two catalogue boxes edited: top_tube fits, down_tube is too short -> mark no box.
+    let mut a = app(Lang::It, ALBARDA);
+    a.open_command("tube_catalog");
+    let form = a.form().unwrap();
+    let top_idx = form.fields.iter().position(|f| f.key == "top_tube").unwrap();
+    let down_idx = form.fields.iter().position(|f| f.key == "down_tube").unwrap();
+    let mut draft = a.panel().unwrap().draft.clone();
+    draft[top_idx] = "ZONA12670".to_string();
+    draft[down_idx] = short_code.clone();
+    a.panel_mut().unwrap().draft = draft;
+    assert!(!a.apply_panel(), "shorter down tube with valid top tube edit should be refused");
+    let panel = a.panel().unwrap();
+    let err = panel.error.clone().expect("two-box catalog refusal");
+    assert!(err.contains(&short_code), "short down tube expected: {err}");
+    assert_eq!(panel.error_field, None, "stock_short must not blame the fitting top_tube box");
+    assert!(panel.focus.is_some(), "keyboard focus stays on an edited box");
+
+    // Geometry edit (primary panel) pushing down tube past ZONA12750 stock length -> mark no box.
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["reach"] = serde_json::json!(450.0);
+    geo["stack"] = serde_json::json!(650.0);
+    geo["head_angle"] = serde_json::json!(68.0);
+    geo["chainstay"] = serde_json::json!(650.0);
+    geo["bb_drop"] = serde_json::json!(45.0);
+    geo["fork_length"] = serde_json::json!(440.0);
+    geo["fork_offset"] = serde_json::json!(45.0);
+    geo["front_bsd"] = serde_json::json!(559.0);
+    geo["front_tire_height"] = serde_json::json!(50.0);
+    geo["rear_bsd"] = serde_json::json!(406.0);
+    geo["rear_tire_height"] = serde_json::json!(50.0);
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    assert!(a.load(bikecraft_core::documents::load_document(&geo).unwrap(), None, "opened", true));
+    a.reference_frame = true;
+    a.open_command("primary");
+    let reach_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "reach").expect("primary reach field");
+    a.panel_mut().unwrap().draft[reach_idx] = "480".to_string();
+    assert!(!a.apply_panel(), "geometry edit exceeding stock should be refused");
+    let panel = a.panel().unwrap();
+    let err = panel.error.clone().expect("primary geometry refusal");
+    assert!(err.contains("ZONA12750"), "stock_short expected on geometry edit: {err}");
+    assert_eq!(panel.error_field, None, "stock_short must not mark the reach box");
+    assert_eq!(panel.focus, Some(reach_idx), "keyboard focus stays on the edited reach box");
+
+    // Structured refusal control stays unchanged through the same Longtail apply action.
+    let mut locked_doc: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    locked_doc = bikecraft_core::documents::load_document(&locked_doc).unwrap();
+    locked_doc["constraints"]["frame_locked"] = serde_json::json!(true);
+    let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    assert!(a.load(locked_doc, None, "opened", true));
+    a.open_command("longtail");
+    a.form_action("apply_project");
+    assert_eq!(a.panel().unwrap().error.as_deref(), Some(Lang::It.t("extraTube.locked")));
+}
+
+#[test]
+fn opening_short_tube_file_shows_diagnosis_only_even_with_active_frame_or_catalog_panel() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut bad: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    bad["reach"] = serde_json::json!(480.0);
+    bad["stack"] = serde_json::json!(650.0);
+    bad["head_angle"] = serde_json::json!(68.0);
+    bad["chainstay"] = serde_json::json!(650.0);
+    bad["bb_drop"] = serde_json::json!(45.0);
+    bad["fork_length"] = serde_json::json!(440.0);
+    bad["fork_offset"] = serde_json::json!(45.0);
+    bad["front_bsd"] = serde_json::json!(559.0);
+    bad["front_tire_height"] = serde_json::json!(50.0);
+    bad["rear_bsd"] = serde_json::json!(406.0);
+    bad["rear_tire_height"] = serde_json::json!(50.0);
+    let bad_doc = bikecraft_core::documents::load_document(&bad).unwrap();
+
+    for with_catalog in [false, true] {
+        let mut a = app(Lang::It, ALBARDA);
+        if with_catalog {
+            a.open_command("tube_catalog");
+        }
+        a.toasts.clear();
+        assert!(!a.load(bad_doc.clone(), None, "opened", true), "short-stock file B must fail to open");
+        let toast = a.toasts.last().expect("toast for refused open").text.clone();
+        assert_eq!(
+            toast,
+            "Il tubo ZONA12750 (Obliquo) è troppo corto. Hai 750 mm, ne servono almeno 762,3 mm con la rifilatura.",
+            "with_catalog={with_catalog}: {toast}"
+        );
+    }
+
+    // Active frame edit still keeps its recovery advice.
+    let mut a = app(Lang::It, ALBARDA);
+    a.open_command("longtail");
+    a.form_action("apply_project");
+    let err = a.panel().unwrap().error.clone().expect("active frame refusal");
+    assert!(err.ends_with("Per vedere altri tubi, apri Tubi › Catalogo tubi e cambia fornitore."), "{err}");
+}
+
+#[test]
+fn stock_short_pair_never_prints_equal_or_non_finite_values() {
+    use bikecraft_core::Refusal;
+    use bikecraft_host::HostError;
+
+    let err_for = |avail: f64, req: f64| HostError {
+        key: "geometry_error".into(),
+        message: "Tube stock is too short for this cut".into(),
+        refusal: Some(Box::new(Refusal {
+            rule: "stock_short",
+            names: ["down_tube", "", ""],
+            nums: [Some(avail), Some(req)],
+            words: Some(Box::new(["ZONA12750".into(), "".into()])),
+            unit: "mm",
+            whole: false,
+            sprocket: None,
+        })),
+    };
+
+    let it = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, ..Settings::default() }, false);
+    let en = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+
+    // Sub-resolution shortfall (core rejects 1e-8 mm): must fall back instead of printing "750 mm" twice.
+    assert_eq!(it.host_error(&err_for(749.99999997, 750.0)), Lang::It.t("tube.stockError"));
+    assert_eq!(en.host_error(&err_for(749.99999997, 750.0)), "Tube stock is too short for this cut");
+
+    // Overflow during decimal scaling: must fall back instead of printing inf/NaN or equal numbers.
+    assert_eq!(it.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), Lang::It.t("tube.stockError"));
+    assert_eq!(en.host_error(&err_for(f64::MAX * 0.5, f64::MAX)), "Tube stock is too short for this cut");
+
+    // French and Portuguese trim suffixes name the initial trim explicitly, and all 6 languages lead with article + tube + stock code + (place).
+    assert!(Lang::Fr.t("tube.stockShort.withTrim").ends_with("en comptant la recoupe initiale."));
+    assert!(Lang::Pt.t("tube.stockShort.withTrim").ends_with("incluindo o corte inicial."));
+    for (lang, prefix) in [
+        (Lang::En, "The tube {stock} ({tube}) is too short."),
+        (Lang::It, "Il tubo {stock} ({tube}) è troppo corto."),
+        (Lang::De, "Das Rohr {stock} ({tube}) ist zu kurz."),
+        (Lang::Es, "El tubo {stock} ({tube}) es demasiado corto."),
+        (Lang::Fr, "Le tube {stock} ({tube}) est trop court."),
+        (Lang::Pt, "O tubo {stock} ({tube}) é demasiado curto."),
+    ] {
+        assert!(lang.t("tube.stockShort.withTrim").starts_with(prefix), "{lang:?} withTrim: {}", lang.t("tube.stockShort.withTrim"));
+        assert!(lang.t("tube.stockShort.noTrim").starts_with(prefix), "{lang:?} noTrim: {}", lang.t("tube.stockShort.noTrim"));
+    }
+    // Refusal endings are natural sentences with no spliced capitalized field name.
+    for (lang, change, open) in [
+        (Lang::It, "Per vedere altri tubi, cambia fornitore.", "e cambia fornitore."),
+        (Lang::En, "To see other tubes, choose another supplier.", "and choose another supplier."),
+        (Lang::De, "Weitere Rohre findest du bei einem anderen Hersteller.", "bei einem anderen Hersteller."),
+        (Lang::Es, "Para ver otros tubos, elige otro proveedor.", "y elige otro proveedor."),
+        (Lang::Fr, "Pour voir d’autres tubes, choisissez un autre fournisseur.", "et choisissez un autre fournisseur."),
+        (Lang::Pt, "Para ver outros tubos, escolha outro fornecedor.", "e escolha outro fornecedor."),
+    ] {
+        assert_eq!(lang.t("tube.stockShort.changeSupplier"), change, "{lang:?}");
+        assert!(lang.t("tube.stockShort.openCatalog").ends_with(open), "{lang:?}: {}", lang.t("tube.stockShort.openCatalog"));
+        assert!(!lang.t("tube.stockShort.openCatalog").contains("{supplier}"), "{lang:?}");
+        assert!(!lang.t("tube.stockShort.changeSupplier").contains("{supplier}"), "{lang:?}");
+    }
+}
+
+#[test]
+fn stock_short_keeps_focused_second_input_and_clears_prior_mark() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["reach"] = serde_json::json!(450.0);
+    geo["stack"] = serde_json::json!(650.0);
+    geo["head_angle"] = serde_json::json!(68.0);
+    geo["chainstay"] = serde_json::json!(650.0);
+    geo["bb_drop"] = serde_json::json!(45.0);
+    geo["fork_length"] = serde_json::json!(440.0);
+    geo["fork_offset"] = serde_json::json!(45.0);
+    geo["front_bsd"] = serde_json::json!(559.0);
+    geo["front_tire_height"] = serde_json::json!(50.0);
+    geo["rear_bsd"] = serde_json::json!(406.0);
+    geo["rear_tire_height"] = serde_json::json!(50.0);
+    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
+
+    let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, state: &mut Option<BikeCraftApp>| {
+            let a = state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false));
+            a.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(doc, None, "opened", true));
+        a.reference_frame = true;
+        a.open_command("primary");
+    }
+    for _ in 0..4 {
+        h.step();
+    }
+
+    // 1. Trigger a prior marked refusal on box A (reach, index 0).
+    let reach_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "reach").unwrap();
+    let stack_idx = bikecraft_egui::app::PRIMARY.iter().position(|f| f.key == "stack").unwrap();
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[reach_idx] = "abc".to_owned();
+        assert!(!a.apply_panel());
+        assert_eq!(a.panel().unwrap().error_field, Some(reach_idx), "prior ordinary refusal marks reach");
+    }
+    for _ in 0..2 {
+        h.step();
+    }
+
+    // 2. Edit box A (valid), then focus and edit box B (pushes down tube over 750 mm), apply from keyboard in B.
+    let stack_id = egui::Id::NULL.with(("primary-field", "stack"));
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[reach_idx] = "460".to_owned();
+        a.panel_mut().unwrap().draft[stack_idx] = "700".to_owned();
+    }
+    h.ctx.memory_mut(|m| m.request_focus(stack_id));
+    for _ in 0..3 {
+        h.step();
+    }
+    assert!(h.ctx.memory(|m| m.has_focus(stack_id)), "stack input holds keyboard focus before Enter");
+    h.key_press(egui::Key::Enter);
+    for _ in 0..4 {
+        h.step();
+    }
+    let reach_id = egui::Id::NULL.with(("primary-field", "reach"));
+    {
+        let a = h.state().as_ref().unwrap();
+        let panel = a.panel().expect("panel stays open");
+        let err = panel.error.as_deref().expect("stock_short refusal");
+        assert!(err.contains("ZONA12750"), "expected stock_short refusal: {err}");
+        assert_eq!(panel.error_field, None, "prior mark on reach must be cleared by stock_short");
+        assert_eq!(panel.draft[stack_idx], "700", "stack typed text preserved");
+        assert_eq!(panel.draft[reach_idx], "460", "reach typed text preserved");
+    }
+    assert!(h.ctx.memory(|m| m.has_focus(stack_id)), "stack keeps real keyboard focus after stock_short");
+    assert!(!h.ctx.memory(|m| m.has_focus(reach_id)), "reach must not steal focus after stock_short");
+
+    // 3. A later ordinary refusal marks its own box again.
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[reach_idx] = "abc".to_owned();
+        assert!(!a.apply_panel());
+        assert_eq!(a.panel().unwrap().error_field, Some(reach_idx), "later ordinary refusal restores mark on reach");
+    }
+}
+
+#[test]
+fn generic_form_enter_in_second_input_keeps_focus() {
+    use egui_kittest::kittest::Queryable;
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
+
+    let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_ui_state(
+        |ui, state: &mut Option<BikeCraftApp>| {
+            let a = state.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, ..Settings::default() }, false));
+            a.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    let (len_idx, off_idx) = {
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("fork");
+        let f = a.form().unwrap();
+        (
+            f.fields.iter().position(|f| f.key == "fork_length").unwrap(),
+            f.fields.iter().position(|f| f.key == "fork_offset").unwrap(),
+        )
+    };
+    for _ in 0..4 {
+        h.step();
+    }
+    // Edit length (first input) and offset (second input), submit from keyboard Enter in offset.
+    // Note: no ordinary form_panel Kind::Number field lengthens top_tube/down_tube directly (primary_form,
+    // tube_catalog button, and longtail apply_project cover real stock_short refusals).
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.panel_mut().unwrap().draft[len_idx] = "430".to_owned();
+        a.panel_mut().unwrap().draft[off_idx] = "140".to_owned();
+    }
+    let off_label = {
+        let a = h.state().as_ref().unwrap();
+        a.form().unwrap().fields[off_idx].label.clone()
+    };
+    let len_label = {
+        let a = h.state().as_ref().unwrap();
+        a.form().unwrap().fields[len_idx].label.clone()
+    };
+    h.get_by_label(&off_label).focus();
+    for _ in 0..2 {
+        h.step();
+    }
+    h.key_press(egui::Key::Enter);
+    for _ in 0..4 {
+        h.step();
+    }
+    let a = h.state().as_ref().unwrap();
+    let panel = a.panel().expect("fork panel open");
+    assert_eq!(panel.error_field, Some(off_idx), "range refusal marks offset");
+    assert_eq!(panel.draft[len_idx], "430");
+    assert_eq!(panel.draft[off_idx], "140");
+    assert!(h.get_by_label(&off_label).is_focused(), "submitting second generic input keeps keyboard focus");
+    assert!(!h.get_by_label(&len_label).is_focused(), "first dirty input must not steal focus");
+}
+
+#[test]
+fn button_and_press_sink_stock_short_use_first_edited_or_nothing() {
+    const ALBARDA: &str = include_str!("../../../../examples/albarda-m.json");
+    let mut geo: serde_json::Value = serde_json::from_str(ALBARDA).unwrap();
+    geo["down_tube"] = serde_json::json!({"code": "ZONA12750", "trim_start": 10.0, "reverse": false});
+    let doc = bikecraft_core::documents::load_document(&geo).unwrap();
+
+    // Button submission (no submitting input) with typed edits focuses first edited.
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc.clone(), None, "opened", true));
+    app.open_command("tube_catalog");
+    let dt_idx = app.form().unwrap().fields.iter().position(|f| f.key == "down_tube").unwrap();
+    app.panel_mut().unwrap().draft[dt_idx] = "ZONL11560".to_owned();
+    assert!(!app.apply_panel());
+    assert_eq!(app.panel().unwrap().error_field, None);
+    assert_eq!(app.panel().unwrap().focus, Some(dt_idx));
+
+    // Longtail material Apply (press sink, set_panel_error): with no edits focus stays None.
+    assert!(app.load(doc.clone(), None, "opened", true));
+    app.open_command("longtail");
+    app.form_action("apply_project");
+    let err = app.panel().unwrap().error.as_deref().expect("longtail stock_short");
+    assert!(err.contains("ZONA12750"), "{err}");
+    assert_eq!(app.panel().unwrap().error_field, None);
+    assert_eq!(app.panel().unwrap().focus, None, "no edits means no forced focus");
+
+    // Longtail material Apply with a typed edit focuses the first edited input.
+    assert!(app.load(doc, None, "opened", true));
+    app.open_command("longtail");
+    let first_num = app.form().unwrap().fields.iter().position(|f| matches!(f.kind, bikecraft_egui::forms::Kind::Number { .. })).unwrap();
+    let old = app.panel().unwrap().draft[first_num].clone();
+    app.panel_mut().unwrap().draft[first_num] = if old == "450" { "451".into() } else { "450".into() };
+    app.form_action("apply_project");
+    let err = app.panel().unwrap().error.as_deref().expect("longtail stock_short");
+    assert!(err.contains("ZONA12750"), "{err}");
+    assert_eq!(app.panel().unwrap().error_field, None);
+    assert_eq!(app.panel().unwrap().focus, Some(first_num), "press sink uses first edited input");
+}

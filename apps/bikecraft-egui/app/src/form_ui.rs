@@ -1403,6 +1403,7 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     // A letter's click asks for its field. The request lasts until that row is in view (a row
     // scrolled out cannot take focus yet), and ends when another field took the focus meanwhile.
     let focused = PRIMARY.iter().position(|f| ui.memory(|m| m.has_focus(field_id(f.key))));
+    let opened = app.panel().map(|p| p.opened).unwrap_or_default();
     let before_id = Id::NULL.with("primary-focus");
     let before = ui.data(|d| d.get_temp::<usize>(before_id)).unwrap_or_default().checked_sub(1);
     ui.data_mut(|d| d.insert_temp(before_id, focused.map_or(0, |f| f + 1)));
@@ -1456,7 +1457,14 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         focus_next_frame(app, ui, i);
     }
     if commit {
+        let key = Id::NULL.with(("panel-submitted", opened));
+        if let Some(i) = focused {
+            ui.data_mut(|d| d.insert_temp(key, i));
+        } else {
+            ui.data_mut(|d| d.remove_temp::<usize>(key));
+        }
         app.apply_panel();
+        ui.data_mut(|d| d.remove_temp::<usize>(key));
     }
     widgets::section(ui, lang.t("results"));
     let drawing = &app.doc().drawing;
@@ -1513,7 +1521,7 @@ enum FormEvent {
     Select(String, String),
     Instant(String, String),
     Action(String),
-    Apply,
+    Apply(Option<usize>),
     Preview,
     SpecialFlush,
 }
@@ -2598,7 +2606,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         if app.panel().is_some_and(|p| crate::forms::tubi::plan::family(p.cmd).is_some()) {
                             events.push(FormEvent::Preview);
                         } else {
-                            events.push(FormEvent::Apply);
+                            // Capture the submitting input at Enter (out.focused was read before TextEdit lost focus).
+                            events.push(FormEvent::Apply(out.focused.then_some(i)));
                         }
                     }
                     ui.add_space(ROW_STEP - size::ROW_HEIGHT);
@@ -2664,6 +2673,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     let mut chosen = text.clone();
                     // Beside its label on a phone, the drive mode would break inside a word.
                     let stacked_model = form.diagram == Some("chain")
+                        || wide && matches!(f.key.as_str(), "top_tube" | "down_tube")
                         || wide && options.len() > LONG_CHOICE && form.diagram.is_some_and(|id| id.starts_with("derailleur_"));
                     let mut show_combo = |ui: &mut Ui, label: Id| {
                         // The chosen text wraps in the box; the list is as wide as its longest option.
@@ -3016,7 +3026,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     };
                     if widgets::wide_button(ui, lang.t(key), true).clicked() {
                         *text = units.show(stop).to_string();
-                        events.push(FormEvent::Apply);
+                        events.push(FormEvent::Apply(None));
                     }
                 }
             }
@@ -3180,15 +3190,31 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                     panel.special_flush = true;
                 }
             }
-            FormEvent::Apply if app.panel().is_some_and(|p| p.cmd == "special") => {}
-            FormEvent::Apply if !app.pending_repair && app.panel().is_some_and(|p| p.cmd == "add_tube") => {
+            FormEvent::Apply(_) if app.panel().is_some_and(|p| p.cmd == "special") => {}
+            FormEvent::Apply(from) if !app.pending_repair && app.panel().is_some_and(|p| p.cmd == "add_tube") => {
+                let key = Id::NULL.with(("panel-submitted", opened));
+                if let Some(i) = from {
+                    ui.data_mut(|d| d.insert_temp(key, i));
+                } else {
+                    ui.data_mut(|d| d.remove_temp::<usize>(key));
+                }
                 if app.apply_panel() {
                     crate::workspace::close_add_tube(app, ui.ctx());
                 }
+                ui.data_mut(|d| d.remove_temp::<usize>(key));
             }
             // Behind the colour wait modal no form event may commit (post-check MUST 03).
-            FormEvent::Apply if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
-            FormEvent::Apply => apply_form_panel(app, Some(form)),
+            FormEvent::Apply(_) if crate::forms::diagram::colour_wait_active(app, ui.ctx(), opened) => {}
+            FormEvent::Apply(from) => {
+                let key = Id::NULL.with(("panel-submitted", opened));
+                if let Some(i) = from {
+                    ui.data_mut(|d| d.insert_temp(key, i));
+                } else {
+                    ui.data_mut(|d| d.remove_temp::<usize>(key));
+                }
+                apply_form_panel(app, Some(form));
+                ui.data_mut(|d| d.remove_temp::<usize>(key));
+            }
         }
     }
 }
@@ -3411,6 +3437,9 @@ fn form_table(
                 table_row(ui, if stacked_cold { n } else { n + 1 }, pick.map(|p| p == Some(n)));
                 for (i, text) in row.iter().enumerate() {
                     let s = bind_nbsp(is_check, text, &mut nb);
+                    if stacked_cold && i > 0 && s.is_empty() {
+                        continue;
+                    }
                     buf.clear();
                     let start = if stacked_cold {
                         buf.push_str(columns.get(i).map_or("", String::as_str));

@@ -610,6 +610,7 @@ fn resolve_gates(
     base["pitch_mm"] = json!(pitch);
     base["candidate_basis"] = json!("gates_catalog");
     base["candidates"] = json!(candidates);
+    super::assert_drive_check_keys(&checks);
     base["gates"] =
         json!({"product_line":line,"belt_line":belt_line,"sprockets":selected,"checks":checks});
     base

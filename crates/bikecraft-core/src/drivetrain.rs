@@ -13,6 +13,72 @@ pub use drive_sizing::{BELT_PITCH_MM, EXTRA_PAIRS};
 pub const CHAINRING_BOLTS: (u32, u32) = (2, 8);
 /// Accepted chain pitch, both ends excluded.
 pub const CHAIN_PITCH_MM: (f64, f64) = (5., 30.);
+/// Every check key emitted by catalogue, drive-system and Gates reports.
+pub const DRIVE_CHECK_KEYS: [&str; 49] = [
+    // Old 17 (Studio `driveWizard.*` labels)
+    "rear_speeds",
+    "crankset_rear_speeds",
+    "front_speeds",
+    "largest_ring",
+    "largest_cog",
+    "smallest_cog",
+    "capacity",
+    "front_difference",
+    "chainline",
+    "mount",
+    "clamp_diameter",
+    "shift_ecosystem",
+    "chain_speeds",
+    "cassette_chain",
+    "crankset_chain",
+    "front_derailleur_chain",
+    "rear_derailleur_chain",
+    // New 32 (shell `driveCheck.*` labels)
+    "external_sprockets",
+    "primary_ratio",
+    "gearbox_mount",
+    "gearbox_clearance",
+    "rear_old",
+    "rear_dropout",
+    "rear_axle",
+    "rear_axle_diameter",
+    "rear_torque_reaction",
+    "drive_line",
+    "axle_interface",
+    "cassette_pairing",
+    "front_chainring_min",
+    "cassette_range_and_ebike",
+    "motor_torque",
+    "ebike_application",
+    "brake_and_torque_support",
+    "shell_standard",
+    "shell_width",
+    "shell_bore",
+    "chamfer_diameter",
+    "mount_mode",
+    "torque_reaction",
+    "chainring_interface",
+    "belt",
+    "front_sprocket",
+    "rear_sprocket",
+    "frame_opening",
+    "beltline",
+    "application",
+    "tensioner",
+    "center_distance_and_travel",
+];
+#[cfg(debug_assertions)]
+pub(super) fn assert_drive_check_keys(checks: &serde_json::Map<String, Value>) {
+    for key in checks.keys() {
+        debug_assert!(
+            DRIVE_CHECK_KEYS.contains(&key.as_str()),
+            "unlisted drivetrain check key: {key}"
+        );
+    }
+}
+#[cfg(not(debug_assertions))]
+#[inline]
+pub(super) fn assert_drive_check_keys(_checks: &serde_json::Map<String, Value>) {}
 #[path = "drivetrain_catalog.rs"]
 pub(crate) mod drivetrain_catalog;
 #[path = "front_derailleur.rs"]
@@ -1366,6 +1432,7 @@ pub(crate) fn resolve(
             _ => Default::default(),
         };
         if !checks.is_empty() {
+            assert_drive_check_keys(&checks);
             entry["status"] = json!(summarize_checks(&checks));
             entry["checks"] = json!(checks);
         }
@@ -1407,4 +1474,242 @@ pub(crate) fn resolve(
         result["pedal_fit"] = fit;
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod check_key_tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    fn resources() -> Resources {
+        let catalog: Value =
+            serde_json::from_str(include_str!("../../../src/bikecraft/data/catalog.json")).unwrap();
+        Resources::from_catalog(&catalog).unwrap()
+    }
+
+    fn base_doc() -> Value {
+        serde_json::from_str(include_str!("../../../examples/gravel-drivetrain.json")).unwrap()
+    }
+
+    fn keys_of(checks: &Value) -> BTreeSet<String> {
+        checks
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, _)| k.clone())
+            .collect()
+    }
+
+    #[test]
+    fn focused_fixtures_emit_expected_drive_check_keys_and_record_gaps() {
+        let res = resources();
+        let mut seen = BTreeSet::new();
+
+        // 1. Derailleur drivetrain with crankset, cassette, chain and both derailleurs.
+        let mut doc = base_doc();
+        doc["component_presets"]["crankset"] = json!({"id": "shimano-fc-rx820-2"});
+        doc["component_presets"]["cassette"] = json!({"id": "shimano-cs-hg710-12"});
+        doc["drivetrain"]["catalog"] = json!({
+            "chain_id": "shimano-cn-hg54",
+            "cassette_id": "shimano-cs-hg710-12",
+            "front_derailleur_id": "campagnolo-athena-11s-front-derailleur-double-2013",
+            "front_derailleur_mount": "clamp_band",
+            "front_clamp_diameter_mm": 35.0,
+            "rear_derailleur_id": "shimano-rd-m5130-gs",
+            "rear_derailleur_mount": "direct_mount"
+        });
+        let solved = crate::assembly::solve(&doc, &res).unwrap();
+        let cat = &solved["drivetrain"]["catalog"];
+        let crank_keys = keys_of(&cat["crankset"]["checks"]);
+        assert_eq!(crank_keys, BTreeSet::from(["crankset_rear_speeds".into()]));
+        let chain_keys = keys_of(&cat["chain"]["checks"]);
+        assert_eq!(
+            chain_keys,
+            BTreeSet::from([
+                "chain_speeds".into(),
+                "cassette_chain".into(),
+                "rear_derailleur_chain".into(),
+            ])
+        );
+        let fd_keys = keys_of(&cat["front_derailleur"]["checks"]);
+        assert_eq!(
+            fd_keys,
+            BTreeSet::from([
+                "mount".into(),
+                "rear_speeds".into(),
+                "front_speeds".into(),
+                "largest_ring".into(),
+                "capacity".into(),
+                "chainline".into(),
+                "clamp_diameter".into(),
+            ])
+        );
+        let rd_keys = keys_of(&cat["rear_derailleur"]["checks"]);
+        assert_eq!(
+            rd_keys,
+            BTreeSet::from([
+                "mount".into(),
+                "rear_speeds".into(),
+                "shift_ecosystem".into(),
+                "largest_cog".into(),
+                "smallest_cog".into(),
+                "capacity".into(),
+                "front_difference".into(),
+            ])
+        );
+        seen.extend(crank_keys);
+        seen.extend(chain_keys);
+        seen.extend(fd_keys);
+        seen.extend(rd_keys);
+
+        // Front derailleur with chain_systems for front_derailleur_chain.
+        let mut fd_chain_doc = doc.clone();
+        fd_chain_doc["drivetrain"]["catalog"]["front_derailleur_id"] = json!("shimano-fd-rx820");
+        fd_chain_doc["drivetrain"]["catalog"]["front_derailleur_mount"] = json!("braze_on");
+        let solved = crate::assembly::solve(&fd_chain_doc, &res).unwrap();
+        let fd_chain_keys = keys_of(&solved["drivetrain"]["catalog"]["chain"]["checks"]);
+        assert!(fd_chain_keys.contains("front_derailleur_chain"), "{fd_chain_keys:?}");
+        seen.extend(fd_chain_keys);
+
+        // 2. Legacy internal hub path (with primary_ratio).
+        let mut hub_doc = base_doc();
+        hub_doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        hub_doc["drivetrain"]["selected_chainring"] = json!(0);
+        hub_doc["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+        hub_doc["drivetrain"]["selected_cog"] = json!(0);
+        hub_doc["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "kindernay-vii-135-integrated"}
+        });
+        let solved = crate::assembly::solve(&hub_doc, &res).unwrap();
+        let legacy_hub_keys = keys_of(&solved["drivetrain"]["catalog"]["internal_drive"]["checks"]);
+        assert_eq!(
+            legacy_hub_keys,
+            BTreeSet::from([
+                "external_sprockets".into(),
+                "primary_ratio".into(),
+                "rear_old".into(),
+                "rear_dropout".into(),
+                "rear_axle".into(),
+                "rear_torque_reaction".into(),
+                "rear_axle_diameter".into(),
+                "drive_line".into(),
+            ])
+        );
+        seen.extend(legacy_hub_keys);
+
+        // 3. Drive-system hub path: Classified 142 (motor_torque, brake_and_torque_support) and 148 (ebike_application).
+        let mut cls_doc = base_doc();
+        cls_doc["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "classified-powershift-hub-142-cd27"}
+        });
+        let solved = crate::assembly::solve(&cls_doc, &res).unwrap();
+        let cls_keys = keys_of(&solved["drivetrain"]["catalog"]["internal_drive"]["checks"]);
+        assert_eq!(
+            cls_keys,
+            BTreeSet::from([
+                "rear_old".into(),
+                "axle_interface".into(),
+                "cassette_pairing".into(),
+                "front_chainring_min".into(),
+                "cassette_range_and_ebike".into(),
+                "motor_torque".into(),
+                "brake_and_torque_support".into(),
+            ])
+        );
+        seen.extend(cls_keys);
+
+        let mut cls148 = base_doc();
+        cls148["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "classified-powershift-hub-148-cd27"}
+        });
+        let solved = crate::assembly::solve(&cls148, &res).unwrap();
+        let cls148_keys = keys_of(&solved["drivetrain"]["catalog"]["internal_drive"]["checks"]);
+        assert!(cls148_keys.contains("ebike_application"), "{cls148_keys:?}");
+        seen.extend(cls148_keys);
+
+        // 4. Gearbox path (Effigear MIMIC Evo 6, no frame_fit).
+        let mut gb_doc = hub_doc.clone();
+        gb_doc["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "effigear-mimic-evo-6"}
+        });
+        let solved = crate::assembly::solve(&gb_doc, &res).unwrap();
+        let gb_keys = keys_of(&solved["drivetrain"]["catalog"]["internal_drive"]["checks"]);
+        assert_eq!(
+            gb_keys,
+            BTreeSet::from([
+                "external_sprockets".into(),
+                "gearbox_mount".into(),
+                "gearbox_clearance".into(),
+                "drive_line".into(),
+            ])
+        );
+        seen.extend(gb_keys);
+
+        // 5. Bottom-bracket drive (Schlumpf dimensions + toothed_cone + torque_arm + bcd).
+        let mut bb_doc = hub_doc.clone();
+        bb_doc["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "schlumpf-speed-drive-34t"}
+        });
+        let solved = crate::assembly::solve(&bb_doc, &res).unwrap();
+        let bb_keys = keys_of(&solved["drivetrain"]["catalog"]["internal_drive"]["checks"]);
+        assert_eq!(
+            bb_keys,
+            BTreeSet::from([
+                "shell_standard".into(),
+                "shell_width".into(),
+                "shell_bore".into(),
+                "chamfer_diameter".into(),
+                "mount_mode".into(),
+                "torque_reaction".into(),
+                "chainring_interface".into(),
+                "chainline".into(),
+            ])
+        );
+        seen.extend(bb_keys);
+
+        let mut bb_arm = hub_doc.clone();
+        bb_arm["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "schlumpf-mountain-drive-arm-110"}
+        });
+        let solved = crate::assembly::solve(&bb_arm, &res).unwrap();
+        let bb_arm_keys = keys_of(&solved["drivetrain"]["catalog"]["internal_drive"]["checks"]);
+        assert!(bb_arm_keys.contains("torque_reaction") && bb_arm_keys.contains("chainring_interface"));
+
+        // 6. Gates belt sizing with both sprockets.
+        let mut gates_doc = hub_doc.clone();
+        gates_doc["drivetrain"]["chainrings"] = json!([{"teeth": 39, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        gates_doc["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+        gates_doc["drivetrain"]["catalog"] = Value::Null;
+        gates_doc["drivetrain"]["sizing"] = json!({
+            "mode": "belt",
+            "belt_pitch_mm": 11.0,
+            "gates": {
+                "product_line": "CDX",
+                "belt_part_number": "11M-108T-12CTS BLUE",
+                "front_sprocket_part_number": "CT11394AA",
+                "rear_sprocket_part_number": "CT1119SMN"
+            }
+        });
+        let solved = crate::assembly::solve(&gates_doc, &res).unwrap();
+        let gates_keys = keys_of(&solved["drivetrain"]["metrics"]["sizing"]["gates"]["checks"]);
+        assert_eq!(
+            gates_keys,
+            BTreeSet::from([
+                "belt".into(),
+                "front_sprocket".into(),
+                "rear_sprocket".into(),
+                "frame_opening".into(),
+                "beltline".into(),
+                "application".into(),
+                "tensioner".into(),
+                "center_distance_and_travel".into(),
+            ])
+        );
+        seen.extend(gates_keys);
+
+        // Zero shipped catalog cranksets publish interfaces.chain_systems, so crankset_chain stays source-only.
+        let all: BTreeSet<String> = DRIVE_CHECK_KEYS.iter().map(|s| (*s).to_owned()).collect();
+        let missing: Vec<_> = all.difference(&seen).cloned().collect();
+        assert_eq!(missing, vec!["crankset_chain".to_owned()]);
+    }
 }

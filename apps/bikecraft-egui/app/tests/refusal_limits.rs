@@ -156,6 +156,14 @@ const OTHER_RULES: &[(&str, &str)] = &[
     ("special", "deck must extend behind"),
 ];
 
+/// The longtail study frame outgrows a stock tube just inside these three ends: the
+/// box's label, whether the end is its ceiling, and what must be said instead.
+const LONGTAIL_STOCK: [(&str, bool, &str); 3] = [
+    ("Reach:", true, "The tube ZONL12750001 (Top tube) is too short. Stock is 750 mm. You need at least 878 mm "),
+    ("Stack:", true, "The tube ZONL12750001 (Top tube) is too short. Stock is 750 mm. You need at least 846.4 mm "),
+    ("Head angle:", false, "The tube MTQ380B806 (Down tube) is too short. Stock is 780 mm. You need at least 804.3 mm "),
+];
+
 #[test]
 fn the_value_a_refusal_asks_for_is_accepted() {
     let targets = targets();
@@ -205,7 +213,13 @@ fn the_value_a_refusal_asks_for_is_accepted() {
                         }
                         // The value asked for is taken. Another error is not acceptance,
                         // unless its box is listed with the other rule that objects.
-                        let other_rule = |e: &String| OTHER_RULES.iter().any(|(at, words)| (at.is_empty() || at == cmd) && e.contains(words));
+                        let stock =
+                            LONGTAIL_STOCK.iter().find(|(label, top, _)| *cmd == "longtail" && *top == ceiling && said.starts_with(label));
+                        let other_rule = |e: &String| match stock {
+                            // These ends take no other excuse, the general ones included.
+                            Some((.., words)) => e.starts_with(words),
+                            None => OTHER_RULES.iter().any(|(at, words)| (at.is_empty() || at == cmd) && e.contains(words)),
+                        };
                         if again.iter().all(Option::is_some) && !again.iter().flatten().any(other_rule) {
                             if again.iter().all(|e| e.as_ref() == Some(&said)) {
                                 wrong.insert(format!("{units:?} {lang:?} {cmd}[{index}] asks for {number}: {said}"));

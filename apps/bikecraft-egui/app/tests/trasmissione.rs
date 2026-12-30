@@ -2372,3 +2372,582 @@ fn a_tap_on_apply_inside_one_frame_takes_the_list_still_being_typed() {
     h.run_steps(4);
     assert_eq!(saved_teeth(&mut h, "cassette"), THIRTEEN_LIST);
 }
+
+#[test]
+fn effigear_compatibility_labels_all_six_languages_without_marks() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    doc["drivetrain"]["selected_chainring"] = json!(0);
+    doc["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    doc["drivetrain"]["selected_cog"] = json!(0);
+    doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "effigear-mimic-evo-6"}});
+
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+    assert!(app.load(doc, None, "opened", true));
+    let scene = app.doc().drawing.scene.clone();
+    let checks = scene["drivetrain"]["catalog"]["internal_drive"]["checks"].as_object().expect("effigear checks");
+    for key in ["gearbox_mount", "gearbox_clearance", "drive_line"] {
+        assert_eq!(checks.get(key).and_then(|c| c["status"].as_str()), Some("unknown"), "{key}: {checks:?}");
+    }
+    assert_eq!(checks.len(), 4, "external_sprockets plus three unknown checks expected: {checks:?}");
+
+    let expected: [(Lang, [&str; 3]); 6] = [
+        (Lang::It, ["Attacco del cambio centrale al telaio", "Spazio attorno al cambio centrale", "Linea catena o cinghia"]),
+        (Lang::En, ["Gearbox mount", "Gearbox clearance", "Chainline or beltline"]),
+        (Lang::De, ["Getriebeaufnahme", "Freiraum für das Getriebe", "Ketten- oder Riemenlinie"]),
+        (Lang::Es, ["Anclaje de la caja de cambios", "Holgura de la caja de cambios", "Línea de cadena o correa"]),
+        (Lang::Fr, ["Fixation de la boîte de vitesses", "Dégagement de la boîte de vitesses", "Ligne de chaîne ou de courroie"]),
+        (Lang::Pt, ["Fixação da caixa de velocidades", "Folga da caixa de velocidades", "Linha de corrente ou correia"]),
+    ];
+    for (lang, labels) in expected {
+        app.settings.lang = lang;
+        let form = forms::build(&app, "drive_compat", &Default::default());
+        let rows = form
+            .fields
+            .iter()
+            .find_map(|f| match &f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table");
+        let got: std::collections::BTreeSet<&str> = rows.iter().map(|r| r[0].as_str()).collect();
+        let want: std::collections::BTreeSet<&str> = labels.into_iter().collect();
+        assert_eq!(got, want, "{lang:?}");
+        assert!(form.fields.iter().all(|f| !f.key.starts_with("compat_row:")), "{lang:?}: unexpected mark on Effigear rows");
+    }
+}
+
+#[test]
+fn explicit_mark_set_preserves_old_marks_and_skips_new_checks() {
+    let install_scene = |a: &mut BikeCraftApp| {
+        let scene = &mut a.doc_mut().drawing.scene["drivetrain"];
+        scene["catalog"] = json!({
+            "chain": {"id": null, "checks": {
+                "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
+            }},
+            "rear": {"id": null, "checks": {
+                "capacity": {"status": "incompatible", "required": 40, "component": 35}
+            }},
+            "gearbox": {"id": null, "checks": {
+                "gearbox_mount": {"status": "unknown", "required": ["pinion_classic"], "component": null}
+            }}
+        });
+        scene["metrics"]["sizing"]["gates"]["checks"] = Value::Null;
+        scene["metrics"]["sizing"]["status"] = Value::Null;
+    };
+
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings::default(), false);
+    assert!(app.load(serde_json::from_str(GRAVEL).unwrap(), None, "opened", true));
+    install_scene(&mut app);
+
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    assert_eq!(marks.len(), 2, "only cassette_chain and capacity are marked: {marks:?}");
+    assert_eq!(marks[0].letter, Some('A'));
+    assert!(marks[0].key.ends_with(":comparison"));
+    assert_eq!(marks[0].label, app.lang().t("driveWizard.cassetteChain"));
+    assert_eq!(marks[0].value, "HG+");
+    assert_eq!(marks[0].hint.as_deref(), Some("LG"));
+    assert_eq!(marks[1].letter, Some('B'));
+    assert!(marks[1].key.ends_with(":capacity_rear"));
+    assert_eq!(marks[1].label, app.lang().t("driveWizard.capacity"));
+    assert_eq!(marks[1].value, "40");
+    assert_eq!(marks[1].hint.as_deref(), Some("35"));
+
+    // Activate the non-numeric chip inside the UI harness and verify row focus + caption.
+    let mut h = harness();
+    let cassette_label = {
+        let a = self::app(&mut h);
+        install_scene(a);
+        a.settings.flags.insert("diagram_open_drive_compat".into(), true);
+        a.open_command("drive_compat");
+        a.lang().t("driveWizard.cassetteChain").to_owned()
+    };
+    for _ in 0..4 {
+        h.step();
+    }
+    let chip = h
+        .query_all_by_role(egui::Role::Button)
+        .find(|n| {
+            let l = n.accesskit_node().label().unwrap_or_default();
+            l.starts_with("A — ") && l.contains("HG+") && l.contains("LG")
+        })
+        .expect("diagram chip A with both chain families");
+    chip.click();
+    for _ in 0..4 {
+        h.step();
+    }
+    let row_badge = h
+        .query_all_by_role(egui::Role::Button)
+        .find(|n| {
+            let l = n.accesskit_node().label().unwrap_or_default();
+            l.starts_with("A — ") && l.contains(&cassette_label) && !l.contains("HG+")
+        })
+        .expect("matching row badge A");
+    assert!(row_badge.is_focused(), "row badge A should receive focus after clicking chip");
+    let described = row_badge.accesskit_node().data().described_by().to_vec();
+    assert!(!described.is_empty(), "row badge A should be described by a caption");
+    let caption = described
+        .iter()
+        .find_map(|id| {
+            h.query_all_by(|n| n.locate().0 == *id)
+                .next()
+                .and_then(|n| n.accesskit_node().label().or_else(|| n.accesskit_node().value()))
+        })
+        .unwrap_or_default();
+    assert!(caption.contains("HG+") && caption.contains("LG"), "caption missing chain families: {caption:?}");
+}
+
+#[test]
+fn effigear_mount_and_gates_application_omit_false_guidance() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["chainrings"] = json!([{"teeth": 39, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    doc["drivetrain"]["selected_chainring"] = json!(0);
+    doc["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    doc["drivetrain"]["selected_cog"] = json!(0);
+    doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "effigear-mimic-evo-6"}});
+    doc["drivetrain"]["sizing"] = json!({
+        "mode": "belt",
+        "belt_pitch_mm": 11.0,
+        "gates": {
+            "product_line": "CDX",
+            "belt_part_number": "11M-108T-12CTS BLUE",
+            "front_sprocket_part_number": "CT11394AA",
+            "rear_sprocket_part_number": "CT1119SMN"
+        }
+    });
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form
+        .fields
+        .iter()
+        .find_map(|f| match &f.kind {
+            Kind::Table { rows, .. } => Some(rows),
+            _ => None,
+        })
+        .expect("compat table");
+
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.gearbox_mount")).expect("effigear gearbox_mount row");
+    assert_eq!(
+        mount,
+        &vec![
+            "Gearbox mount".to_owned(),
+            "Unverified".to_owned(),
+            "Effigear MIMIC Evo 6-speed\nCheck this point in the manufacturer's documents.".to_owned(),
+        ],
+        "{mount:?}"
+    );
+
+    let app_row = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.application")).unwrap_or_else(|| panic!("missing gates application row in {rows:?}"));
+    assert_eq!(
+        app_row,
+        &vec!["Intended use (Gates)".to_owned(), "Unverified".to_owned(), "Check this point in the manufacturer's documents.".to_owned()],
+        "{app_row:?}"
+    );
+}
+
+#[test]
+fn rear_old_gets_comparison_mark_for_legacy_and_modern_hubs() {
+    use bikecraft_egui::{i18n::Lang, settings::Units};
+
+    let base_doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    let make = |units, doc: Value| {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, units, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        app
+    };
+
+    // Legacy hub (mm and inches).
+    let mut legacy = base_doc.clone();
+    legacy["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    legacy["drivetrain"]["selected_chainring"] = json!(0);
+    legacy["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    legacy["drivetrain"]["selected_cog"] = json!(0);
+    legacy["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "kindernay-vii-135-integrated"}});
+    for (units, req, act) in [(Units::Millimetres, "142 mm", "135 mm"), (Units::Inches, "5.59 in", "5.31 in")] {
+        let app = make(units, legacy.clone());
+        let form = forms::build(&app, "drive_compat", &Default::default());
+        let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+        let old = marks.iter().find(|f| f.label == Lang::En.t("driveCheck.rear_old")).expect("legacy rear_old mark");
+        assert!(old.key.ends_with(":rear_old"), "expected rear_old kind: {}", old.key);
+        assert_eq!(old.letter, Some('A'));
+        assert_eq!(old.value, req);
+        assert_eq!(old.hint.as_deref(), Some(act));
+        // Numberless rows stay without marks.
+        assert!(marks.iter().all(|f| f.label != Lang::En.t("driveCheck.rear_dropout") && f.label != Lang::En.t("driveCheck.rear_axle")));
+    }
+
+    // Modern hub (mm).
+    let mut modern = base_doc;
+    modern["frame"]["geometry"]["rear_old"] = json!(148.0);
+    modern["wheels"]["rear"]["hub_old_mm"] = json!(148.0);
+    modern["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "classified-powershift-hub-142-cd27"}});
+    let app = make(Units::Millimetres, modern);
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    let old = marks.iter().find(|f| f.label == Lang::En.t("driveCheck.rear_old")).expect("modern rear_old mark");
+    assert!(old.key.ends_with(":rear_old"), "expected rear_old kind: {}", old.key);
+    assert_eq!(old.value, "148 mm");
+    assert_eq!(old.hint.as_deref(), Some("142 mm"));
+}
+
+#[test]
+fn derailleur_mount_direction_follows_control_availability() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["catalog"]["rear_derailleur_id"] = json!("sram-rival-mechanical-unidentified");
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows), _ => None }).expect("compat table");
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveWizard.mount")).expect("sram rival mount row");
+    assert_eq!(
+        mount,
+        &vec![
+            Lang::En.t("driveWizard.mount").to_owned(),
+            "Unverified".to_owned(),
+            "SRAM Rival mechanical Long cage, model unidentified\nCheck this point in the manufacturer's documents.".to_owned(),
+        ],
+        "model without mounts must omit Derailleurs direction: {mount:?}"
+    );
+
+    // Model with mounts keeps the Derailleurs direction.
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["catalog"]["rear_derailleur_id"] = json!(RX822);
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows), _ => None }).expect("compat table");
+    let mount = rows.iter().find(|r| r[0] == Lang::En.t("driveWizard.mount")).expect("rx822 mount row");
+    assert!(mount[2].contains(Lang::En.t("cmd.derailleurs")), "model with mounts keeps direction: {mount:?}");
+}
+
+#[test]
+fn operandless_legacy_mark_is_omitted_while_text_array_comparison_stays_marked() {
+    use bikecraft_egui::i18n::Lang;
+
+    let mut doc: Value = serde_json::from_str(GRAVEL).unwrap();
+    doc["drivetrain"]["chainrings"] = json!([{"teeth": 34, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    doc["drivetrain"]["selected_chainring"] = json!(0);
+    doc["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "schlumpf-speed-drive-34t"}});
+    let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+    assert!(app.load(doc, None, "opened", true));
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let rows = form.fields.iter().find_map(|f| match &f.kind { Kind::Table { rows, .. } => Some(rows), _ => None }).expect("compat table");
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    let chainline_label = Lang::En.t("driveWizard.chainline");
+    let chainline = rows.iter().find(|r| r[0] == chainline_label).expect("schlumpf chainline row");
+    assert_eq!(chainline[1], "Unverified");
+    assert_eq!(
+        chainline[2],
+        "Schlumpf Speed Drive 34T integrated ring\nCheck this point in the manufacturer's documents.",
+        "row must have neither invented values nor direction, with checkDocs sentence: {chainline:?}"
+    );
+    assert!(marks.iter().all(|f| f.label != chainline_label), "operandless chainline must not emit a mark: {marks:?}");
+
+    // Text-array chain-family comparison keeps its mark because both operands exist.
+    app.doc_mut().drawing.scene["drivetrain"]["catalog"]["chain"] = json!({
+        "id": null,
+        "checks": {
+            "cassette_chain": {"status": "incompatible", "required": ["HG+"], "component": ["LG"]}
+        }
+    });
+    let form = forms::build(&app, "drive_compat", &Default::default());
+    let marks: Vec<_> = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).collect();
+    assert!(marks.iter().all(|f| f.label != chainline_label), "chainline remains unmarked: {marks:?}");
+    let cc = marks.iter().find(|f| f.label == Lang::En.t("driveWizard.cassetteChain")).expect("cassette_chain mark");
+    assert!(cc.key.ends_with(":comparison"), "chain-family mismatch must use comparison, never rear_old: {}", cc.key);
+    assert!(marks.iter().all(|f| !f.key.ends_with(":rear_old")), "chain mismatch alone must not emit rear_old: {marks:?}");
+    assert_eq!(cc.value, "HG+");
+    assert_eq!(cc.hint.as_deref(), Some("LG"));
+}
+
+#[test]
+fn compat_rows_report_exact_facts_and_only_existing_controls() {
+    use bikecraft_egui::i18n::Lang;
+
+    let base: Value = serde_json::from_str(GRAVEL).unwrap();
+    let check_docs = "Check this point in the manufacturer's documents.";
+    let rows_for = |doc: Value| -> Vec<Vec<String>> {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        forms::build(&app, "drive_compat", &Default::default())
+            .fields
+            .into_iter()
+            .find_map(|f| match f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table")
+    };
+    let find = |rows: &[Vec<String>], key: &str| -> Vec<String> {
+        rows.iter().find(|r| r[0] == Lang::En.t(key)).unwrap_or_else(|| panic!("missing {key} in {rows:?}")).clone()
+    };
+
+    // 1. Schlumpf 34T in a shell wider than 72 mm.
+    let mut schlumpf = base.clone();
+    schlumpf["frame"]["geometry"]["bb_width"] = json!(73.0);
+    schlumpf["drivetrain"]["chainrings"] = json!([{"teeth": 34, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    schlumpf["drivetrain"]["selected_chainring"] = json!(0);
+    schlumpf["drivetrain"]["catalog"] = json!({"internal_drive": {"id": "schlumpf-speed-drive-34t"}});
+    let rows = rows_for(schlumpf);
+    assert_eq!(
+        find(&rows, "driveCheck.shell_width"),
+        vec!["Shell width", "Error", &format!("Schlumpf Speed Drive 34T integrated ring\n{check_docs}")]
+    );
+
+    // 2. Gates CDN refused by its product-line rule (urban with 19T rear < 22T).
+    let mut gates = base.clone();
+    gates["drivetrain"]["chainrings"] = json!([{"teeth": 39, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    gates["drivetrain"]["selected_chainring"] = json!(0);
+    gates["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    gates["drivetrain"]["selected_cog"] = json!(0);
+    gates["drivetrain"]["catalog"] = Value::Null;
+    gates["drivetrain"]["sizing"] = json!({
+        "mode": "belt",
+        "belt_pitch_mm": 11.0,
+        "gates": {
+            "product_line": "CDN",
+            "belt_part_number": "11M-111T-12CT CDN BLACK",
+            "application": "urban"
+        }
+    });
+    let rows = rows_for(gates);
+    assert_eq!(
+        find(&rows, "driveCheck.application"),
+        vec!["Intended use (Gates)", "Error", check_docs]
+    );
+
+    // 3-5. Enviolo City 135: no declaration, chain, belt.
+    let enviolo_doc = |drive_line: Option<&str>| {
+        let mut d = base.clone();
+        d["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        d["drivetrain"]["selected_chainring"] = json!(0);
+        d["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+        d["drivetrain"]["selected_cog"] = json!(0);
+        let mut cat = json!({"internal_drive": {"id": "enviolo-city-135-2023-2024"}});
+        if let Some(line) = drive_line {
+            cat["frame_fit"] = json!({"drive_line": line});
+        }
+        d["drivetrain"]["catalog"] = cat;
+        d
+    };
+    let rows = rows_for(enviolo_doc(None));
+    assert_eq!(
+        find(&rows, "driveCheck.drive_line"),
+        vec!["Chainline or beltline", "Unverified", &format!("Enviolo City 135 mm Solid MY2023/2024\n{check_docs}")]
+    );
+    assert_eq!(
+        find(&rows, "driveCheck.rear_old"),
+        vec![
+            "Rear hub spacing (OLD)",
+            "Error",
+            "Enviolo City 135 mm Solid MY2023/2024\nProject: 142 mm · Catalogue: 135 mm\nDoes not match: change it under Configure."
+        ]
+    );
+    let rows = rows_for(enviolo_doc(Some("chain")));
+    assert_eq!(
+        find(&rows, "driveCheck.drive_line"),
+        vec!["Chainline or beltline", "Error", &format!("Enviolo City 135 mm Solid MY2023/2024\n{check_docs}")]
+    );
+    // Beltline 45.5 mm ± 0.5 mm matches project 45.0 mm (omitted as compatible); 47.0 mm fails.
+    let mut enviolo_belt_ok = enviolo_doc(Some("belt"));
+    assert!(rows_for(enviolo_belt_ok.clone()).iter().all(|r| r[0] != Lang::En.t("driveCheck.drive_line")));
+    enviolo_belt_ok["drivetrain"]["cassette"][0]["chainline_mm"] = json!(47.0);
+    let rows = rows_for(enviolo_belt_ok);
+    assert_eq!(
+        find(&rows, "driveCheck.drive_line"),
+        vec!["Chainline or beltline", "Error", &format!("Enviolo City 135 mm Solid MY2023/2024\n{check_docs}")]
+    );
+
+    // 6. Configurable Pinion C1.12 without declaration and with chain declaration (no confirmed stock sprocket).
+    for drive_line in [None, Some("chain")] {
+        let mut pinion = base.clone();
+        pinion["drivetrain"]["chainrings"] = json!([{"teeth": 39, "chainline_mm": 50.0, "thickness_mm": 3.0}]);
+        pinion["drivetrain"]["selected_chainring"] = json!(0);
+        pinion["drivetrain"]["cassette"] = json!([{"teeth": 26, "chainline_mm": 50.0, "thickness_mm": 2.0}]);
+        pinion["drivetrain"]["selected_cog"] = json!(0);
+        let mut cat = json!({"internal_drive": {"id": "pinion-c1.12"}});
+        if let Some(line) = drive_line {
+            cat["frame_fit"] = json!({"drive_line": line});
+        }
+        pinion["drivetrain"]["catalog"] = cat;
+        let rows = rows_for(pinion);
+        assert_eq!(
+            find(&rows, "driveCheck.drive_line"),
+            vec!["Chainline or beltline", "Unverified", &format!("Pinion C-Line C1.12\n{check_docs}")]
+        );
+    }
+
+    // 7. Single-cog chain drive with HG54: keeps operands, omits Configure direction.
+    let mut single_hg = base.clone();
+    single_hg["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+    single_hg["drivetrain"]["selected_chainring"] = json!(0);
+    single_hg["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+    single_hg["drivetrain"]["selected_cog"] = json!(0);
+    single_hg["drivetrain"]["catalog"] = json!({"chain_id": "shimano-cn-hg54"});
+    let rows = rows_for(single_hg);
+    assert_eq!(
+        find(&rows, "driveWizard.chainSpeeds"),
+        vec!["Chain speeds", "Error", "Shimano HG-X 10-speed CN-HG54\nProject: 1 · Catalogue: 10"]
+    );
+
+    // 8. Stacked rendering at 390px: populated Details renders, empty Details is skipped.
+    let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).build_ui_state(
+        |ui, app: &mut State| app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, ..Settings::default() }, false)).ui(ui),
+        None,
+    );
+    h.step();
+    {
+        let a = app(&mut h);
+        assert!(a.load(base, None, "opened", true));
+        a.open_command("drive_compat");
+        let scene = &mut a.doc_mut().drawing.scene["drivetrain"];
+        scene["catalog"] = json!({"internal_drive": {"id": null, "checks": {"application": {"status": "unknown"}}}});
+        scene["metrics"]["sizing"]["gates"] = json!({"checks": {"application": {"status": "unknown"}}});
+    }
+    for _ in 0..4 {
+        h.step();
+    }
+    let details_nodes: Vec<String> = h
+        .query_all_by(|n| {
+            let l = n.label().unwrap_or_default();
+            l.starts_with("Details:")
+        })
+        .map(|n| n.accesskit_node().label().unwrap_or_default().to_owned())
+        .collect();
+    assert!(!details_nodes.is_empty(), "populated Details line must render");
+    assert!(details_nodes.iter().all(|l| l.contains(check_docs)), "unexpected Details nodes: {details_nodes:?}");
+}
+
+#[test]
+fn internal_drive_status_only_rows_show_only_check_docs_except_rear_old() {
+    use bikecraft_egui::i18n::Lang;
+
+    let base: Value = serde_json::from_str(GRAVEL).unwrap();
+    let check_docs = "Check this point in the manufacturer's documents.";
+    let panels = ["Configure", "Wheels", "Sections", "Chainline", "Derailleurs"];
+    let build = |doc: Value| -> (Vec<Vec<String>>, Vec<String>) {
+        let mut app = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, ..Settings::default() }, false);
+        assert!(app.load(doc, None, "opened", true));
+        let form = forms::build(&app, "drive_compat", &Default::default());
+        let marks = form.fields.iter().filter(|f| f.key.starts_with("compat_row:")).map(|f| f.key.clone()).collect();
+        let rows = form
+            .fields
+            .into_iter()
+            .find_map(|f| match f.kind {
+                Kind::Table { rows, .. } => Some(rows),
+                _ => None,
+            })
+            .expect("compat table");
+        (rows, marks)
+    };
+    let check_row = |rows: &[Vec<String>], case: &str, key: &str, status: &str, part: &str| {
+        let row = rows.iter().find(|r| r[0] == Lang::En.t(key)).unwrap_or_else(|| panic!("{case}: missing {key} in {rows:?}"));
+        assert_eq!(row[1], status, "{case}/{key}: {row:?}");
+        let expected = format!("{part}\n{check_docs}");
+        assert_eq!(row[2], expected, "{case}/{key}: must carry no invented numbers or panel direction");
+        assert!(!panels.iter().any(|p| row[2].contains(p)), "{case}/{key}: {row:?}");
+    };
+
+    // Classified 142 and 148: exact matrix of wheel axle, frame_fit axle, open_slot, ebike + 42T, 38T ring.
+    for (hub, old, part) in [
+        ("classified-powershift-hub-142-cd27", 142.0, "Classified Powershift Hub 12 × 142 mm · CD27 (10T/11T)"),
+        ("classified-powershift-hub-148-cd27", 148.0, "Classified Powershift Hub 12 × 148 mm Boost · CD27 (10T/11T)"),
+    ] {
+        let make = |wheel_axle: f64, fit: Value, cog42: bool| {
+            let mut d = base.clone();
+            d["frame"]["geometry"]["rear_old"] = json!(old);
+            d["wheels"]["rear"]["hub_old_mm"] = json!(old);
+            d["wheels"]["rear"]["axle_diameter_mm"] = json!(wheel_axle);
+            d["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+            d["drivetrain"]["selected_chainring"] = json!(0);
+            if cog42 {
+                d["drivetrain"]["cassette"][9]["teeth"] = json!(42);
+            }
+            let mut cat = json!({"internal_drive": {"id": hub}});
+            if !fit.is_null() {
+                cat["frame_fit"] = fit;
+            }
+            d["drivetrain"]["catalog"] = cat;
+            d
+        };
+
+        let (rows, _) = build(make(10.0, Value::Null, false));
+        check_row(&rows, &format!("{hub}/wheel10"), "driveCheck.axle_interface", "Error", part);
+        if hub == "classified-powershift-hub-142-cd27" {
+            check_row(&rows, &format!("{hub}/ring38"), "driveCheck.front_chainring_min", "Error", part);
+        } else {
+            assert!(rows.iter().all(|r| r[0] != Lang::En.t("driveCheck.front_chainring_min")), "{hub}: 38T >= 30T");
+        }
+
+        let (rows, _) = build(make(10.0, json!({"rear_axle_diameter_mm": 12.0}), false));
+        check_row(&rows, &format!("{hub}/decl12_wheel10"), "driveCheck.axle_interface", "Error", part);
+
+        let (rows, _) = build(make(12.0, json!({"rear_axle_diameter_mm": 10.0}), false));
+        check_row(&rows, &format!("{hub}/decl10_wheel12"), "driveCheck.axle_interface", "Error", part);
+
+        let (rows, _) = build(make(12.0, json!({"rear_axle_diameter_mm": 12.0, "rear_dropout": "open_slot"}), false));
+        check_row(&rows, &format!("{hub}/open_slot_both12"), "driveCheck.axle_interface", "Error", part);
+
+        if hub == "classified-powershift-hub-148-cd27" {
+            let (rows, _) = build(make(12.0, json!({"ebike": true}), true));
+            check_row(&rows, "cls148/ebike_42t", "driveCheck.cassette_range_and_ebike", "Error", part);
+        }
+    }
+
+    // Kindernay VII 142: 10 mm bore declared against 12 mm hub, closed_thru -> rear_axle_diameter Error, no guesses; rear_old keeps pair/panel/mark.
+    {
+        let mut d = base.clone();
+        d["frame"]["geometry"]["rear_old"] = json!(142.0);
+        d["wheels"]["rear"]["hub_old_mm"] = json!(142.0);
+        d["wheels"]["rear"]["axle_diameter_mm"] = json!(12.0);
+        d["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 45.0, "thickness_mm": 3.0}]);
+        d["drivetrain"]["selected_chainring"] = json!(0);
+        d["drivetrain"]["cassette"] = json!([{"teeth": 19, "chainline_mm": 45.0, "thickness_mm": 2.0}]);
+        d["drivetrain"]["selected_cog"] = json!(0);
+        d["drivetrain"]["catalog"] = json!({
+            "internal_drive": {"id": "kindernay-vii-142-integrated"},
+            "frame_fit": {"rear_dropout": "closed_thru", "rear_axle_diameter_mm": 10.0}
+        });
+        let (rows, _) = build(d.clone());
+        check_row(&rows, "kindernay142", "driveCheck.rear_axle_diameter", "Error", "Kindernay VII 142 mm integrated");
+
+        // Trigger rear_old mismatch on the same hub to confirm rear_old keeps its pair, panel, and rear_old mark.
+        d["frame"]["geometry"]["rear_old"] = json!(148.0);
+        d["wheels"]["rear"]["hub_old_mm"] = json!(148.0);
+        let (rows, marks) = build(d);
+        let old = rows.iter().find(|r| r[0] == Lang::En.t("driveCheck.rear_old")).expect("rear_old row");
+        assert_eq!(
+            old,
+            &vec![
+                "Rear hub spacing (OLD)".to_owned(),
+                "Error".to_owned(),
+                "Kindernay VII 142 mm integrated\nProject: 148 mm · Catalogue: 142 mm\nDoes not match: change it under Configure.".to_owned(),
+            ]
+        );
+        assert!(marks.iter().any(|k| k.ends_with(":rear_old")), "rear_old mark kept: {marks:?}");
+    }
+
+    // Rohloff 135 CC OEM: drive_line carries no invented project value and no direction.
+    for declared in [None, Some("chain"), Some("belt")] {
+        let mut d = base.clone();
+        d["drivetrain"]["chainrings"] = json!([{"teeth": 38, "chainline_mm": 54.0, "thickness_mm": 3.0}]);
+        d["drivetrain"]["selected_chainring"] = json!(0);
+        d["drivetrain"]["cassette"] = json!([{"teeth": 16, "chainline_mm": 54.0, "thickness_mm": 2.0}]);
+        d["drivetrain"]["selected_cog"] = json!(0);
+        let mut cat = json!({"internal_drive": {"id": "rohloff-speedhub-135-cc-oem"}});
+        if let Some(line) = declared {
+            cat["frame_fit"] = json!({"drive_line": line});
+        }
+        d["drivetrain"]["catalog"] = cat;
+        let (rows, _) = build(d);
+        check_row(&rows, &format!("rohloff/{declared:?}"), "driveCheck.drive_line", "Unverified", "Rohloff Speedhub 500/14 Standard 135 CC OEM");
+    }
+}

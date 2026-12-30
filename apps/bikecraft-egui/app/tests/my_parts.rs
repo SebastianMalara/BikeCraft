@@ -447,10 +447,10 @@ fn reversed_asymmetric_stock_moves_butt_short_to_the_other_joint() {
     let form = a.form().unwrap();
     assert!(form.fields.iter().any(|f| matches!(f.kind, Kind::Heading) && f.label.contains("My part user:acme-tt-asym-m2c5 · rev 1")));
     assert_eq!(form.field("mass").unwrap().value, "≈ 272 g (estimate) · Steel · raw tube only, no joints or paint");
-    // The tube picker shows the revision and lists My tubes.
+    // The tube picker shows the pinned stock length, the revision, and lists My tubes.
     a.open_command("tube_catalog");
     let Kind::Choice(options) = &field(&a, "top_tube").kind else { panic!() };
-    assert_eq!(options[0].1, "user:acme-tt-asym-m2c5 · rev 1");
+    assert_eq!(options[0].1, format!("user:acme-tt-asym-m2c5 · {rough} mm · rev 1"));
     assert_eq!(field(&a, "top_tube.supplier").value, "mine");
     // Undo returns the catalog stock.
     a.go_to(a.doc().history.current() - 1);
@@ -2105,5 +2105,152 @@ fn hidden_measured_draft_obeys_cancel_discard_and_apply() {
             }
         }
         assert_eq!(a.doc().history.current(), project_step);
+    }
+}
+
+#[test]
+fn tube_chooser_shows_full_label_at_390_and_uses_inches_for_my_tubes() {
+    use bikecraft_egui::settings::Units;
+    use egui_kittest::kittest::{NodeT, Queryable};
+
+    let part = fixture("tube-datasheet.bcpart.json");
+    let id = bikecraft_core::parts::part_id(&part).unwrap().to_owned();
+    let digest = bikecraft_core::parts::digest(&part).unwrap();
+    let pin_key = format!("user:{id}@{digest}");
+    // Keep tube_summary in mm elsewhere.
+    assert!(my_parts::tube_summary(&part).contains("700 mm"), "{}", my_parts::tube_summary(&part));
+
+    // A My tubes part whose name contains "· 500 mm" while its actual stock length is 700 mm
+    // must still show its true length (700 mm / 27.56 in) and full text at 390 px wide.
+    let mut misleading = part.clone();
+    misleading["record"]["maker"] = json!("");
+    misleading["record"]["family"] = json!("");
+    misleading["record"]["label"] = json!("4130 · 500 mm");
+    let misleading_id = bikecraft_core::parts::part_id(&misleading).unwrap().to_owned();
+
+    // Library choice in mm and inches.
+    for (units, want_len, forbidden) in [(Units::Millimetres, "700 mm", "27.56 in"), (Units::Inches, "27.56 in", "700 mm")] {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::En, units, ..Settings::default() }, false);
+        a.store = Box::new(Memory::default());
+        assert!(a.load(example("albarda-m"), None, "opened", true));
+        a.store.set(KEY, &stored(std::slice::from_ref(&misleading))).unwrap();
+        a.open_command("tube_catalog");
+        choose(&mut a, "down_tube.supplier", "mine");
+        let Kind::Choice(options) = &field(&a, "down_tube").kind else { panic!("down_tube choice") };
+        let label = options.iter().find(|(v, _)| v == &format!("mine:{misleading_id}")).map(|(_, l)| l.clone()).expect("mine option");
+        assert!(label.starts_with("4130 · 500 mm · Ø"), "keeps full name: {label}");
+        assert!(label.contains("Ø28.6 mm · 0.8/0.5/0.8 mm · "), "nominal diameter and walls keep mm unit: {label}");
+        assert!(label.contains(&format!(" · {want_len} · rev ")), "actual stock length expected ({want_len}): {label}");
+        assert!(!label.contains(&format!(" · {forbidden} · ")), "wrong unit ({forbidden}): {label}");
+    }
+    // Italian uses comma decimal mark on nominal diameter and walls.
+    {
+        let mut a = BikeCraftApp::new(&egui::Context::default(), Settings { lang: Lang::It, units: Units::Inches, ..Settings::default() }, false);
+        a.store = Box::new(Memory::default());
+        assert!(a.load(example("albarda-m"), None, "opened", true));
+        a.store.set(KEY, &stored(std::slice::from_ref(&misleading))).unwrap();
+        a.open_command("tube_catalog");
+        choose(&mut a, "down_tube.supplier", "mine");
+        let Kind::Choice(options) = &field(&a, "down_tube").kind else { panic!("down_tube choice") };
+        let label = options.iter().find(|(v, _)| v == &format!("mine:{misleading_id}")).map(|(_, l)| l.clone()).expect("mine option");
+        assert!(label.contains("Ø28,6 mm · 0,8/0,5/0,8 mm · "), "Italian decimal sign on nominal dims: {label}");
+        assert!(label.contains(" · 27,56 in · "), "stock length keeps inches with comma: {label}");
+    }
+
+    // At 390 px wide in inches, both pinned and misleadingly named library choices show their full text.
+    let mut doc = example("albarda-m");
+    doc["down_tube"] = json!({"code": pin_key, "trim_start": 0.0, "reverse": false, "revision": 1});
+    doc["parts_used"] = json!({pin_key.clone(): {"origin": "user", "part": part}});
+    let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).build_ui_state(
+        |ui, app: &mut State| {
+            let app = app.get_or_insert_with(|| {
+                BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, units: Units::Inches, ..Settings::default() }, false)
+            });
+            app.ui(ui);
+        },
+        None,
+    );
+    h.step();
+    {
+        let a = h.state_mut().as_mut().unwrap();
+        a.store = Box::new(Memory::default());
+        assert!(a.load(doc, None, "opened", true));
+        a.open_command("tube_catalog");
+    }
+    for _ in 0..4 {
+        h.step();
+    }
+    let combo_text = |n: &egui_kittest::Node<'_>| {
+        let node = n.accesskit_node();
+        node.value().or_else(|| node.label()).unwrap_or_default()
+    };
+    let full_pin = format!("user:{id} · 27.56 in · rev 1");
+    let combos: Vec<String> = h.query_all_by_role(egui::Role::ComboBox).map(|n| combo_text(&n)).collect();
+    let combo = h
+        .query_all_by_role(egui::Role::ComboBox)
+        .find(|n| combo_text(n).contains("user:"))
+        .unwrap_or_else(|| panic!("pinned tube combobox missing in {combos:?}"));
+    assert_eq!(combo_text(&combo), full_pin, "closed pinned choice at 390px must keep full text");
+
+    // Switch to the misleadingly named library option in inches.
+    let full_mine = {
+        let a = h.state_mut().as_mut().unwrap();
+        a.store.set(KEY, &stored(&[misleading])).unwrap();
+        choose(a, "down_tube.supplier", "mine");
+        typ(a, "down_tube", &format!("mine:{misleading_id}"));
+        let Kind::Choice(opts) = &field(a, "down_tube").kind else { panic!("down_tube choice") };
+        opts.iter().find(|(v, _)| v == &format!("mine:{misleading_id}")).unwrap().1.clone()
+    };
+    for _ in 0..4 {
+        h.step();
+    }
+    let combos: Vec<String> = h.query_all_by_role(egui::Role::ComboBox).map(|n| combo_text(&n)).collect();
+    let lib_combo = h
+        .query_all_by_role(egui::Role::ComboBox)
+        .find(|n| combo_text(n).contains("27.56 in"))
+        .unwrap_or_else(|| panic!("library tube combobox missing in {combos:?}"));
+    assert_eq!(combo_text(&lib_combo), full_mine, "closed library choice at 390px must keep full text and 27.56 in");
+}
+
+#[test]
+fn closed_tube_box_fits_in_two_lines_at_390_mm_and_inches() {
+    use bikecraft_egui::settings::Units;
+    use egui_kittest::kittest::{NodeT, Queryable};
+    for (units, code, want_unit) in [
+        (Units::Millimetres, "ZONL12670", "670 mm"),
+        (Units::Inches, "ZONL12670", "26.38 in"),
+        (Units::Millimetres, "MTQ380B803", "740 mm"),
+        (Units::Inches, "MTQ380B803", "29.13 in"),
+    ] {
+        let mut doc = example("albarda-m");
+        doc["top_tube"] = json!({"code": code, "trim_start": 0.0, "reverse": false});
+        let mut h = Harness::builder().with_size(Vec2::new(390.0, 844.0)).build_ui_state(
+            |ui, app: &mut State| {
+                let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::En, units, ..Settings::default() }, false));
+                app.ui(ui);
+            },
+            None,
+        );
+        h.step();
+        let full = {
+            let a = h.state_mut().as_mut().unwrap();
+            assert!(a.load(doc, None, "opened", true));
+            a.open_command("tube_catalog");
+            let Kind::Choice(opts) = &field(a, "top_tube").kind else { panic!("top_tube choice") };
+            opts.iter().find(|(v, _)| v == code).unwrap_or_else(|| panic!("missing {code}")).1.clone()
+        };
+        for _ in 0..4 {
+            h.step();
+        }
+        assert!(full.contains(want_unit), "{code} ({units:?}): {full}");
+        let combo = h
+            .query_all_by_role(egui::Role::ComboBox)
+            .find(|n| n.accesskit_node().value().or_else(|| n.accesskit_node().label()).is_some_and(|v| v.contains(code)))
+            .unwrap_or_else(|| panic!("closed combobox for {code} ({units:?})"));
+        let val = combo.accesskit_node().value().or_else(|| combo.accesskit_node().label()).unwrap_or_default();
+        assert_eq!(val, full, "closed box and list text must match verbatim");
+        let rect = combo.rect();
+        assert!(rect.width() >= 260.0, "{code} ({units:?}) must use full phone row width, got {}pt", rect.width());
+        assert!(rect.height() <= 54.0, "{code} ({units:?}) must fit in <=2 lines (~54pt), got {}pt (w={}pt) for {full}", rect.height(), rect.width());
     }
 }

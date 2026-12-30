@@ -209,6 +209,24 @@ pub fn label(code: &str) -> &str {
     split_pin(code).map_or(code, |(reference, _)| reference)
 }
 
+/// The shown name of a tube stock: for a pinned part, its `maker`, `family`
+/// and `label` (matching My parts); otherwise [`label`].
+pub(crate) fn tube_display_name(parts_used: &Map<String, Value>, code: &str) -> String {
+    if let Some(record) = parts_used
+        .get(code)
+        .and_then(|pin| pin["part"]["record"].as_object())
+    {
+        let words: Vec<&str> = ["maker", "family", "label"]
+            .into_iter()
+            .filter_map(|k| record.get(k)?.as_str().map(str::trim).filter(|s| !s.is_empty()))
+            .collect();
+        if !words.is_empty() {
+            return words.join(" ");
+        }
+    }
+    label(code).to_owned()
+}
+
 /// The envelope as a project keeps it: private notes and the draft buffer
 /// stay in the library.
 pub fn portable(part: &Value) -> Value {

@@ -429,7 +429,7 @@ fn measure(id: &str, svg: &str, desk: &[u32], phone: &[u32], errors: &mut Vec<St
     let marks = text(Lang::En, id, "marks");
     let strokes: Vec<_> = all_spans.iter().map(|(key, _)| isolated(svg, "data-d", key)).collect();
     for (width, heights, ppps) in [(300, desk, [1, 2]), (220, phone, [2, 3])] {
-        let chips = width < 240 && !id.starts_with("beam") && !id.starts_with("special_");
+        let chips = id == "drive_compat" || width < 240 && !id.starts_with("beam") && !id.starts_with("special_");
         for (&height, ppp) in heights.iter().flat_map(|h| ppps.map(|p| (h, p))) {
             let (w, h) = ((width - 8) * ppp, (height - 8) * ppp);
             let scale = (w as f32 / size.x).min(h as f32 / size.y);
@@ -531,6 +531,14 @@ fn measurement_strokes_reject_a_span_hidden_by_its_badge() {
     let mut errors = Vec::new();
     measure("beam", &svg, &[134], &[], &mut errors);
     assert!(errors.iter().any(|e| e.starts_with("beam/beam_head subpath 1 no samples")), "{errors:?}");
+}
+
+#[test]
+fn drive_compat_rear_old_reads_at_panel_size() {
+    let svg = isolated(text(Lang::En, "drive_compat", "svg"), "data-d", "rear_old");
+    let mut errors = Vec::new();
+    measure("drive_compat", &svg, &[180, 100, 72], &[160], &mut errors);
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
 
 #[test]

@@ -190,6 +190,7 @@ pub struct CatalogTube {
     pub code: String,
     pub family: String,
     pub od: f64,
+    pub length: Option<f64>,
     pub supplier: String,
 }
 
@@ -261,6 +262,7 @@ impl Engine {
                             code: x["code"].as_str()?.to_string(),
                             family: x["family"].as_str().unwrap_or("").to_string(),
                             od: x["od"].as_f64().unwrap_or(0.0),
+                            length: x["length"].as_f64().filter(|v| v.is_finite() && *v > 0.0),
                             supplier: supplier(&x["source_id"]),
                         })
                     })

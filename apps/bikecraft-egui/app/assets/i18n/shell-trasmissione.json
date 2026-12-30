@@ -1856,12 +1856,12 @@
     "pt": "Máximo"
   },
   "driveCompat.open": {
-    "en": "{count} requirements are not met or still need checking:",
-    "it": "{count} requisiti non sono rispettati o vanno ancora verificati:",
-    "de": "{count} Anforderungen sind nicht erfüllt oder noch zu prüfen:",
-    "es": "{count} requisitos no se cumplen o aún deben comprobarse:",
-    "fr": "{count} exigences ne sont pas remplies ou restent à vérifier :",
-    "pt": "{count} requisitos não são cumpridos ou ainda precisam de verificação:"
+    "en": "Checks to review ({count}).",
+    "it": "Verifiche da controllare ({count}).",
+    "de": "Zu prüfende Punkte ({count}).",
+    "es": "Comprobaciones por revisar ({count}).",
+    "fr": "Vérifications à contrôler ({count}).",
+    "pt": "Verificações a rever ({count})."
   },
   "driveCompat.nothing": {
     "en": "No catalogue parts are chosen, so there is nothing to check yet. Choose them in {place}.",
@@ -1918,6 +1918,14 @@
     "es": "Ni el proyecto ni los datos de catálogo de {part} lo indican: indícalo en {place} y consulta los documentos del fabricante.",
     "fr": "Ni le projet ni les données du catalogue de {part} ne l’indiquent : renseignez-le dans {place} et consultez les documents du fabricant.",
     "pt": "Nem o projeto nem os dados de catálogo de {part} o indicam: indique-o em {place} e consulte os documentos do fabricante."
+  },
+  "driveCompat.checkDocs": {
+    "en": "Check this point in the manufacturer's documents.",
+    "it": "Controlla questo punto sui documenti del produttore.",
+    "de": "Prüfe diesen Punkt in den Unterlagen des Herstellers.",
+    "es": "Comprueba este punto en la documentación del fabricante.",
+    "fr": "Vérifiez ce point dans les documents du fabricant.",
+    "pt": "Verifique este ponto na documentação do fabricante."
   },
   "driveCompat.unverified": {
     "en": "Not verified yet: review it under {place}.",
@@ -2279,5 +2287,37 @@
     "fr": "Shimano SureFit 3 ou 6 lobes",
     "pt": "Shimano SureFit, 3 ou 6 lóbulos"
   },
-  "driveConfig.cadenceUnit": {"it": "giri/min", "en": "rpm", "de": "U/min", "es": "rpm", "fr": "tr/min", "pt": "rpm"}
+  "driveConfig.cadenceUnit": {"it": "giri/min", "en": "rpm", "de": "U/min", "es": "rpm", "fr": "tr/min", "pt": "rpm"},
+  "driveCheck.external_sprockets": {"it": "Numero di pignoni esterni", "en": "External sprocket count", "de": "Anzahl externer Ritzel", "es": "Número de piñones externos", "fr": "Nombre de pignons externes", "pt": "Número de carretos externos"},
+  "driveCheck.primary_ratio": {"it": "Rapporto primario", "en": "Primary ratio", "de": "Primärübersetzung", "es": "Relación primaria", "fr": "Rapport primaire", "pt": "Relação primária"},
+  "driveCheck.gearbox_mount": {"it": "Attacco del cambio centrale al telaio", "en": "Gearbox mount", "de": "Getriebeaufnahme", "es": "Anclaje de la caja de cambios", "fr": "Fixation de la boîte de vitesses", "pt": "Fixação da caixa de velocidades"},
+  "driveCheck.gearbox_clearance": {"it": "Spazio attorno al cambio centrale", "en": "Gearbox clearance", "de": "Freiraum für das Getriebe", "es": "Holgura de la caja de cambios", "fr": "Dégagement de la boîte de vitesses", "pt": "Folga da caixa de velocidades"},
+  "driveCheck.rear_old": {"it": "Battuta mozzo posteriore (OLD)", "en": "Rear hub spacing (OLD)", "de": "Nabeneinbaubreite hinten (OLD)", "es": "Ancho del buje trasero entre contratuercas (OLD)", "fr": "Entraxe du moyeu arrière (OLD)", "pt": "Largura do cubo traseiro entre contraporcas (OLD)"},
+  "driveCheck.rear_dropout": {"it": "Forcellino posteriore", "en": "Rear dropout", "de": "Hinteres Ausfallende", "es": "Puntera trasera", "fr": "Patte arrière", "pt": "Ponteira traseira"},
+  "driveCheck.rear_axle": {"it": "Tipo di asse posteriore", "en": "Rear axle type", "de": "Hinterachstyp", "es": "Tipo de eje trasero", "fr": "Type d’axe arrière", "pt": "Tipo de eixo traseiro"},
+  "driveCheck.rear_axle_diameter": {"it": "Diametro asse posteriore", "en": "Rear axle diameter", "de": "Durchmesser der Hinterachse", "es": "Diámetro del eje trasero", "fr": "Diamètre de l’axe arrière", "pt": "Diâmetro do eixo traseiro"},
+  "driveCheck.rear_torque_reaction": {"it": "Vincolo anticoppia del mozzo", "en": "Hub torque support", "de": "Drehmomentabstützung der Nabe", "es": "Apoyo de reacción de par del buje", "fr": "Appui de reprise de couple du moyeu", "pt": "Apoio de reação ao binário do cubo"},
+  "driveCheck.drive_line": {"it": "Linea catena o cinghia", "en": "Chainline or beltline", "de": "Ketten- oder Riemenlinie", "es": "Línea de cadena o correa", "fr": "Ligne de chaîne ou de courroie", "pt": "Linha de corrente ou correia"},
+  "driveCheck.axle_interface": {"it": "Compatibilità asse e forcellino", "en": "Axle and dropout fit", "de": "Passung von Achse und Ausfallende", "es": "Compatibilidad de eje y puntera", "fr": "Compatibilité axe et patte", "pt": "Compatibilidade do eixo e da ponteira"},
+  "driveCheck.cassette_pairing": {"it": "Compatibilità pignone o cassetta", "en": "Sprocket or cassette fit", "de": "Ritzel- oder Kassettenkompatibilität", "es": "Compatibilidad de piñón o casete", "fr": "Compatibilité du pignon ou de la cassette", "pt": "Compatibilidade do carreto ou da cassete"},
+  "driveCheck.front_chainring_min": {"it": "Minimo denti corona", "en": "Minimum chainring teeth", "de": "Mindestzähnezahl am Kettenblatt", "es": "Mínimo de dientes del plato", "fr": "Nombre minimal de dents du plateau", "pt": "Mínimo de dentes do prato"},
+  "driveCheck.cassette_range_and_ebike": {"it": "Limite pignone e idoneità e-bike", "en": "Rear sprocket limit and e-bike suitability", "de": "Ritzelgrenze und E-Bike-Eignung", "es": "Límite del piñón y aptitud para e-bike", "fr": "Limite du pignon et compatibilité VAE", "pt": "Limite do carreto e compatibilidade com e-bike"},
+  "driveCheck.motor_torque": {"it": "Coppia del motore", "en": "Motor torque", "de": "Motordrehmoment", "es": "Par del motor", "fr": "Couple du moteur", "pt": "Binário do motor"},
+  "driveCheck.ebike_application": {"it": "Compatibilità del mozzo con e-bike", "en": "Hub e-bike suitability", "de": "E-Bike-Eignung der Nabe", "es": "Aptitud del buje para e-bike", "fr": "Compatibilité VAE du moyeu", "pt": "Compatibilidade do cubo com e-bike"},
+  "driveCheck.brake_and_torque_support": {"it": "Freno posteriore e vincolo anticoppia", "en": "Rear brake and torque support", "de": "Hinterradbremse und Drehmomentabstützung", "es": "Freno trasero y apoyo de reacción de par", "fr": "Frein arrière et reprise de couple", "pt": "Travão traseiro e apoio de reação ao binário"},
+  "driveCheck.shell_standard": {"it": "Standard scatola movimento", "en": "BB shell standard", "de": "Tretlagergehäusestandard", "es": "Estándar de la caja del pedalier", "fr": "Standard du boîtier de pédalier", "pt": "Padrão da caixa do movimento pedaleiro"},
+  "driveCheck.shell_width": {"it": "Larghezza scatola", "en": "Shell width", "de": "Gehäusebreite", "es": "Ancho de la caja", "fr": "Largeur du boîtier", "pt": "Largura da caixa"},
+  "driveCheck.shell_bore": {"it": "Foro BB", "en": "BB shell bore", "de": "Tretlagergehäusebohrung", "es": "Diámetro interior de la caja del pedalier", "fr": "Alésage du boîtier de pédalier", "pt": "Diâmetro interior da caixa do movimento pedaleiro"},
+  "driveCheck.chamfer_diameter": {"it": "Diametro esterno dello smusso", "en": "Chamfer outside diameter", "de": "Fasenaußendurchmesser", "es": "Diámetro exterior del chaflán", "fr": "Diamètre extérieur du chanfrein", "pt": "Diâmetro exterior do chanfro"},
+  "driveCheck.mount_mode": {"it": "Tipo di vincolo anticoppia", "en": "Torque support type", "de": "Art der Drehmomentabstützung", "es": "Tipo de apoyo de reacción de par", "fr": "Type de reprise de couple", "pt": "Tipo de apoio de reação ao binário"},
+  "driveCheck.torque_reaction": {"it": "Vincolo anticoppia al movimento centrale", "en": "Bottom-bracket torque support", "de": "Drehmomentabstützung am Tretlager", "es": "Apoyo de reacción de par en el pedalier", "fr": "Reprise de couple au pédalier", "pt": "Apoio de reação ao binário no movimento pedaleiro"},
+  "driveCheck.chainring_interface": {"it": "Compatibilità corona", "en": "Chainring fit", "de": "Kettenblatt-Kompatibilität", "es": "Compatibilidad del plato", "fr": "Compatibilité du plateau", "pt": "Compatibilidade do prato"},
+  "driveCheck.belt": {"it": "Cinghia", "en": "Belt", "de": "Riemen", "es": "Correa", "fr": "Courroie", "pt": "Correia"},
+  "driveCheck.front_sprocket": {"it": "Puleggia anteriore", "en": "Front sprocket", "de": "Riemenscheibe vorn", "es": "Polea delantera", "fr": "Pignon avant", "pt": "Polia dianteira"},
+  "driveCheck.rear_sprocket": {"it": "Puleggia posteriore", "en": "Rear sprocket", "de": "Riemenscheibe hinten", "es": "Polea trasera", "fr": "Pignon arrière", "pt": "Polia traseira"},
+  "driveCheck.frame_opening": {"it": "Apertura del telaio per la cinghia", "en": "Frame opening for the belt", "de": "Rahmenöffnung für den Riemen", "es": "Apertura del cuadro para la correa", "fr": "Ouverture du cadre pour la courroie", "pt": "Abertura do quadro para a correia"},
+  "driveCheck.beltline": {"it": "Linea cinghia", "en": "Beltline", "de": "Riemenlinie", "es": "Línea de correa", "fr": "Ligne de courroie", "pt": "Linha de correia"},
+  "driveCheck.application": {"it": "Uso previsto (Gates)", "en": "Intended use (Gates)", "de": "Einsatzbereich (Gates)", "es": "Uso previsto (Gates)", "fr": "Usage prévu (Gates)", "pt": "Utilização prevista (Gates)"},
+  "driveCheck.tensioner": {"it": "Sistema di tensionamento", "en": "Tensioning system", "de": "Spannmechanismus", "es": "Sistema de tensado", "fr": "Système de tension", "pt": "Sistema de tensionamento"},
+  "driveCheck.center_distance_and_travel": {"it": "Interasse e corsa di regolazione", "en": "Centre distance and adjustment travel", "de": "Achsabstand und Verstellweg", "es": "Distancia entre centros y recorrido de ajuste", "fr": "Entraxe et course de réglage", "pt": "Distância entre centros e curso de ajuste"}
 }

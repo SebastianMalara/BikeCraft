@@ -451,7 +451,27 @@ fn solve_with_seat_policy(
         } else {
             let stock = crate::parts::stock(Some(&spec.parts_used), &assignment.code, resources)?;
             let profile =
-                trimmed_profile(&stock, length, assignment.trim_start, assignment.reverse)?;
+                trimmed_profile(&stock, length, assignment.trim_start, assignment.reverse)
+                    .map_err(|mut err| {
+                        let end = assignment.trim_start + length;
+                        if err.message == "Tube stock is too short for this cut"
+                            && stock.length.is_finite()
+                            && end.is_finite()
+                        {
+                            let shown = crate::parts::tube_display_name(&spec.parts_used, &stock.code);
+                            let trim = if assignment.trim_start > 0. { "trim" } else { "" };
+                            err.refusal = Some(Box::new(crate::Refusal {
+                                rule: "stock_short",
+                                names: [name, "", ""],
+                                nums: [Some(stock.length), Some(end)],
+                                words: Some(Box::new([shown, trim.into()])),
+                                unit: "mm",
+                                whole: false,
+                                sprocket: None,
+                            }));
+                        }
+                        err
+                    })?;
             let volume = tube_volume(&stock, &profile)?;
             tubes.insert(name.into(),json!({"start":start,"end":end,"length":length,"stock":stock,"profile":profile,"volume_mm3":volume,"trim_start":assignment.trim_start,"trim_end":stock.length-length-assignment.trim_start}));
         }
@@ -1239,5 +1259,77 @@ mod tests {
             let trimmed = upper(stock(&[(0.0, 35.0), (1200.0, 28.0)]));
             assert_eq!((&tapered, &trimmed, &removed), (&uniform, &uniform, &uniform), "{preset}");
         }
+    }
+
+    #[test]
+    fn short_tube_stock_attaches_display_refusal_without_changing_wire_error() {
+        let resources = resources();
+        let albarda: Value = serde_json::from_str(include_str!("../../../examples/albarda-m.json")).unwrap();
+        let mut longtail = albarda.clone();
+        for (k, v) in [
+            ("front_bsd", 559.0),
+            ("rear_bsd", 406.0),
+            ("reach", 480.0),
+            ("stack", 650.0),
+            ("head_angle", 68.0),
+            ("chainstay", 650.0),
+            ("bb_drop", 45.0),
+            ("fork_length", 440.0),
+            ("fork_offset", 45.0),
+            ("front_tire_height", 50.0),
+            ("rear_tire_height", 50.0),
+        ] {
+            longtail[k] = json!(v);
+        }
+        let err = solve(&crate::models::frame_spec(&longtail).unwrap(), &resources).unwrap_err();
+        assert_eq!(err.code, "geometry_error");
+        assert_eq!(err.path, "/payload");
+        assert_eq!(err.message, "Tube stock is too short for this cut");
+        assert_eq!(err.subcode(), None);
+        assert_eq!(
+            serde_json::to_value(&err).unwrap(),
+            json!({"code":"geometry_error","path":"/payload","message":"Tube stock is too short for this cut"})
+        );
+        let r = err.refusal.as_deref().expect("stock_short refusal attached");
+        assert_eq!(r.rule, "stock_short");
+        assert_eq!(r.names, ["down_tube", "", ""]);
+        assert_eq!(r.nums[0], Some(750.0));
+        assert!(r.nums[1].is_some_and(|v| v > 762.2 && v < 762.3), "{:?}", r.nums);
+        assert_eq!(r.words.as_deref().map(|w| w.as_slice()), Some(["ZONA12750".into(), "trim".into()].as_slice()));
+
+        // Double-short frame reports top_tube first, and zero trim leaves words[1] empty.
+        let mut both_short = longtail.clone();
+        both_short["top_tube"] = json!({"code": "ZONL12670", "trim_start": 0.0, "reverse": false});
+        both_short["reach"] = json!(690.0);
+        let err = solve(&crate::models::frame_spec(&both_short).unwrap(), &resources).unwrap_err();
+        let r = err.refusal.as_deref().expect("top_tube refusal");
+        assert_eq!(r.names[0], "top_tube");
+        assert_eq!(r.words.as_deref().map(|w| w[1].as_str()), Some(""));
+
+        // Pinned own tube reports its shown display name and snapshot length.
+        let part: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/parts/v1/tube-datasheet.bcpart.json"
+        ))
+        .unwrap();
+        let digest = crate::parts::digest(&part).unwrap();
+        let id = part["record"]["code"].as_str().unwrap();
+        let pin_key = format!("user:{id}@{digest}");
+        let mut pinned = longtail;
+        pinned["down_tube"] = json!({"code": pin_key, "trim_start": 0.0, "reverse": false});
+        pinned["parts_used"] = json!({
+            pin_key: {
+                "origin": "user",
+                "part": part
+            }
+        });
+        let err = solve(&crate::models::frame_spec(&pinned).unwrap(), &resources).unwrap_err();
+        let r = err.refusal.as_deref().expect("pinned refusal");
+        assert_eq!(r.names[0], "down_tube");
+        assert_eq!(r.nums[0], Some(700.0));
+        assert_eq!(
+            r.words.as_deref().map(|w| w[0].as_str()),
+            Some("Acme 4130 double-butted")
+        );
+        assert_eq!(r.words.as_deref().map(|w| w[1].as_str()), Some(""));
     }
 }

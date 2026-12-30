@@ -209,10 +209,6 @@ fn a_project_file_the_app_cannot_read_is_refused_in_words() {
 
 // ---- Terms and form of address (L5) ----
 
-/// Files L6 rewrites; L6 removes this list.
-const HELD_FOR_L6: [&str; 5] =
-    ["shell-telaio.json", "shell-studi.json", "shell-diagrams-tubes.json", "shell-diagram-import.json", "shell-diagram-stays-sc2.json"];
-
 /// Lowercase whole words; accented letters stay inside their word.
 fn words(text: &str) -> Vec<String> {
     text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect()
@@ -241,7 +237,7 @@ const OTHER_SHEET_NAMES: [(&str, &[&str]); 4] = [
 ];
 
 /// The phrase that must not be there, if one is.
-fn wrong(lang: &str, text: &str) -> Option<&'static str> {
+fn wrong(lang: &str, key: &str, text: &str) -> Option<&'static str> {
     let all = words(text);
     let sheets = OTHER_SHEET_NAMES.iter().filter(|(l, _)| *l == lang).flat_map(|(_, names)| names.iter());
     if let Some(name) = sheets.into_iter().find(|name| holds(&all, name)) {
@@ -267,6 +263,7 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
             "do forqueta",
             "movimento central",
             "junção dos tirantes",
+            "avanço da forqueta",
         ],
         "fr" => &[
             "tube de direction",
@@ -274,6 +271,7 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
             "portée de cuvette",
             "portée de la bague de fourche",
             "boîte de pédalier",
+            "à empiècement",
             "tu",
             "ta",
             "tes",
@@ -282,8 +280,15 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
         "de" => &["sitz des gabelkonus"],
         _ => &[],
     };
-    if let Some(phrase) = banned.iter().find(|p| holds(&all, p)) {
+    let skip_es_seat = lang == "es" && matches!(key, "shop.memberLabels.captain-seat" | "shop.memberLabels.stoker-seat");
+    if let Some(phrase) = banned.iter().find(|p| !(skip_es_seat && **p == "tubo de sillín") && holds(&all, p)) {
         return Some(phrase);
+    }
+    if lang == "pt" && key == "diagram.seatstay_section.seat_stay_drop" && holds(&all, "união dos tirantes") {
+        return Some("união dos tirantes");
+    }
+    if lang == "pt" && key == "geometry.lockFormHelp" && clauses(text).iter().any(|c| c.first().is_some_and(|w| w == "bloqueia")) {
+        return Some("bloqueia");
     }
     // One cadence unit per language: giri/min, U/min, tr/min; "{rpm}" is a placeholder.
     if matches!(lang, "it" | "de" | "fr") && self::words(&text.replace("{rpm}", "")).iter().any(|w| w == "rpm") {
@@ -307,7 +312,7 @@ fn wrong(lang: &str, text: &str) -> Option<&'static str> {
         }
         "fr" => clauses(text)
             .iter()
-            .any(|c| c.first().is_some_and(|w| ["choisis", "saisis", "ajoute", "sélectionne", "vérifie", "prends"].contains(&w.as_str())))
+            .any(|c| c.first().is_some_and(|w| ["choisis", "saisis", "ajoute", "sélectionne", "vérifie", "prends", "verrouille"].contains(&w.as_str())))
             .then_some("informal address"),
         "de" => {
             // "Prüfen Sie": a verb in -en or -ern, then the capitalised address.
@@ -362,9 +367,80 @@ fn the_phrase_rules_catch_what_they_must_and_no_more() {
         ("de", "Sitz des Gabelkonus", "Außendurchmesser des Gabelkonus"),
         ("de", "Prüfen Sie die Werte.", "Prüfe die Werte."),
         ("de", "Ändern Sie den Wert.", "Eine Eigenschaft des Rohrs: Sie ergibt eine Masse."),
+        ("it", "Foderi orizzontali · vista dall’alto", "Foderi bassi · vista dall’alto"),
+        ("fr", "Verrouille le cadre pour empêcher les modifications.", "Verrouillez le cadre pour empêcher les modifications."),
+        ("fr", "Vue en plan indisponible pour le montage à empiècement", "Vue en plan indisponible avec le yoke de bases"),
+        ("pt", "com o avanço da forqueta", "com o desvio da forqueta"),
     ] {
-        assert!(wrong(lang, catch).is_some(), "{lang} must catch: {catch}");
-        assert_eq!(wrong(lang, pass), None, "{lang} must pass: {pass}");
+        assert!(wrong(lang, "", catch).is_some(), "{lang} must catch: {catch}");
+        assert_eq!(wrong(lang, "", pass), None, "{lang} must pass: {pass}");
+    }
+    assert!(wrong("pt", "geometry.lockFormHelp", "Bloqueia este quadro.").is_some());
+    assert!(wrong("pt", "geometry.lockFormHelp", "Bloqueia o quadro para impedir alterações.").is_some());
+    assert_eq!(wrong("pt", "geometry.lockFormHelp", "Bloqueie este quadro."), None);
+    assert_eq!(wrong("pt", "other.key", "Quando ativa, bloqueia o quadro."), None);
+    assert_eq!(wrong("pt", "other.key", "O quadro bloqueia as alterações."), None);
+    assert_eq!(wrong("es", "shop.memberLabels.captain-seat", "Tubo\u{00a0}de sillín delantero"), None);
+    assert!(wrong("es", "shop.memberLabels.captain-seat", "Tubo de la pipa").is_some());
+    assert!(wrong("es", "other.key", "Tubo de sillín").is_some());
+    assert!(wrong("pt", "diagram.seatstay_section.seat_stay_drop", "à união dos tirantes.").is_some());
+    assert_eq!(wrong("pt", "diagram.seatstay_section.seat_stay_drop", "à união das escoras superiores."), None);
+    assert_eq!(wrong("pt", "other.key", "união dos tirantes"), None);
+}
+
+#[test]
+fn import_sketch_insets_and_drop_end_on_base_tube_endpoints() {
+    let raw: serde_json::Value = serde_json::from_str(include_str!("../assets/i18n/shell-diagram-import.json")).unwrap();
+    let svg = raw["diagram.import_frame.svg"]["*"].as_str().unwrap();
+    let parse_points = |d: &str| -> Vec<String> {
+        let mut pts = Vec::new();
+        for seg in d.split('M').filter(|s| !s.is_empty()) {
+            for pair in seg.split('L').filter(|s| !s.is_empty()) {
+                pts.push(pair.trim().to_owned());
+            }
+        }
+        pts
+    };
+    let base_line = svg.lines().find(|l| l.contains("stroke=\"#24392d\"")).expect("base tube path");
+    let base_d = base_line.split("d=\"").nth(1).unwrap().split('"').next().unwrap();
+    let endpoints: std::collections::BTreeSet<String> = parse_points(base_d).into_iter().collect();
+
+    for key in ["seat_joint_inset", "seat_stay_drop", "top_joint_inset", "down_joint_inset"] {
+        let tag = format!("data-d=\"{key}\"");
+        let leader_line = svg.lines().find(|l| l.contains(&tag)).unwrap_or_else(|| panic!("missing {key}"));
+        let d = leader_line.split(" d=\"").nth(1).unwrap().split('"').next().unwrap();
+        let leaders: Vec<&str> = d.split('M').filter(|s| !s.is_empty()).collect();
+        assert_eq!(leaders.len(), 2, "{key}: expected two leader lines in {d}");
+        for leader in leaders {
+            let start = leader.split('L').next().unwrap().trim();
+            assert!(
+                endpoints.contains(start),
+                "{key}: leader starts at ({start}) which is not a tube endpoint in {endpoints:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn import_sketch_captions_match_row_names_in_all_six_languages() {
+    let import: serde_json::Value = serde_json::from_str(include_str!("../assets/i18n/shell-diagram-import.json")).unwrap();
+    for code in ["it", "en", "de", "es", "fr", "pt"] {
+        let studio: serde_json::Value = match code {
+            "it" => serde_json::from_str(include_str!("../assets/i18n/studio.it.json")).unwrap(),
+            "en" => serde_json::from_str(include_str!("../assets/i18n/studio.en.json")).unwrap(),
+            "de" => serde_json::from_str(include_str!("../assets/i18n/studio.de.json")).unwrap(),
+            "es" => serde_json::from_str(include_str!("../assets/i18n/studio.es.json")).unwrap(),
+            "fr" => serde_json::from_str(include_str!("../assets/i18n/studio.fr.json")).unwrap(),
+            _ => serde_json::from_str(include_str!("../assets/i18n/studio.pt.json")).unwrap(),
+        };
+        for field in ["chainstay", "seat_joint_inset"] {
+            let row = studio[format!("geometry.field.{field}")].as_str().unwrap();
+            let caption = import[format!("diagram.import_frame.{field}")][code].as_str().unwrap();
+            assert!(
+                caption.starts_with(row),
+                "{code} {field}: caption {caption:?} must start with row name {row:?}"
+            );
+        }
     }
 }
 
@@ -408,14 +484,14 @@ fn every_drawn_part_of_every_starter_has_a_name() {
     assert!(seen > 0 && raw.is_empty(), "{raw:#?}");
 }
 
-/// Every text of the locale files outside L6's, as (file, key, language, text).
+/// Every text of the locale files except recorded program text, as (file, key, language, text).
 fn texts() -> Vec<(String, String, String, String)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/i18n");
     let mut out = Vec::new();
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
         let file = path.file_name().unwrap().to_string_lossy().into_owned();
-        if !file.ends_with(".json") || HELD_FOR_L6.contains(&file.as_str()) {
+        if !file.ends_with(".json") {
             continue;
         }
         let table: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -448,7 +524,7 @@ fn the_tables_use_one_name_per_part_and_one_form_of_address() {
         .filter_map(|(file, key, lang, text)| {
             // tubeBom.note quotes the codes the CSV itself writes.
             let id = key != "tubeBom.note" && shows_an_id(&text);
-            let why = wrong(&lang, &text)
+            let why = wrong(&lang, &key, &text)
                 .or_else(|| id.then_some("an id"))
                 // A backtick is a table note copied in as text.
                 .or_else(|| (!text.starts_with("<svg") && text.contains('`')).then_some("a note"));
