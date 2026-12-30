@@ -49,18 +49,23 @@ fn reading(lang: Lang, row: &Value, pair: bool) -> String {
         }
     }
     lines.extend(alloy_label(lang, row));
-    if row["mass_g"].is_number() {
+    if row["basis"] == "modelled_stock" {
         let excluded: Vec<&str> = array(&row["excluded"])
             .iter()
             .filter_map(Value::as_str)
             .map(|id| lang.t(&format!("diagram.mass.excluded.{id}")))
             .collect();
         lines.push(lang.f("diagram.mass.basis", &[("excluded", &excluded.join(", "))]));
-        if row["material"] == "carbon" {
-            let density = lang.number(row["density_g_cm3"].as_f64().unwrap_or_default(), 2);
-            let density = lang.f("diagram.mass.density", &[("density", &density)]);
-            lines.push(format!("{density}, {}", lang.t("diagram.mass.nominal_carbon")));
-        }
+    }
+    let note = match row["density_basis"].as_str() {
+        Some("nominal_composite_not_laminate") => Some("diagram.mass.nominal_carbon"),
+        Some("nominal_steel" | "nominal_aluminium" | "nominal_titanium") => Some("diagram.mass.nominal"),
+        _ => None,
+    };
+    if let Some(note) = note {
+        let density = lang.number(row["density_g_cm3"].as_f64().unwrap_or_default(), 2);
+        let density = lang.f("diagram.mass.density", &[("density", &density)]);
+        lines.push(format!("{density}, {}", lang.t(note)));
     }
     if let Some(note) = conflict_summary(lang, &row["conflict"]) {
         lines.push(format!("⚠ {note}"));
@@ -370,5 +375,23 @@ mod tests {
             b[key] = value;
             assert!(!same(Lang::It, &a, &b), "{key}");
         }
+    }
+
+    #[test]
+    fn basis_and_density_are_read_from_the_report() {
+        let words = |row: &Value| reading(Lang::It, row, false);
+        // A basis that is not a modelled tube claims none, whatever the mass says.
+        let mut row = stay(100.0);
+        assert!(words(&row).contains("Tubo modellato; non contati: intagli"), "{}", words(&row));
+        row["basis"] = json!("unavailable");
+        assert!(!words(&row).contains("Tubo modellato"), "{}", words(&row));
+        // The density note follows its own basis, not the alloy.
+        let mut row = stay(100.0);
+        assert!(words(&row).contains("7,85 g/cm³, valore nominale") && !words(&row).contains("laminato"), "{}", words(&row));
+        row["density_basis"] = json!("nominal_composite_not_laminate");
+        assert!(words(&row).contains("7,85 g/cm³, composito nominale, non un laminato"), "{}", words(&row));
+        row["material"] = json!("carbon");
+        row["density_basis"] = Value::Null;
+        assert!(!words(&row).contains("g/cm³"), "{}", words(&row));
     }
 }

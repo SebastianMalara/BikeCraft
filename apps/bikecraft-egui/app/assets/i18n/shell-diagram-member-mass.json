@@ -351,6 +351,14 @@
     "fr": "Densité {density} g/cm³",
     "pt": "Densidade {density} g/cm³"
   },
+  "diagram.mass.nominal": {
+    "it": "valore nominale",
+    "en": "nominal value",
+    "de": "Nennwert",
+    "es": "valor nominal",
+    "fr": "valeur nominale",
+    "pt": "valor nominal"
+  },
   "diagram.mass.subtotal": {
     "it": "Subtotale delle masse stimate",
     "en": "Subtotal of the estimated masses",
