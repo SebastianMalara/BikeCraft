@@ -2882,7 +2882,11 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 Kind::Diagram { svg, height, marks } => {
                     if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
                         let linked = |letter| form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled);
-                        let target = |index: usize| frame_input_id(ui, opened, &form.fields[index]);
+                        // Only the material drawing's rows are pickers with their own widget id.
+                        let target = |index: usize| match f.key.as_str() {
+                            "mm.drawing" => frame_input_id(ui, opened, &form.fields[index]),
+                            _ => Id::NULL.with(("form-field", &form.fields[index].key)),
+                        };
                         let profile = f.key == "body_guide";
                         let marked = || marks.iter().filter_map(|&(letter, _)| Some((letter, linked(letter)?)));
                         let mut active = if profile {
