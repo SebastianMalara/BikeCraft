@@ -1695,6 +1695,14 @@ fn letters_shown(form: &crate::forms::Form) -> bool {
     form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
 }
 
+/// Whether the keyboard is on a front tube's picker, which stays while the
+/// material rows are waited for: nothing about their arrival moves it from there.
+pub(crate) fn picking_front_tube(ui: &Ui, opened: u64, form: &crate::forms::Form) -> bool {
+    let focused = ui.memory(|m| m.focused());
+    let mut pickers = form.fields.iter().filter(|f| f.key.starts_with("mat."));
+    pickers.any(|f| focused == Some(frame_input_id(ui, opened, f)))
+}
+
 pub(crate) fn frame_input_id(ui: &Ui, opened: u64, f: &crate::forms::Field) -> Id {
     ui.data(|d| d.get_temp::<Id>(Id::NULL.with(("frame-input", opened, &f.key)))).unwrap_or_else(|| Id::NULL.with(("form-field", &f.key)))
 }
@@ -3081,11 +3089,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
                     }
                     // Not from a tube picker in use: it would scroll the list from under it.
-                    let picking = || ui.memory(|m| m.focused()).is_some_and(|id| {
-                        let pickers = form.fields.iter().filter(|f| f.key.starts_with("mat."));
-                        pickers.into_iter().any(|f| frame_input_id(ui, opened, f) == id)
-                    });
-                    if focus_retry && f.key == "parts.retry" && !picking() {
+                    if focus_retry && f.key == "parts.retry" && !picking_front_tube(ui, opened, form) {
                         button.request_focus();
                     }
                     if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {

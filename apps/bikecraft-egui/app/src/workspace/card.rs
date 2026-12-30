@@ -300,7 +300,9 @@ pub(crate) fn focus_after_retry(app: &BikeCraftApp, ui: &Ui, close: &egui::Respo
     if form.and_then(|form| form.deferred.as_ref()).is_some_and(|(failed, _)| *failed) {
         ui.data_mut(|d| d.insert_temp(id, true));
     } else if ui.data(|d| d.get_temp::<bool>(id)).is_some() {
-        focus_after_pointer(ui, close);
+        if !form.is_some_and(|form| crate::form_ui::picking_front_tube(ui, opened, form)) {
+            focus_after_pointer(ui, close);
+        }
         // A tap still on the screen: ask again once it is gone.
         if !ui.input(|i| i.pointer.any_down() || i.pointer.any_released()) {
             ui.data_mut(|d| d.remove_temp::<bool>(id));

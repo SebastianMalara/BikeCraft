@@ -279,9 +279,8 @@ fn a_pick_on_a_rear_row_outlives_the_rows_going_away() {
 #[test]
 fn a_front_picker_in_focus_does_not_move_when_the_texts_arrive() {
     use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
-    // Full phone height: on a low one the picker sits at the end of the list, and
-    // moves when the Retry button under it goes away.
-    for (member, height) in [("down_tube", 844.0), ("seat_tube", 844.0)] {
+    // On a low one the picker sits at the end of the list, with Retry under it.
+    for (member, height) in [("down_tube", 844.0), ("seat_tube", 844.0), ("seat_tube", 540.0)] {
         MODULE.set(Status::Ready);
         TEXTS.set(Status::Loading);
         let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
@@ -314,6 +313,11 @@ fn a_front_picker_in_focus_does_not_move_when_the_texts_arrive() {
             steps(&mut h);
             assert_eq!(picker(&h), Some(before), "{member} {height} {status:?}: the picker moved");
             assert!(warned(&h), "{member} {height}");
+            let focused = h
+                .query_all_by_role(egui::Role::ComboBox)
+                .find(|n| n.accesskit_node().label().as_deref() == Some(label.as_str()))
+                .is_some_and(|n| n.accesskit_node().is_focused());
+            assert!(focused, "{member} {height} {status:?}: the focus left the picker");
         }
     }
     TEXTS.set(Status::Ready);
