@@ -154,7 +154,7 @@ async function main() {
             error => {
                 assert.equal(error.phaseTimeout, true);
                 assert.match(error.message, /the stubborn-close phase exceeded its 100 ms budget/);
-                assert.match(error.message, /page close did not finish within 1000 ms/);
+                assert.match(error.message, new RegExp(`page close did not finish within ${CLOSE_MS} ms`));
                 return true;
             });
         const took = performance.now() - t0;

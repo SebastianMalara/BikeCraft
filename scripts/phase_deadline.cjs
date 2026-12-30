@@ -17,7 +17,10 @@
 // code is needed here.
 'use strict';
 
-const CLOSE_MS = 1000;
+// The old 1 s limit failed 20 of 20 otherwise green runs at load 82–176.
+// The 5 s limit still expires under contention. Run the release check
+// at a 1-minute load below 45.
+const CLOSE_MS = 5000;
 
 // Start the close, wait at most ms for it, then report in any case. The result
 // tells closed, rejected and expired apart; a rejection keeps its error.
