@@ -345,7 +345,9 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
         // Beside the tube, so the letter does not hide the one it names.
         if let Some(p) = along(tube, 0.5) {
             let [x, y] = side.at(&p);
-            places.push((member.to_owned(), [x + 16.0, y]));
+            // The column is short on a phone: its letter stands further off, on the cargo side.
+            let x = if member == "steering_column" { x - 28.0 } else { x + 16.0 };
+            places.push((member.to_owned(), [x, y]));
         }
     }
     for (pair, sides, [top, _]) in [("seat", SIDES[0].1, VIEWS[1]), ("chain", SIDES[1].1, VIEWS[2])] {

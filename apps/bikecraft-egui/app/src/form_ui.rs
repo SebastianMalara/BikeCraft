@@ -1613,7 +1613,7 @@ fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Fo
         return;
     }
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-    if let Some(i) = form_schematic(ui, &app.tokens, rect, &app.doc().drawing.scene, form) {
+    if let Some(i) = form_schematic(ui, &app.tokens, rect, &app.doc().drawing.scene, form, opened) {
         focus_next_frame(app, ui, i);
     }
     ui.add_space(4.0);
@@ -4030,7 +4030,7 @@ fn free_beside(placed: &[egui::Pos2], home: egui::Pos2) -> egui::Pos2 {
 
 /// The panel's schematic of the real frame: ground points of the solved frame,
 /// the form's members in the accent and its letters; returns the clicked field.
-fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, form: &crate::forms::Form) -> Option<usize> {
+fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, form: &crate::forms::Form, opened: u64) -> Option<usize> {
     let p = ui.painter();
     p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let gp = &scene["ground_points"];
@@ -4095,7 +4095,8 @@ fn form_schematic(ui: &Ui, t: &Tokens, rect: Rect, scene: &serde_json::Value, fo
         c.y -= 12.0;
         c = free_beside(&placed, c).clamp(rect.min + vec2(12.0, 12.0), rect.max - vec2(12.0, 12.0));
         placed.push(c);
-        let focused = ui.memory(|m| m.has_focus(Id::NULL.with(("form-field", &f.key))));
+        let input = if f.key.starts_with("mat.") { frame_input_id(ui, opened, f) } else { Id::NULL.with(("form-field", &f.key)) };
+        let focused = ui.memory(|m| m.has_focus(input));
         if badge(ui, Id::NULL.with(("form-letter", i)), rect, c, (&letter.to_string(), &f.label, true), focused, false).clicked() {
             clicked = Some(i);
         }

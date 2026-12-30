@@ -445,7 +445,9 @@ fn check_drawing(a: &BikeCraftApp, split: bool) {
         let pose = bikecraft_core::ground::GroundPose::for_geometry(&solved);
         let ends = [pose.place(p3(&tube["start"])), pose.place(p3(&tube["end"]))];
         assert!(near(d.tubes[1][0], side(ends[0])) && near(d.tubes[1][1], side(ends[1])), "column: {:?}", d.tubes[1]);
-        badge("steering_column", beside(side(along(&ends, 0.5))));
+        // Left of the column, on the cargo side: a phone's badge is wider than 16 units.
+        let middle = side(along(&ends, 0.5));
+        badge("steering_column", [middle[0] - 28.0, middle[1]]);
     }
     for (pair, first) in [("seat", 2), ("chain", 5)] {
         let stay = |end: &str| -> Vec<P> {
@@ -873,7 +875,7 @@ fn a_pitched_long_john_keeps_the_column_in_place() {
         assert!(near(column[0], side(ends[0])) && near(column[1], side(ends[1])), "{material}: {column:?} not {:?}", ends.map(side));
         let letter = d.letters["steering_column"];
         let want = side(along(&ends, 0.5));
-        assert!(near(letter, [want[0] + 16.0, want[1]]), "{material}: {letter:?}");
+        assert!(near(letter, [want[0] - 28.0, want[1]]), "{material}: {letter:?}");
     }
 }
 
@@ -918,6 +920,19 @@ fn a_front_picker_after_a_rear_row_brings_the_schematic_back() {
         }
         steps(&mut h);
         assert!(!view(&h), "tap {tap}: the rear view stays over a front picker");
+        // With the keyboard on the picker, its badge on the frame is lit.
+        if !tap {
+            let f = h.state().as_ref().unwrap().form().unwrap();
+            let mark = f.field("mat.down_tube").unwrap().letter.unwrap();
+            let on = bikecraft_ui_kit::theme::tokens(&h.ctx).badge_colors(true).0;
+            let lit = h.query_all_by_label(&format!("{mark} — {front}")).any(|node| {
+                let center = node.rect().center();
+                h.output().shapes.iter().any(|s| {
+                    matches!(&s.shape, egui::Shape::Circle(c) if c.center.distance(center) < 1.0 && c.radius == 9.0 && c.fill == on)
+                })
+            });
+            assert!(lit, "{mark} — {front} is not lit while its picker has the focus");
+        }
     }
 }
 
