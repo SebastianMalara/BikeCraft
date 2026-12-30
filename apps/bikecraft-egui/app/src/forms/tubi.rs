@@ -30,7 +30,7 @@ pub const PANELS: &[Panel] = &[
         instant: rear_triangle_instant,
         action: rear_triangle_action,
     },
-    Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: no_action },
+    Panel { cmd: "material", frame_lock: true, build: material, apply: apply_material, instant: no_instant, action: material_action },
     Panel { cmd: "routing", frame_lock: false, build: routing, apply: apply_routing, instant: no_instant, action: routing_action },
     super::giunzioni::PANEL,
 ];
@@ -1712,6 +1712,7 @@ fn material(c: &Ctx) -> Form {
         let density = resolved["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![label, mat, density, mass_text(mass)]);
     }
+    super::member_mass_door::panel_rows(c, &mut f);
     // Fitted extra tubes carry their own material (steel, aluminium or titanium).
     let extra = c.geometry()["topology"]["extra_tubes"].as_array().cloned().unwrap_or_default();
     let solved = c.scene()["effective_geometry"]["extra_tubes"].as_array().cloned().unwrap_or_default();
@@ -1785,11 +1786,19 @@ fn apply_material(d: &Draft) -> Outcome {
     if extra {
         changes.push(("topology", topology));
     }
-    if changes.is_empty() {
+    let mut extras = Map::new();
+    extras.extend(super::member_mass_door::panel_edit(d).map(|map| ("member_materials".into(), map)));
+    if changes.is_empty() && extras.is_empty() {
         return Ok(None);
     }
-    d.engine().set_fields(d.doc(), scene, &changes, false).map(Some).map_err(|e| tube_error(d.app.lang(), &e))
+    d.engine().geometry_edit(d.doc(), scene, &changes, false, extras).map(Some).map_err(|e| tube_error(d.app.lang(), &e))
 }
+
+fn material_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+    super::member_mass_door::panel_action(app, key);
+    Ok(None)
+}
+
 
 // ----- Instradamento cavi ----------------------------------------------------------------------
 //

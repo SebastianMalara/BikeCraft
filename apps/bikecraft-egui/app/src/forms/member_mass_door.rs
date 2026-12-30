@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::{
     componenti::deferred::{self, Status},
-    lazy_member_mass, Ctx, Field, Form, Kind,
+    lazy_member_mass, Ctx, Draft, Field, Form, Kind,
 };
 use crate::a11y::Announcements;
 use crate::app::BikeCraftApp;
@@ -101,6 +101,36 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
         Some(Err(err)) => *estimate = err,
         None => *estimate = waiting(c, form),
     }
+}
+
+/// The Materiale panel's rows for the tubes of `member_materials`, or the wait for them.
+#[inline(never)]
+pub(crate) fn panel_rows(c: &Ctx, form: &mut Form) {
+    match report(c.app) {
+        Some(Ok(rep)) => lazy_member_mass::rows::panel(c, &rep, form),
+        Some(Err(err)) => form.notes.push(err),
+        None => {
+            let line = hold_part(c.lang, form);
+            form.notes.extend(line);
+        }
+    }
+}
+
+/// A button of those rows, or the panel's Retry.
+#[inline(never)]
+pub(crate) fn panel_action(app: &mut BikeCraftApp, key: &str) {
+    if key == "parts.retry" {
+        retry();
+    } else {
+        gate(status(app.lang()), || lazy_member_mass::rows::action(app, key));
+    }
+}
+
+/// The `member_materials` an Apply of those rows adds to the project edit: the
+/// whole map, or nothing when no row changed.
+#[inline(never)]
+pub(crate) fn panel_edit(d: &Draft) -> Option<Value> {
+    gate(status(d.app.lang()), || lazy_member_mass::rows::edit(d)).flatten()
 }
 
 /// Say what a weight counts, for a tube outside the report: raw catalogue

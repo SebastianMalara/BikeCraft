@@ -85,6 +85,27 @@ fn an_unchosen_procurement_file_does_not_ask_for_the_weights() {
     TEXTS.set(Status::Ready);
 }
 
+/// The material rows of the Materiale panel wait for the same module, offer
+/// Retry after a failure and leave the profile pickers usable meanwhile.
+#[test]
+fn the_material_rows_hold_until_the_texts_arrive() {
+    MODULE.set(Status::Ready);
+    for (state, key) in [(Status::Loading, "mass.loading"), (Status::Failed, "mass.failed")] {
+        TEXTS.set(state);
+        let mut a = app();
+        a.open_command("material");
+        let form = a.form().unwrap();
+        assert!(form.field("mm.head_tube").is_none(), "{key}");
+        assert!(form.field("mat.top_tube").is_some(), "{key}");
+        assert!(form.notes.iter().any(|n| n == Lang::It.t(key)), "{key}: {:?}", form.notes);
+        assert_eq!(form.field("parts.retry").is_some(), state == Status::Failed, "{key}");
+    }
+    TEXTS.set(Status::Ready);
+    let mut a = app();
+    a.open_command("material");
+    assert!(a.form().unwrap().field("mm.head_tube").is_some());
+}
+
 /// A stay's material conflict has no diagnostic of its own: Project checks
 /// still says it is waiting, and offers Retry after a failure.
 #[test]

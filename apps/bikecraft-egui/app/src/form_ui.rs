@@ -556,8 +556,13 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
     let mut drawing =
         form.as_ref().filter(|_| !crowded).and_then(|form| pinned_drawing(app, &mut child, form, opened, body.height(), sheet));
     if !crowded && (sheet || short_of_height(app, rect)) {
-        // A picture field of Joints is taller than the usual least room.
-        let picture = if cmd_id == "joints" { 48.0 } else { 0.0 };
+        // A picture field of Joints is taller than the usual least room, and so is a
+        // material row: its picker, mass and basis are read together.
+        let picture = match cmd_id {
+            "joints" => 48.0,
+            "material" => 150.0,
+            _ => 0.0,
+        };
         leave_room(&child, opened, body.with_max_y(body.max.y - picture));
     }
     let pinned_height = child.cursor().top() - diagram_top;
@@ -2877,7 +2882,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                 Kind::Diagram { svg, height, marks } => {
                     if let Some(img) = form_svg(ui, app.engine.svg_options(), &f.label, svg, *height, false) {
                         let linked = |letter| form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled);
-                        let target = |index: usize| Id::NULL.with(("form-field", &form.fields[index].key));
+                        let target = |index: usize| frame_input_id(ui, opened, &form.fields[index]);
                         let profile = f.key == "body_guide";
                         let marked = || marks.iter().filter_map(|&(letter, _)| Some((letter, linked(letter)?)));
                         let mut active = if profile {
@@ -2981,7 +2986,8 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         } else {
             row(ui);
         }
-        if frame && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
+        // The badges of the material drawing light up with their rows, too.
+        if (frame || f.key.starts_with("mm.")) && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
         }
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {

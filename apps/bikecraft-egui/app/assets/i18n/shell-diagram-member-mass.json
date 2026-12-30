@@ -246,5 +246,173 @@
     "es": "Aporte sin calcular: no hay aleación automática para estos materiales (no aptos, distintos, sin indicar o carbono)",
     "fr": "Métal d’apport non calculé : pas d’alliage automatique pour ces matériaux (inadaptés, différents, inconnus ou carbone)",
     "pt": "Metal de adição não calculado: sem liga automática para estes materiais (inadequados, diferentes, desconhecidos ou carbono)"
+  },
+  "diagram.mass.heading": {
+    "it": "Tubo sterzo e carro posteriore",
+    "en": "Head tube and rear triangle",
+    "de": "Steuerrohr und Hinterbau",
+    "es": "Tubo de dirección y triángulo trasero",
+    "fr": "Douille de direction et triangle arrière",
+    "pt": "Tubo da direção e triângulo traseiro"
+  },
+  "diagram.mass.pair.seat": {
+    "it": "Foderi alti ×2",
+    "en": "Seatstays ×2",
+    "de": "Sitzstreben ×2",
+    "es": "Tirantes ×2",
+    "fr": "Haubans ×2",
+    "pt": "Escoras superiores ×2"
+  },
+  "diagram.mass.pair.chain": {
+    "it": "Foderi bassi ×2",
+    "en": "Chainstays ×2",
+    "de": "Kettenstreben ×2",
+    "es": "Vainas ×2",
+    "fr": "Bases ×2",
+    "pt": "Escoras inferiores ×2"
+  },
+  "diagram.mass.split": {
+    "it": "Separa lati: {member}",
+    "en": "Split sides: {member}",
+    "de": "Seiten trennen: {member}",
+    "es": "Separar lados: {member}",
+    "fr": "Séparer les côtés : {member}",
+    "pt": "Separar lados: {member}"
+  },
+  "diagram.mass.reset": {
+    "it": "Togli la scelta: {member}",
+    "en": "Clear choice: {member}",
+    "de": "Auswahl entfernen: {member}",
+    "es": "Quitar la elección: {member}",
+    "fr": "Retirer le choix : {member}",
+    "pt": "Remover a escolha: {member}"
+  },
+  "diagram.mass.both": {
+    "it": "2 × {mass}",
+    "en": "2 × {mass}",
+    "de": "2 × {mass}",
+    "es": "2 × {mass}",
+    "fr": "2 × {mass}",
+    "pt": "2 × {mass}"
+  },
+  "diagram.mass.basis": {
+    "it": "Tubo modellato; non contati: {excluded}",
+    "en": "Modelled tube; not counted: {excluded}",
+    "de": "Modelliertes Rohr; nicht berücksichtigt: {excluded}",
+    "es": "Tubo modelado; sin contar: {excluded}",
+    "fr": "Tube modélisé ; non comptés : {excluded}",
+    "pt": "Tubo modelado; não contados: {excluded}"
+  },
+  "diagram.mass.excluded.facing_reaming_machining": {
+    "it": "spianatura e alesatura",
+    "en": "facing and reaming",
+    "de": "Planfräsen und Ausreiben",
+    "es": "refrentado y escariado",
+    "fr": "surfaçage et alésage",
+    "pt": "faceamento e escariação"
+  },
+  "diagram.mass.excluded.mitres": {
+    "it": "intagli",
+    "en": "mitres",
+    "de": "Ausklinkungen",
+    "es": "boquillas",
+    "fr": "gueules de loup",
+    "pt": "bocas de lobo"
+  },
+  "diagram.mass.excluded.dropout_flanges": {
+    "it": "innesti dei forcellini",
+    "en": "dropout flanges",
+    "de": "Ausfallenden-Laschen",
+    "es": "encajes de las punteras",
+    "fr": "languettes des pattes",
+    "pt": "encaixes das ponteiras"
+  },
+  "diagram.mass.excluded.brake_hole": {
+    "it": "foro del freno",
+    "en": "brake hole",
+    "de": "Bremsbohrung",
+    "es": "taladro del freno",
+    "fr": "perçage du frein",
+    "pt": "furo do travão"
+  },
+  "diagram.mass.excluded.nut_recess": {
+    "it": "sede del dado",
+    "en": "nut recess",
+    "de": "Mutternsenkung",
+    "es": "alojamiento de la tuerca",
+    "fr": "logement de l’écrou",
+    "pt": "sede da porca"
+  },
+  "diagram.mass.density": {
+    "it": "Densità {density} g/cm³",
+    "en": "Density {density} g/cm³",
+    "de": "Dichte {density} g/cm³",
+    "es": "Densidad {density} g/cm³",
+    "fr": "Densité {density} g/cm³",
+    "pt": "Densidade {density} g/cm³"
+  },
+  "diagram.mass.subtotal": {
+    "it": "Subtotale delle masse stimate",
+    "en": "Subtotal of the estimated masses",
+    "de": "Zwischensumme der geschätzten Massen",
+    "es": "Subtotal de las masas estimadas",
+    "fr": "Sous-total des masses estimées",
+    "pt": "Subtotal das massas estimadas"
+  },
+  "diagram.mass.missing": {
+    "it": "Tubi senza stima: {count}",
+    "en": "Tubes without an estimate: {count}",
+    "de": "Rohre ohne Schätzung: {count}",
+    "es": "Tubos sin estimación: {count}",
+    "fr": "Tubes sans estimation : {count}",
+    "pt": "Tubos sem estimativa: {count}"
+  },
+  "diagram.mass.outside": {
+    "it": "Fuori dal subtotale: scatola movimento, carro legacy, seconda fila del Longtail, rotaie del Tandem, gli altri tubi aggiunti, anche quelli raccordati. Orizzontale, obliquo e sella sono nella tabella.",
+    "en": "Not in the subtotal: bottom bracket shell, legacy yoke, the Longtail second row, Tandem rails and other added tubes, fitted ones included. Top, down and seat tube are in the table.",
+    "de": "Nicht in der Zwischensumme: Tretlagergehäuse, altes Joch, zweite Longtail-Reihe, Tandemschienen und andere zusätzliche Rohre, auch angepasste. Ober-, Unter- und Sitzrohr stehen in der Tabelle.",
+    "es": "Fuera del subtotal: caja del pedalier, yugo antiguo, segunda fila del Longtail, raíles del Tándem y otros tubos añadidos, también los ajustados. Los tubos superior, diagonal y de sillín están en la tabla.",
+    "fr": "Hors sous-total : boîtier de pédalier, ancien étrier, seconde rangée du Longtail, rails du Tandem et autres tubes ajoutés, même ajustés. Les tubes supérieur, diagonal et de selle sont dans le tableau.",
+    "pt": "Fora do subtotal: caixa do movimento pedaleiro, forqueta antiga, segunda fila do Longtail, calhas do Tandem e outros tubos adicionados, mesmo ajustados. Os tubos superior, diagonal e do selim estão na tabela."
+  },
+  "diagram.mass.view.side": {
+    "it": "Vista di lato",
+    "en": "Side view",
+    "de": "Seitenansicht",
+    "es": "Vista lateral",
+    "fr": "Vue de côté",
+    "pt": "Vista lateral"
+  },
+  "diagram.mass.view.seat": {
+    "it": "Foderi alti dall’alto",
+    "en": "Seatstays from above",
+    "de": "Sitzstreben von oben",
+    "es": "Tirantes desde arriba",
+    "fr": "Haubans vus de dessus",
+    "pt": "Escoras superiores de cima"
+  },
+  "diagram.mass.view.chain": {
+    "it": "Foderi bassi dall’alto",
+    "en": "Chainstays from above",
+    "de": "Kettenstreben von oben",
+    "es": "Vainas desde arriba",
+    "fr": "Bases vues de dessus",
+    "pt": "Escoras inferiores de cima"
+  },
+  "diagram.mass.left": {
+    "it": "sinistra",
+    "en": "left",
+    "de": "links",
+    "es": "izquierda",
+    "fr": "gauche",
+    "pt": "esquerda"
+  },
+  "diagram.mass.right": {
+    "it": "destra",
+    "en": "right",
+    "de": "rechts",
+    "es": "derecha",
+    "fr": "droite",
+    "pt": "direita"
   }
 }

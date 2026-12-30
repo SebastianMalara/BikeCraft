@@ -1,0 +1,346 @@
+//! The Materiale panel's rows for `member_materials`: one per tube of the mass
+//! report, with its picker, mass and basis, and the drawing their letters point at.
+//! Split out with its parent; reach it only through `member_mass_door`.
+use std::fmt::Write as _;
+
+use serde_json::{json, Map, Value};
+
+use super::{alloy_label, conflict_summary, material_label, reason_label};
+use crate::forms::officina::{array, member_label};
+use crate::forms::{tubi, Ctx, Draft, Field, Form, Kind};
+use crate::i18n::{estimate_g, Lang};
+
+const ALLOYS: [&str; 4] = ["steel", "aluminium", "titanium", "carbon"];
+const SIDES: [(&str, [&str; 2]); 2] = [("seat", ["seat_left", "seat_drive"]), ("chain", ["chain_left", "chain_drive"])];
+
+/// The members a row's key stands for: a pair, or the one it names.
+fn members(target: &str) -> Vec<&str> {
+    match SIDES.iter().find(|(pair, _)| target.strip_prefix("pair.") == Some(*pair)) {
+        Some((_, sides)) => sides.to_vec(),
+        None => vec![target],
+    }
+}
+
+/// Whether both sides read the same, so one ×2 row says all there is.
+fn same(a: &Value, b: &Value) -> bool {
+    let grams = |row: &Value| row["mass_g"].as_f64().map(|g| (g * 10.0).round());
+    grams(a) == grams(b) && ["material", "material_source", "unavailable_reason", "conflict"].iter().all(|key| a[key] == b[key])
+}
+
+fn label(lang: Lang, c: &Ctx, target: &str) -> String {
+    match target.strip_prefix("pair.") {
+        Some(pair) => lang.t(&format!("diagram.mass.pair.{pair}")).to_owned(),
+        None => member_label(lang, &c.app.tubes(), target),
+    }
+}
+
+/// Mass, alloy and basis of a row, one line each.
+fn reading(lang: Lang, row: &Value, pair: bool) -> String {
+    let mut lines = Vec::new();
+    match row["mass_g"].as_f64() {
+        Some(g) => {
+            let mass = estimate_g(lang, g, 0);
+            lines.push(if pair { lang.f("diagram.mass.both", &[("mass", &mass)]) } else { mass });
+        }
+        None => {
+            let reason = reason_label(lang, row["unavailable_reason"].as_str().unwrap_or_default());
+            lines.push(format!("{} · {reason}", lang.t("diagram.mass.unavailable")));
+        }
+    }
+    lines.extend(alloy_label(lang, row));
+    if row["mass_g"].is_number() {
+        let excluded: Vec<&str> = array(&row["excluded"])
+            .iter()
+            .filter_map(Value::as_str)
+            .map(|id| lang.t(&format!("diagram.mass.excluded.{id}")))
+            .collect();
+        lines.push(lang.f("diagram.mass.basis", &[("excluded", &excluded.join(", "))]));
+        if row["material"] == "carbon" {
+            let density = lang.number(row["density_g_cm3"].as_f64().unwrap_or_default(), 2);
+            let density = lang.f("diagram.mass.density", &[("density", &density)]);
+            lines.push(format!("{density}, {}", lang.t("diagram.mass.nominal_carbon")));
+        }
+    }
+    if let Some(note) = conflict_summary(lang, &row["conflict"]) {
+        lines.push(format!("⚠ {note}"));
+    }
+    lines.join("\n")
+}
+
+/// Add the drawing, a row per tube (or per equal pair) and the subtotal.
+#[inline(never)]
+pub(in crate::forms) fn panel(c: &Ctx, report: &Value, form: &mut Form) {
+    let lang = c.lang;
+    let chosen = &c.geometry()["member_materials"];
+    let rows = array(&report["members"]);
+    let row = |member: &str| rows.iter().find(|r| r["member"] == member);
+    // The rows in the plan's order: the report's, with an equal pair as one.
+    let mut targets: Vec<(String, &Value)> = Vec::new();
+    for r in rows {
+        let member = r["member"].as_str().unwrap_or_default();
+        match SIDES.iter().find(|(_, sides)| sides.contains(&member)) {
+            Some((pair, [left, drive])) => {
+                let split = c.sel.contains_key(&format!("mm.split.{pair}"));
+                let both = row(left).zip(row(drive)).filter(|(a, b)| !split && same(a, b));
+                match both {
+                    Some(_) if member == *left => targets.push((format!("pair.{pair}"), r)),
+                    Some(_) => {}
+                    None => targets.push((member.to_owned(), r)),
+                }
+            }
+            None => targets.push((member.to_owned(), r)),
+        }
+    }
+    let first = b'A' + form.fields.iter().filter(|f| f.anchor.is_some()).count() as u8;
+    let lettered: Vec<(char, &str)> = targets.iter().zip(first..).map(|((target, _), l)| (char::from(l), target.as_str())).collect();
+    let column = row("steering_column").map_or(&Value::Null, |r| &r["path"]);
+    let (svg, marks) = drawing(c, column, &lettered);
+    form.push(Field::new("mm.drawing", lang.t("diagram.mass.heading"), Kind::Diagram { svg, height: 320.0, marks }, ""));
+    let mut options = vec![(String::new(), c.t("tube.authored.materialNone"))];
+    options.extend(ALLOYS.iter().map(|m| (m.to_string(), material_label(lang, m))));
+    for ((target, r), (letter, _)) in targets.iter().zip(&lettered) {
+        let value = chosen[members(target)[0]].as_str().unwrap_or("");
+        let name = label(lang, c, target);
+        let pair = target.strip_prefix("pair.");
+        let picker = Field::new(format!("mm.{target}"), &name, Kind::Choice(options.clone()), value);
+        form.push(picker.letter(*letter).hint(reading(lang, r, pair.is_some())));
+        if let Some(pair) = pair {
+            let text = lang.f("diagram.mass.split", &[("member", &name)]);
+            form.push(Field::new(format!("mm.split.{pair}"), text, Kind::Button, ""));
+        }
+        if !value.is_empty() {
+            let text = lang.f("diagram.mass.reset", &[("member", &name)]);
+            form.push(Field::new(format!("mm.reset.{target}"), text, Kind::Button, ""));
+        }
+    }
+    let total = report["subtotal_mass_g"].as_f64().map_or("—".into(), |g| estimate_g(lang, g, 0));
+    // What the sum misses is read with the sum, not among the panel's notes below.
+    let count = report["missing_count"].as_u64().unwrap_or(0);
+    let outside = lang.t("diagram.mass.outside");
+    let left = if count > 0 {
+        format!("{}\n{outside}", lang.f("diagram.mass.missing", &[("count", &count.to_string())]))
+    } else {
+        outside.to_owned()
+    };
+    form.push(Field::new("mm.subtotal", lang.t("diagram.mass.subtotal"), Kind::Info, total).hint(left));
+}
+
+/// Split a pair into its sides, or drop a row's choice: neither edits the project.
+#[inline(never)]
+pub(in crate::forms) fn action(app: &mut crate::app::BikeCraftApp, key: &str) {
+    let typed = tubi::typed(app);
+    if let Some(pair) = key.strip_prefix("mm.split.") {
+        let value = typed.get(&format!("mm.pair.{pair}")).cloned().unwrap_or_default();
+        let extra: Vec<(String, String)> = members(&format!("pair.{pair}")).iter().map(|m| (format!("mm.{m}"), value.clone())).collect();
+        let key = key.to_owned();
+        tubi::restructure(
+            app,
+            |sel| {
+                sel.insert(key, "1".into());
+            },
+            &extra,
+        );
+    } else if let Some(target) = key.strip_prefix("mm.reset.") {
+        tubi::restructure(app, |_| {}, &[(format!("mm.{target}"), String::new())]);
+    }
+}
+
+/// The saved map with this Apply's choices, or nothing when no row changed. It starts
+/// from the saved one and only rows of tubes the frame has can add to it.
+#[inline(never)]
+pub(in crate::forms) fn edit(d: &Draft) -> Option<Value> {
+    let mut map: Map<String, Value> = d.geometry()["member_materials"].as_object().cloned().unwrap_or_default();
+    let mut changed = false;
+    for (f, value) in &d.edits {
+        let Some(target) = f.key.strip_prefix("mm.") else { continue };
+        for member in members(target) {
+            match value.as_str().filter(|v| !v.is_empty()) {
+                Some(alloy) => map.insert(member.to_owned(), json!(alloy)),
+                None => map.remove(member),
+            };
+            changed = true;
+        }
+    }
+    changed.then(|| Value::Object(map))
+}
+
+// ----- the drawing --------------------------------------------------------------------------
+
+type Point = [f64; 3];
+
+fn point(v: &Value) -> Option<Point> {
+    Some([v[0].as_f64()?, v[1].as_f64()?, v[2].as_f64()?])
+}
+
+/// The solved path of a stay or a bridge; without a rear triangle, a plain one
+/// from the rear axle, spread as a usual frame's.
+fn path(scene: &Value, member: &str) -> Vec<Point> {
+    let kind = if member.ends_with("bridge") { "bridges" } else { "stays" };
+    let solved: Vec<Point> =
+        array(&scene["rear_triangle"][kind][member]["sections"]).iter().filter_map(|s| point(&s["origin_mm"])).collect();
+    if solved.len() > 1 || kind == "bridges" {
+        return solved;
+    }
+    let points = &scene["ground_points"];
+    let joint = if member.starts_with("seat") { "seat_stay_joint" } else { "bb" };
+    let side = if member.ends_with("left") { 1.0 } else { -1.0 };
+    [("rear_axle", 67.5), (joint, 20.0)]
+        .iter()
+        .filter_map(|(name, y)| point(&points[name]).map(|p| [p[0], side * y, p[2]]))
+        .collect()
+}
+
+/// The Long John column's two ends, for its row of the report (the drawing scene
+/// carries no added tubes): the family study's anchors on the legacy frame, else
+/// the solved tube.
+pub(super) fn column(resources: &bikecraft_core::Resources, document: &Value) -> Value {
+    if document["special_frame"].is_object() {
+        let study = bikecraft_core::special_frames::resolve(document, resources).unwrap_or_default();
+        let anchors = &study["geometry"]["frame_connectivity"]["anchors_mm"];
+        return json!([anchors["front_bottom"], anchors["front_top"]]);
+    }
+    let geometry = if document["frame"].is_object() { &document["frame"]["geometry"] } else { &document["geometry"] };
+    let solved = bikecraft_core::models::frame_spec(geometry)
+        .and_then(|spec| bikecraft_core::geometry::solve(&spec, resources))
+        .unwrap_or_default();
+    let tube = array(&solved["extra_tubes"]).iter().find(|t| t["id"] == "steering-column");
+    tube.map_or(Value::Null, |t| json!([t["start"], t["end"]]))
+}
+
+/// Maps model coordinates into a box of the drawing.
+struct Fit {
+    scale: [f64; 2],
+    offset: [f64; 2],
+    axes: [usize; 2],
+}
+
+impl Fit {
+    /// `uniform` keeps the proportions; a view from above stretches the width of
+    /// the bike so the two sides stay apart.
+    fn new(points: &[Point], axes: [usize; 2], [x, y, w, h]: [f64; 4], uniform: bool) -> Self {
+        let range = |axis: usize| {
+            points.iter().fold([f64::MAX, f64::MIN], |[lo, hi], p| [lo.min(p[axis]), hi.max(p[axis])])
+        };
+        let (a, b) = (range(axes[0]), range(axes[1]));
+        let span = |r: [f64; 2]| (r[1] - r[0]).max(1.0);
+        let mut scale = [w / span(a), h / span(b)];
+        if uniform {
+            scale = [scale[0].min(scale[1]); 2];
+        }
+        let offset = [x + w / 2.0 - (a[0] + a[1]) / 2.0 * scale[0], y + h / 2.0 + (b[0] + b[1]) / 2.0 * scale[1]];
+        Self { scale, offset, axes }
+    }
+
+    fn at(&self, p: &Point) -> [f64; 2] {
+        [self.offset[0] + p[self.axes[0]] * self.scale[0], self.offset[1] - p[self.axes[1]] * self.scale[1]]
+    }
+}
+
+// A narrow card's width, so the words keep their size there.
+const WIDTH: f64 = 270.0;
+const HEIGHT: f64 = 330.0;
+
+fn line(svg: &mut String, fit: &Fit, path: &[Point], strong: bool) {
+    let style = if strong { r#"data-drawing-annotations="" stroke-width="4""# } else { r#"stroke-width="1.4" opacity=".7""# };
+    let _ = write!(svg, "<polyline {style} points=\"");
+    for p in path {
+        let [x, y] = fit.at(p);
+        let _ = write!(svg, "{x:.1},{y:.1} ");
+    }
+    svg.push_str("\"/>");
+}
+
+fn caption(svg: &mut String, x: f64, y: f64, text: &str) {
+    let _ = write!(svg, r#"<text x="{x:.0}" y="{y:.0}" stroke="none" fill="black">{text}</text>"#);
+}
+
+/// The point halfway along a path, by length.
+fn middle(path: &[Point]) -> Option<Point> {
+    let step = |a: &Point, b: &Point| (0..3).map(|i| (b[i] - a[i]).powi(2)).sum::<f64>().sqrt();
+    let mut left: f64 = path.windows(2).map(|w| step(&w[0], &w[1])).sum::<f64>() / 2.0;
+    for w in path.windows(2) {
+        let length = step(&w[0], &w[1]);
+        if length >= left && length > 0.0 {
+            return Some(std::array::from_fn(|i| w[0][i] + (w[1][i] - w[0][i]) * left / length));
+        }
+        left -= length;
+    }
+    path.first().copied()
+}
+
+/// The frame from the side with the head tube and the Long John column, then the
+/// seat stays and the chainstays from above, each with its bridge.
+fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(char, [f32; 2])>) {
+    let scene = c.scene();
+    let at = |name: &str| point(&scene["ground_points"][name]);
+    let segment = |a: &str, b: &str| -> Vec<Point> { at(a).into_iter().chain(at(b)).collect() };
+    let head = segment("head_bottom", "head_top");
+    let column: Vec<Point> = array(column).iter().filter_map(point).collect();
+    let frame: Vec<Vec<Point>> = [
+        ("rear_axle", "bb"),
+        ("bb", "seat_top"),
+        ("seat_top", "head_top"),
+        ("bb", "head_bottom"),
+        ("rear_axle", "seat_stay_joint"),
+        ("head_bottom", "front_axle"),
+    ]
+    .iter()
+    .map(|(a, b)| segment(a, b))
+    .collect();
+    let all: Vec<Point> = frame.iter().flatten().chain(&head).chain(&column).copied().collect();
+    let side = Fit::new(&all, [0, 2], [20.0, 24.0, WIDTH - 40.0, 112.0], true);
+    let mut svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="DejaVu Sans" font-size="13"><g stroke="black" fill="none" stroke-linecap="round">"#
+    );
+    caption(&mut svg, 6.0, 14.0, c.lang.t("diagram.mass.view.side"));
+    for tube in &frame {
+        line(&mut svg, &side, tube, false);
+    }
+    line(&mut svg, &side, &head, true);
+    line(&mut svg, &side, &column, true);
+    let mut places = Vec::new();
+    for (member, tube) in [("head_tube", &head), ("steering_column", &column)] {
+        // Beside the tube, so the letter does not hide the one it names.
+        if let Some(p) = middle(tube) {
+            let [x, y] = side.at(&p);
+            places.push((member, [x + 16.0, y]));
+        }
+    }
+    for (pair, sides, top) in [("seat", SIDES[0].1, 144.0), ("chain", SIDES[1].1, 244.0)] {
+        let bridge = if pair == "seat" { "seat_bridge" } else { "chain_bridge" };
+        let paths = [path(scene, sides[0]), path(scene, sides[1]), path(scene, bridge)];
+        let all: Vec<Point> = paths.iter().flatten().copied().collect();
+        if all.is_empty() {
+            continue;
+        }
+        let fit = Fit::new(&all, [0, 1], [80.0, top + 28.0, WIDTH - 96.0, 60.0], false);
+        caption(&mut svg, 6.0, top + 12.0, c.lang.t(&format!("diagram.mass.view.{pair}")));
+        for p in &paths {
+            line(&mut svg, &fit, p, true);
+        }
+        for (tube, side) in paths.iter().zip(["left", "right"]) {
+            // At the dropout, where the two sides are furthest apart.
+            if let Some(end) = tube.iter().min_by(|a, b| a[0].total_cmp(&b[0])) {
+                caption(&mut svg, 6.0, fit.at(end)[1] + 4.0, c.lang.t(&format!("diagram.mass.{side}")));
+            }
+        }
+        for (member, tube) in [(sides[0], &paths[0]), (sides[1], &paths[1]), (bridge, &paths[2])] {
+            if let Some(p) = middle(tube) {
+                // The bridge is short: its letter goes beside it.
+                let [x, y] = fit.at(&p);
+                places.push((member, [x + if member == bridge { 16.0 } else { 0.0 }, y]));
+            }
+        }
+    }
+    svg.push_str("</g></svg>");
+    let marks = lettered
+        .iter()
+        .filter_map(|&(letter, target)| {
+            // A pair's one letter sits on its right side.
+            let member = members(target).pop()?;
+            let [x, y] = places.iter().find(|(m, _)| *m == member)?.1;
+            Some((letter, [(x / WIDTH) as f32, (y / HEIGHT) as f32]))
+        })
+        .collect();
+    (svg, marks)
+}
