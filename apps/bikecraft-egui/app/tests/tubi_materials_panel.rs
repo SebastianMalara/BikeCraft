@@ -817,3 +817,44 @@ fn on_a_phone_the_focused_tube_is_seen_with_its_picker_and_reading() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// A taller front tyre tips the whole frame on the ground: the column's ends and
+/// letter stand with it, on both formats.
+#[test]
+fn a_pitched_long_john_keeps_the_column_in_place() {
+    for material in [true, false] {
+        let mut doc = long_john(material);
+        let tyre = doc["geometry"]["front_tire_height"].as_f64().unwrap_or(28.0);
+        doc["geometry"]["front_tire_height"] = json!(tyre + 40.0);
+        let mut a = loaded(Lang::It, doc);
+        a.open_command("material");
+        let scene = &a.doc().drawing.scene;
+        let pitch = scene["ground_points"]["seat_top"].clone();
+        let d = drawn(&a);
+        let doc = a.doc().document.clone();
+        let spec = bikecraft_core::models::frame_spec(&doc["geometry"]).unwrap();
+        // The frame the schematic shows is this one, posed.
+        let solved = bikecraft_core::geometry::solve(&spec, a.engine.resources()).unwrap();
+        let pose = bikecraft_core::ground::GroundPose::for_geometry(&solved);
+        assert!(pose.pitch.to_degrees().abs() > 1.0, "{material}: level frame proves nothing ({pitch})");
+        let ends = if material {
+            let tube = solved["extra_tubes"].as_array().unwrap().iter().find(|t| t["id"] == "steering-column").unwrap();
+            [p3(&tube["start"]), p3(&tube["end"])]
+        } else {
+            let special = bikecraft_core::special_frames::resolve(&doc, a.engine.resources()).unwrap();
+            let anchors = &special["geometry"]["frame_connectivity"]["anchors_mm"];
+            [p3(&anchors["front_bottom"]), p3(&anchors["front_top"])]
+        }
+        .map(|p| pose.place(p));
+        let at = |name: &str| p3(&scene["ground_points"][name]);
+        let (rear, bb) = (at("rear_axle"), at("bb"));
+        let [from, to] = [d.frame[0][0], d.frame[0][1]];
+        let k = (to[0] - from[0]) / (bb[0] - rear[0]);
+        let side = |p: P| [from[0] + (p[0] - rear[0]) * k, from[1] - (p[2] - rear[2]) * k];
+        let column = &d.tubes[1];
+        assert!(near(column[0], side(ends[0])) && near(column[1], side(ends[1])), "{material}: {column:?} not {:?}", ends.map(side));
+        let letter = d.letters["steering_column"];
+        let want = side(along(&ends, 0.5));
+        assert!(near(letter, [want[0] + 16.0, want[1]]), "{material}: {letter:?}");
+    }
+}

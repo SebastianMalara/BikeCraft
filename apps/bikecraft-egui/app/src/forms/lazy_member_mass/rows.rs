@@ -314,8 +314,14 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
     let at = |name: &str| point(&scene["ground_points"][name]);
     let segment = |a: &str, b: &str| -> Vec<Point> { at(a).into_iter().chain(at(b)).collect() };
     let head = segment("head_bottom", "head_top");
-    // The column is solved in model coordinates, the scene's points stand on the ground.
-    let pose = scene["ground_pitch_deg"].is_number().then(|| GroundPose::for_geometry(scene));
+    // The column is solved in model coordinates, the scene's points stand on the ground:
+    // the same frame tipped about the bottom bracket, by what its seat top shows.
+    let geometry = &scene["effective_geometry"];
+    let seat = geometry["seat_angle"].as_f64().zip(geometry["seat_length"].as_f64());
+    let pose = at("seat_top").zip(seat).map(|(top, (angle, length))| {
+        let (sin, cos) = angle.to_radians().sin_cos();
+        GroundPose::from_pitch(top[2].atan2(top[0]) - (length * sin).atan2(-length * cos))
+    });
     let column: Vec<Point> = array(column).iter().filter_map(point).map(|p| pose.map_or(p, |pose| pose.place(p))).collect();
     // Only the tubes this frame has: a Long John has no top or down tube.
     let topology = &c.geometry()["topology"];
