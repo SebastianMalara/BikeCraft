@@ -628,7 +628,8 @@ pub fn params_panel(app: &mut BikeCraftApp, ui: &mut Ui, rect: Rect, mode: Param
             }
         });
     if cmd_id == "material" {
-        hold_late_rows(&child, opened, form.as_ref().is_some_and(|f| f.deferred.is_some()), &out);
+        let waiting = form.as_ref().is_some_and(|f| f.deferred.is_some());
+        hold_late_rows(&child, opened, waiting, form.as_ref().is_some_and(|f| f.field("mm.drawing").is_some()), &out);
     }
     if let Some(index) = drawing.and_then(|d| d.clicked) {
         focus_next_frame(app, &child, index);
@@ -1569,22 +1570,34 @@ fn show_reading(ui: &Ui, form: &crate::forms::Form, opened: u64) {
     ui.ctx().request_repaint();
 }
 
-/// The material rows come in above the front table when their texts have loaded:
-/// someone already reading below that point stays on the same line.
-fn hold_late_rows<R>(ui: &Ui, opened: u64, waiting: bool, out: &egui::scroll_area::ScrollAreaOutput<R>) {
+/// The material panel's texts arrive after it is on screen. Someone reading below
+/// where the rows come in stays on the same line; with the rows already shown in
+/// another language, the tube picker in use stays where it is.
+fn hold_late_rows<R>(ui: &Ui, opened: u64, waiting: bool, shown: bool, out: &egui::scroll_area::ScrollAreaOutput<R>) {
     let read = |name: &str| ui.data(|d| d.get_temp::<f32>(Id::NULL.with(name)));
-    let (Some(top), Some(masses)) = (read("late-top"), read("late-masses")) else { return };
     let state = Id::NULL.with(("late-rows", opened));
-    if let Some((top, was)) = ui.data(|d| d.get_temp::<(f32, f32)>(state)).filter(|_| !waiting) {
-        ui.data_mut(|d| d.remove_temp::<(f32, f32)>(state));
+    // Whether the picker is the anchor, how far down the reading must be, and where the anchor was.
+    let held = ui.data(|d| d.get_temp::<(bool, f32, f32)>(state));
+    if let Some((by_focus, top, was)) = held.filter(|_| !waiting) {
+        ui.data_mut(|d| d.remove_temp::<(bool, f32, f32)>(state));
         let offset = out.state.clamped_offset().y;
-        if offset + 1.0 >= top {
-            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("late-scroll", opened)), offset + masses - was));
-            ui.ctx().request_discard("The material rows arrived above");
+        if let Some(now) = read(if by_focus { "late-focus" } else { "late-masses" }).filter(|_| offset + 1.0 >= top) {
+            ui.data_mut(|d| d.insert_temp(Id::NULL.with(("late-scroll", opened)), offset + now - was));
+            ui.ctx().request_discard("The material texts arrived above");
         }
     }
     if waiting {
-        ui.data_mut(|d| d.insert_temp(state, (top, masses)));
+        let anchor = if shown {
+            read("late-focus").map(|y| (true, 0.0, y))
+        } else {
+            read("late-top").zip(read("late-masses")).map(|(top, was)| (false, top, was))
+        };
+        ui.data_mut(|d| {
+            d.remove_temp::<(bool, f32, f32)>(state);
+            if let Some(anchor) = anchor {
+                d.insert_temp(state, anchor);
+            }
+        });
     }
 }
 
@@ -1610,7 +1623,7 @@ fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Fo
 /// the last one that had the focus. False while a front tube has it, or none yet.
 fn pinned_tube_view(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, opened: u64, height: f32) -> bool {
     let Some(Kind::Diagram { svg, marks, .. }) = form.field("mm.drawing").map(|f| &f.kind) else { return false };
-    let picker = |f: &crate::forms::Field| f.key.starts_with("mat.") || f.key.starts_with("mm.") && f.letter.is_some();
+    let picker = |f: &crate::forms::Field| tube_picker(&f);
     let focused = app.panel().and_then(|p| p.focus).and_then(|i| form.fields.get(i)).filter(|f| picker(f)).or_else(|| {
         let active = ui.memory(|m| m.focused())?;
         form.fields.iter().find(|f| picker(f) && frame_input_id(ui, opened, f) == active)
@@ -1695,11 +1708,16 @@ fn letters_shown(form: &crate::forms::Form) -> bool {
     form.diagram.is_some() || form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::Diagram { .. } | Kind::PanelDiagram(_)))
 }
 
-/// Whether the keyboard is on a front tube's picker, which stays while the
-/// material rows are waited for: nothing about their arrival moves it from there.
-pub(crate) fn picking_front_tube(ui: &Ui, opened: u64, form: &crate::forms::Form) -> bool {
+/// A tube's picker: a front one, or a material row's.
+fn tube_picker(f: &&crate::forms::Field) -> bool {
+    f.key.starts_with("mat.") || f.key.starts_with("mm.") && f.letter.is_some()
+}
+
+/// Whether the keyboard is on a tube's picker, which stays while texts are waited
+/// for or retried: nothing about that moves it from there.
+pub(crate) fn picking_tube(ui: &Ui, opened: u64, form: &crate::forms::Form) -> bool {
     let focused = ui.memory(|m| m.focused());
-    let mut pickers = form.fields.iter().filter(|f| f.key.starts_with("mat."));
+    let mut pickers = form.fields.iter().filter(tube_picker);
     pickers.any(|f| focused == Some(frame_input_id(ui, opened, f)))
 }
 
@@ -2587,8 +2605,10 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
     }
     // Where the material rows arrive once their texts have loaded, see [`hold_late_rows`].
     let late = form.fields.iter().position(|f| !f.key.starts_with("mat.")).filter(|_| form.field("masses").is_some());
+    ui.data_mut(|d| d.remove_temp::<f32>(Id::NULL.with("late-focus")));
     for (i, f) in form.fields.iter().enumerate() {
-        for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses")] {
+        let used = tube_picker(&f) && ui.memory(|m| m.focused()) == Some(frame_input_id(ui, opened, f));
+        for (here, mark) in [(late == Some(i), "late-top"), (f.key == "masses", "late-masses"), (used, "late-focus")] {
             if here {
                 let y = ui.cursor().top() - ui.min_rect().top();
                 ui.data_mut(|d| d.insert_temp(Id::NULL.with(mark), y));
@@ -3089,7 +3109,7 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
                         ui.ctx().accesskit_node_builder(button.id, |n| n.push_described_by(reason.id.accesskit_id()));
                     }
                     // Not from a tube picker in use: it would scroll the list from under it.
-                    if focus_retry && f.key == "parts.retry" && !picking_front_tube(ui, opened, form) {
+                    if focus_retry && f.key == "parts.retry" && !picking_tube(ui, opened, form) {
                         button.request_focus();
                     }
                     if f.key == "zoom_preview" && app.panel().is_some_and(|p| p.sel.contains_key("z_ret")) {

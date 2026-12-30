@@ -430,3 +430,70 @@ fn a_pending_rear_choice_is_never_hidden() {
     TEXTS.set(Status::Ready);
     KEPT.set(None);
 }
+
+/// A rear picker in use keeps the focus and its place while another language's
+/// texts are waited for, fail and are retried; when they arrive the row is all in
+/// the new language, with the same choice, focused and in view.
+#[test]
+fn a_rear_picker_in_use_follows_the_rows_into_the_new_language() {
+    use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
+    for height in [844.0, 540.0] {
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Ready);
+        KEPT.set(Some(Lang::It));
+        let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
+            |ui, a: &mut Option<BikeCraftApp>| {
+                a.get_or_insert_with(|| {
+                    let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                    let mut fresh = app();
+                    assert!(a.load(fresh.doc_mut().document.clone(), None, "opened", true));
+                    a.open_command("material");
+                    a
+                })
+                .ui(ui)
+            },
+            None,
+        );
+        let steps = |h: &mut Harness<'_, Option<BikeCraftApp>>| (0..8).for_each(|_| h.step());
+        steps(&mut h);
+        let row = |h: &Harness<'_, Option<BikeCraftApp>>| h.state().as_ref().unwrap().form().unwrap().field("mm.pair.chain").unwrap().clone();
+        let italian = row(&h);
+        let picker = |h: &Harness<'_, Option<BikeCraftApp>>, label: &str| {
+            let node = h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(label));
+            node.map(|n| (n.accesskit_node().is_focused(), n.rect()))
+        };
+        h.query_all_by_label(&format!("{} — {}", italian.letter.unwrap(), italian.label)).next().expect("its letter").click_accesskit();
+        steps(&mut h);
+        let a = h.state_mut().as_mut().unwrap();
+        let i = a.form().unwrap().fields.iter().position(|f| f.key == "mm.pair.chain").unwrap();
+        a.panel_mut().unwrap().draft[i] = "carbon".into();
+        steps(&mut h);
+        assert!(picker(&h, &italian.label).unwrap().0, "{height}: the rear picker has the focus");
+
+        // The language changes, its texts are away: the focus stays on the row.
+        TEXTS.set(Status::Loading);
+        h.state_mut().as_mut().unwrap().settings.lang = Lang::De;
+        steps(&mut h);
+        let waiting = picker(&h, &italian.label).unwrap();
+        assert!(waiting.0, "{height}: waiting");
+        for status in [Status::Failed, Status::Loading] {
+            TEXTS.set(status);
+            steps(&mut h);
+            assert_eq!(picker(&h, &italian.label), Some(waiting), "{height} {status:?}");
+        }
+
+        TEXTS.set(Status::Ready);
+        steps(&mut h);
+        let german = row(&h);
+        assert_ne!(german.label, italian.label);
+        assert!(german.hint.unwrap().starts_with(Lang::De.t("diagram.mass.recalc")), "{height}");
+        let (focused, rect) = picker(&h, &german.label).expect("the row, in German");
+        assert!(focused, "{height}: focus after arrival");
+        assert!((rect.min.y - waiting.1.min.y).abs() < 1.0, "{height}: moved from {} to {}", waiting.1.min.y, rect.min.y);
+        let a = h.state().as_ref().unwrap();
+        let i = a.form().unwrap().fields.iter().position(|f| f.key == "mm.pair.chain").unwrap();
+        assert_eq!(a.panel().unwrap().draft[i], "carbon", "{height}");
+    }
+    TEXTS.set(Status::Ready);
+    KEPT.set(None);
+}
