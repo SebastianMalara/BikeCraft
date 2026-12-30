@@ -925,6 +925,16 @@ fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
     Field::new(key, c.t(label), Kind::Button, "").enabled(enabled)
 }
 
+/// What the built revision's STEP leaves out: its report's omissions, or its
+/// mesh's when the report names none.
+fn step_omitted(b: &BuiltView) -> Vec<String> {
+    match &b.output.report {
+        Some(report) => report["omitted"].as_array().into_iter().flatten()
+            .filter_map(|id| id.as_str().map(str::to_owned)).collect(),
+        None => b.output.mesh.omitted.clone(),
+    }
+}
+
 /// Studio's build feedback (`syncBuild`): the state, the progress and the last
 /// build's revision, current or earlier.
 fn status_fields(c: &Ctx, form: &mut Form) -> State {
@@ -960,12 +970,7 @@ fn status_fields(c: &Ctx, form: &mut Form) -> State {
         let label = format!("{} {} · {bodies}", c.t("genera.revision"), b.digest);
         let mut revision = Field::new("genera.revisionRow", label, Kind::Info, "");
         // A STEP build can include cuts the preview mesh cannot draw.
-        let step_omitted = b.output.report.as_ref().map(|report| {
-            report["omitted"].as_array().into_iter().flatten()
-                .filter_map(|id| id.as_str().map(str::to_owned))
-                .collect::<Vec<_>>()
-        });
-        revision.hint = super::modello::omitted_note(c.lang, step_omitted.as_deref().unwrap_or(&b.output.mesh.omitted));
+        revision.hint = super::modello::omitted_note(c.lang, &step_omitted(&b));
         form.push(revision);
         form.notes.push(c.t(if b.current { "build.currentResults" } else { "build.staleResults" }));
     }
@@ -1101,7 +1106,18 @@ fn bodies_form(c: &Ctx) -> Form {
     form.push(button(c, DOWNLOAD_BODY_OBJ, "genera.bodyObj", !body.is_empty()));
     if STEP {
         let state = status_fields(c, &mut form);
-        let ready = built(c.app).is_some_and(|b| b.current && b.output.body_steps.iter().any(|(name, _)| *name == body));
+        let built = built(c.app);
+        // One warning per omission in this panel: the note above the OBJ
+        // download already names the current mesh's omissions, so the revision
+        // row keeps only what the built STEP leaves out beyond them — a stale
+        // build's different omissions still show, tied to its revision.
+        if let Some(b) = &built {
+            if let Some(revision) = form.fields.iter_mut().find(|f| f.key == "genera.revisionRow") {
+                let distinct: Vec<String> = step_omitted(b).into_iter().filter(|id| !mesh.omitted.contains(id)).collect();
+                revision.hint = super::modello::omitted_note(c.lang, &distinct);
+            }
+        }
+        let ready = built.as_ref().is_some_and(|b| b.current && b.output.body_steps.iter().any(|(name, _)| *name == body));
         form.push(button(c, DOWNLOAD_BODY_STEP, "componentExport.step", ready));
         build_controls(c, &mut form, &state);
     }
