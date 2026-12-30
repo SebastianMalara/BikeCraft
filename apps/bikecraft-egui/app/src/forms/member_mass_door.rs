@@ -108,17 +108,30 @@ pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflic
     }
 }
 
-/// The Materiale panel's rows for the tubes of `member_materials`, or the wait for them.
+/// The language the Materiale rows of the open panel are written in: the app's,
+/// or, while its texts are away or did not come, the one they were last shown in.
+/// The module and a loaded language stay loaded, so rows once shown never leave.
+fn rows_lang(app: &BikeCraftApp) -> Option<Lang> {
+    let id = egui::Id::NULL.with(("material-rows", app.panel()?.opened));
+    if status(app.lang()) == Status::Ready {
+        app.ctx.data_mut(|d| d.insert_temp(id, app.lang()));
+    }
+    app.ctx.data(|d| d.get_temp(id))
+}
+
+/// The Materiale panel's rows for the tubes of `member_materials`, and the wait
+/// for the texts under them, or in their place before they were ever shown.
 #[inline(never)]
 pub(crate) fn panel_rows(c: &Ctx, form: &mut Form) {
-    match report(c.app) {
-        Some(Ok(rep)) => lazy_member_mass::rows::panel(c, &rep, form),
-        Some(Err(err)) => form.notes.push(err),
-        None => {
-            let line = hold_part(c.lang, form);
-            form.notes.extend(line);
+    if let Some(lang) = rows_lang(c.app) {
+        match cached(c.app) {
+            // One language for a whole row: its label, choices and words.
+            Ok(rep) => lazy_member_mass::rows::panel(&Ctx { lang, ..*c }, &rep, form),
+            Err(err) => form.notes.push(err),
         }
     }
+    let line = hold_part(c.lang, form);
+    form.notes.extend(line);
 }
 
 /// A button of those rows, or the panel's Retry.
@@ -126,8 +139,8 @@ pub(crate) fn panel_rows(c: &Ctx, form: &mut Form) {
 pub(crate) fn panel_action(app: &mut BikeCraftApp, key: &str) {
     if key == "parts.retry" {
         retry();
-    } else {
-        gate(status(app.lang()), || lazy_member_mass::rows::action(app, key));
+    } else if rows_lang(app).is_some() {
+        lazy_member_mass::rows::action(app, key);
     }
 }
 
@@ -135,7 +148,7 @@ pub(crate) fn panel_action(app: &mut BikeCraftApp, key: &str) {
 /// whole map, or nothing when no row changed.
 #[inline(never)]
 pub(crate) fn panel_edit(d: &Draft) -> Option<Value> {
-    gate(status(d.app.lang()), || lazy_member_mass::rows::edit(d)).flatten()
+    rows_lang(d.app).and_then(|_| lazy_member_mass::rows::edit(d))
 }
 
 /// Say what a weight counts, for a tube outside the report: raw catalogue

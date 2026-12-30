@@ -133,10 +133,7 @@ pub(in crate::forms) fn panel(c: &Ctx, report: &Value, form: &mut Form) {
         // What the person picked and has not applied, by the row's key: the draft may
         // not yet be refitted to rows that just arrived.
         let key = format!("mm.{target}");
-        let typed = c.app.panel().and_then(|p| match p.draft_keys.iter().position(|k| *k == key) {
-            Some(i) => p.draft.get(i),
-            None => p.pending_drafts.get(&key),
-        });
+        let typed = c.app.panel().and_then(|p| p.draft_keys.iter().position(|k| *k == key).and_then(|i| p.draft.get(i)));
         let typed = typed.map(String::as_str).filter(|t| *t != value && (t.is_empty() || ALLOYS.contains(t)));
         let name = label(lang, c, target);
         let pair = target.strip_prefix("pair.");

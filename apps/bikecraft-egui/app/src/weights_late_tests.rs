@@ -1,9 +1,10 @@
 //! The joint sheet and the files that carry its notes, opened before the tube
 //! weight texts have arrived.
 use crate::app::BikeCraftApp;
-use crate::forms::componenti::deferred::{Status, MODULE, RETRIES, TEXTS};
+use crate::forms::componenti::deferred::{Status, KEPT, MODULE, RETRIES, TEXTS};
 use crate::forms::{esporta, officina, Kind};
 use crate::i18n::Lang;
+use crate::io::Action;
 use crate::settings::Settings;
 use serde_json::{json, Value};
 
@@ -131,8 +132,8 @@ fn project_checks_hold_a_material_conflict_until_the_texts_arrive() {
     TEXTS.set(Status::Ready);
 }
 
-/// Retry on the open panel, after the module or its texts failed, brings the
-/// rows back and keeps a choice not yet applied.
+/// Retry on the open panel, after the module or its texts failed, keeps the
+/// rows and a choice not yet applied.
 #[test]
 fn retry_on_the_same_panel_brings_the_material_rows_back() {
     for module in [true, false] {
@@ -144,8 +145,9 @@ fn retry_on_the_same_panel_brings_the_material_rows_back() {
         let index = |a: &BikeCraftApp, key: &str| a.form().unwrap().fields.iter().position(|f| f.key == key);
         let i = index(&a, "mat.down_tube").unwrap();
         a.panel_mut().unwrap().draft[i] = "steel".into();
+        // Rows once shown stay through a failure, with Retry under them.
         fail(Status::Failed);
-        assert!(index(&a, "mm.head_tube").is_none());
+        assert!(index(&a, "mm.head_tube").is_some());
         let before = RETRIES.get();
         a.form_action("parts.retry");
         assert_eq!(RETRIES.get(), before + 1, "module {module}");
@@ -213,10 +215,10 @@ fn late_material_rows_do_not_move_the_row_in_view() {
     }
 }
 
-/// A choice on a rear row is still there, and still read as not applied, after the
-/// rows went away with their texts and came back: waiting, failed, retried, ready.
+/// A choice on a rear row is still there, and still read as not applied, while its
+/// texts are waited for, fail, are retried and arrive.
 #[test]
-fn a_pick_on_a_rear_row_outlives_the_rows_going_away() {
+fn a_pick_on_a_rear_row_outlives_its_texts_going_away() {
     use egui_kittest::Harness;
     MODULE.set(Status::Ready);
     TEXTS.set(Status::Ready);
@@ -254,7 +256,7 @@ fn a_pick_on_a_rear_row_outlives_the_rows_going_away() {
     for status in [Status::Loading, Status::Failed] {
         TEXTS.set(status);
         steps(&mut h);
-        assert!(form(&h).field(&key).is_none());
+        assert!(form(&h).field(&key).is_some());
     }
     h.state_mut().as_mut().unwrap().form_action("parts.retry");
     TEXTS.set(Status::Loading);
@@ -321,4 +323,110 @@ fn a_front_picker_in_focus_does_not_move_when_the_texts_arrive() {
         }
     }
     TEXTS.set(Status::Ready);
+}
+
+/// Every way a row holding a choice could leave the open panel: another language
+/// whose texts are away or failed, the module, another document and back, the
+/// tab switch and close questions. The row stays, in one language, with the
+/// choice; only a commit, Undo or an answer that discards drops it.
+#[test]
+fn a_pending_rear_choice_is_never_hidden() {
+    let rows = |a: &BikeCraftApp| -> Vec<(String, String, String)> {
+        let fields = a.form().unwrap().fields;
+        fields.iter().filter(|f| f.key.starts_with("mm.")).map(|f| (f.key.clone(), f.label.clone(), format!("{:?}", f.kind))).collect()
+    };
+    let chosen = |a: &BikeCraftApp, key: &str| {
+        let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap_or_else(|| panic!("the row left: {key}"));
+        a.panel().unwrap().draft[i].clone()
+    };
+    let saved = |a: &mut BikeCraftApp| a.doc_mut().document["geometry"]["member_materials"]["chain_left"].clone();
+    let open = || {
+        MODULE.set(Status::Ready);
+        TEXTS.set(Status::Ready);
+        // Italian is on screen: loaded for good.
+        KEPT.set(Some(Lang::It));
+        let mut a = app();
+        a.open_command("material");
+        let key = a.form().unwrap().fields.iter().map(|f| f.key.clone()).find(|k| k == "mm.pair.chain").expect("a rear pair");
+        let i = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
+        a.panel_mut().unwrap().draft[i] = "carbon".into();
+        (a, key)
+    };
+    let cases = [
+        (Lang::De, Status::Ready, Status::Loading),
+        (Lang::De, Status::Ready, Status::Failed),
+        (Lang::It, Status::Loading, Status::Ready),
+        (Lang::It, Status::Failed, Status::Ready),
+    ];
+    for (lang, module, texts) in cases {
+        let at = format!("{lang:?} module {module:?} texts {texts:?}");
+        let away = |a: &mut BikeCraftApp| {
+            a.settings.lang = lang;
+            MODULE.set(module);
+            TEXTS.set(texts);
+            a.refresh_draft();
+        };
+
+        // The row stays as it was, in its own language, and counts as pending.
+        let (mut a, key) = open();
+        let shown = rows(&a);
+        away(&mut a);
+        assert_eq!(rows(&a), shown, "{at}");
+        assert_eq!(chosen(&a, &key), "carbon", "{at}");
+        let hint = a.form().unwrap().field(&key).unwrap().hint.clone().unwrap();
+        assert!(hint.starts_with(Lang::It.t("diagram.mass.recalc")), "{at}: {hint}");
+        assert_eq!(a.form().unwrap().field("parts.retry").is_some(), texts == Status::Failed || module == Status::Failed, "{at}");
+
+        // Another document and back.
+        let mut other = a.doc().document.clone();
+        other["geometry"]["head_length"] = json!(160.0);
+        assert!(a.load(other, None, "opened", true));
+        assert!(a.panel().is_none(), "{at}");
+        a.switch_to(0);
+        assert_eq!((rows(&a), chosen(&a, &key)), (shown.clone(), "carbon".into()), "{at}: back");
+
+        // The close button and the tab switch ask first; Cancel on the question keeps all.
+        for leave in ["close", "tab"] {
+            if leave == "close" {
+                a.dismiss_panel();
+            } else {
+                a.switch_to(1);
+            }
+            assert_eq!(a.active, 0, "{at} {leave}");
+            assert_eq!((chosen(&a, &key), saved(&mut a)), ("carbon".into(), Value::Null), "{at} {leave}");
+            a.answer_pending(None);
+        }
+
+        // Done applies the choice with the row on screen.
+        assert!(a.finish_panel(), "{at}: {:?}", a.panel().and_then(|p| p.error.clone()));
+        assert_eq!(saved(&mut a), json!("carbon"), "{at}: Done");
+
+        // Undo and Redo drop an unapplied choice, as they do any other, and keep the row.
+        let (mut a, key) = open();
+        let front = a.form().unwrap().fields.iter().position(|f| f.key == "mat.down_tube").unwrap();
+        let pair = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
+        a.panel_mut().unwrap().draft[pair] = String::new();
+        a.panel_mut().unwrap().draft[front] = "steel".into();
+        assert!(a.apply_panel(), "{at}");
+        let pair = a.form().unwrap().fields.iter().position(|f| f.key == key).unwrap();
+        a.panel_mut().unwrap().draft[pair] = "carbon".into();
+        away(&mut a);
+        for action in [Action::Undo, Action::Redo] {
+            a.run(action, &egui::Context::default());
+            assert_eq!((chosen(&a, &key), saved(&mut a)), (String::new(), Value::Null), "{at}");
+            assert!(!a.panel_pending(), "{at}");
+        }
+
+        // Cancel, with the texts gone for good, throws the choice away.
+        let (mut a, key) = open();
+        away(&mut a);
+        assert_eq!(chosen(&a, &key), "carbon", "{at}");
+        a.dismiss_panel();
+        a.answer_pending(Some(false));
+        assert!(a.panel().is_none(), "{at}");
+        assert_eq!(saved(&mut a), Value::Null, "{at}");
+    }
+    MODULE.set(Status::Ready);
+    TEXTS.set(Status::Ready);
+    KEPT.set(None);
 }
