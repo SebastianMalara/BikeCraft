@@ -521,6 +521,33 @@ fn single_bodies_reports_and_names_follow_studio() {
     assert_eq!(parsed["solid_count"], 9);
 }
 
+/// The single-body OBJ keeps the mesh's omissions in its file header; the panel
+/// shows the preview's own note on the row above that download (rust-tools review 4).
+#[test]
+fn bodies_panel_shows_the_omission_note_above_the_single_body_obj() {
+    let mut app = app();
+    let mut frame = example("albarda-custom-m");
+    frame["geometry"]["rear_triangle"] = example("mixte-rear-stay-study")["rear_triangle"].take();
+    frame["geometry"]["rear_triangle"]["dropouts"]["mode"] = json!("slider");
+    frame["geometry"]["rear_triangle"]["bridges"] = json!({
+        "chain_bridge":{"axle_to_hole_face_xz_mm":310,"diameter_mm":14,"wall_mm":1,"brake_hole_diameter_mm":6}
+    });
+    assert!(app.load(frame, None, "opened", true));
+    app.settings.lang = Lang::En;
+    app.open_command("export_bodies");
+    let mesh = genera::current_mesh(&app).unwrap();
+    assert_eq!(mesh.omitted, ["sliding_dropouts", "bridge_brake_holes"]);
+    let form = app.form().unwrap();
+    let note = "Not in this model: Sliding dropout plates (left and right), Bridge brake holes and nut recesses.";
+    // Above the download: the row directly before the OBJ button carries the note.
+    let obj = form.fields.iter().position(|f| f.key == genera::DOWNLOAD_BODY_OBJ).expect("the OBJ download");
+    assert_eq!(form.fields[obj - 1].hint.as_deref(), Some(note));
+    // The downloaded file still warns in its own header.
+    let file = genera::encode(&app, genera::DOWNLOAD_BODY_OBJ).unwrap();
+    let text = String::from_utf8(file.bytes).unwrap();
+    assert!(text.contains("# Not included: sliding_dropouts, bridge_brake_holes"), "{text}");
+}
+
 #[test]
 fn mass_report_and_bom_use_assembly_mass_properties_and_p4_writer() {
     for name in ["gravel-mass", "albarda-custom-m"] {
