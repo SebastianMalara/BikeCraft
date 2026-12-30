@@ -283,7 +283,7 @@ fn every_letter_has_its_own_place_on_the_drawing() {
 #[test]
 fn on_a_phone_the_schematic_scrolls_away_and_leaves_the_rows_the_sheet() {
     use egui_kittest::{kittest::Queryable as _, Harness};
-    let mut h = Harness::builder().with_size(egui::vec2(390.0, 844.0)).with_max_steps(12).build_ui_state(
+    let mut h = Harness::builder().with_size(egui::vec2(390.0, 540.0)).with_max_steps(12).build_ui_state(
         |ui, a: &mut Option<BikeCraftApp>| {
             a.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings::default(), false)).ui(ui)
         },
@@ -704,18 +704,21 @@ fn a_rows_letter_lights_with_it_and_leads_back_to_it() {
             (field.letter.unwrap(), field.label.clone())
         };
         // Whether the badge of a row is painted in its active colour.
+        // On a phone the letter is in the followed view too: every copy agrees.
         let lit = |h: &Harness<'_, Option<BikeCraftApp>>, name: &str| {
-            let center = h.get_by_label(name).rect().center();
             let on = bikecraft_ui_kit::theme::tokens(&h.ctx).badge_colors(true).0;
-            h.output().shapes.iter().any(|s| {
-                matches!(&s.shape, egui::Shape::Circle(c) if c.center.distance(center) < 1.0 && c.radius == 9.0 && c.fill == on)
+            h.query_all_by_label(name).any(|node| {
+                let center = node.rect().center();
+                h.output().shapes.iter().any(|s| {
+                    matches!(&s.shape, egui::Shape::Circle(c) if c.center.distance(center) < 1.0 && c.radius == 9.0 && c.fill == on)
+                })
             })
         };
         let rows = ["mm.head_tube", "mm.chain_left", "mm.chain_drive"];
         for key in rows {
             let (mark, label) = letter(&h, key);
             let name = format!("{mark} — {label}");
-            h.get_by_label(&name).click_accesskit();
+            h.query_all_by_label(&name).next().expect("a letter").click_accesskit();
             for _ in 0..6 {
                 h.step();
             }
@@ -728,4 +731,78 @@ fn a_rows_letter_lights_with_it_and_leads_back_to_it() {
             }
         }
     }
+}
+
+/// On a phone the focused row's drawing, picker and reading are in view above Apply.
+#[test]
+fn on_a_phone_the_focused_tube_is_seen_with_its_picker_and_reading() {
+    use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
+    let mut failures = Vec::new();
+    // 390x844, and the same phone with a keyboard over the lower part.
+    for (height, lang) in [(844.0, Lang::It), (844.0, Lang::De), (540.0, Lang::De)] {
+        for (name, doc) in [("frame", bridge_doc()), ("long john", long_john(true))] {
+            let mut h = Harness::builder().with_size(egui::vec2(390.0, height)).with_max_steps(12).build_ui_state(
+                move |ui, a: &mut Option<BikeCraftApp>| {
+                    a.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang, ..Settings::default() }, false)).ui(ui)
+                },
+                None,
+            );
+            h.step();
+            let a = h.state_mut().as_mut().unwrap();
+            assert!(a.load(doc, None, "opened", true));
+            a.open_command("material");
+            a.form_action("mm.split.chain");
+            for _ in 0..6 {
+                h.step();
+            }
+            let rows: Vec<(String, char, String)> = {
+                let f = h.state().as_ref().unwrap().form().unwrap();
+                f.fields.iter().filter(|r| r.key.starts_with("mm.") || r.key.starts_with("mat."))
+                    .filter_map(|r| Some((r.key.clone(), r.letter?, r.label.clone())))
+                    .collect()
+            };
+            // Front rows while the frame schematic shows their letters, then the material
+            // rows bottom first, so every jump has somewhere to go.
+            let (front, material): (Vec<_>, Vec<_>) = rows.iter().partition(|r| r.0.starts_with("mat."));
+            for &(ref key, letter, ref label) in front.into_iter().chain(material.into_iter().rev()) {
+                let badge = format!("{letter} — {label}");
+                h.query_all_by_label(&badge).next().unwrap_or_else(|| panic!("no letter {badge}")).click_accesskit();
+                for _ in 0..8 {
+                    h.step();
+                }
+                let at = format!("{height} {lang:?} {name} {key}");
+                let hint = h.state().as_ref().unwrap().form().unwrap().field(key).unwrap().hint.clone().unwrap_or_default();
+                let apply = h.get_by_label(lang.t("apply")).rect();
+                let Some(picker) = h.query_all_by_role(egui::Role::ComboBox).find(|n| n.is_focused()).map(|n| n.rect()) else {
+                    failures.push(format!("{at}: the letter does not reach the row"));
+                    continue;
+                };
+                // Rows may read the same: the reading is the one under this picker.
+                let reading = (!hint.is_empty()).then(|| h.query_all_by_label(&hint).map(|n| n.rect()).find(|r| r.min.y >= picker.max.y - 1.0)).flatten();
+                if !hint.is_empty() && reading.is_none() {
+                    failures.push(format!("{at}: no reading under the picker"));
+                }
+                let low = reading.map_or(picker.max.y, |r| r.max.y);
+                // A keyboard leaves no room for both: the picker and reading come first.
+                if low > apply.min.y + 0.5 {
+                    failures.push(format!("{at}: reading or picker under Apply ({low} > {})", apply.min.y));
+                }
+                if key.starts_with("mm.") {
+                    let drawing = h.query_all_by_role(egui::Role::Image).find(|n| n.accesskit_node().label().as_deref() == Some(label)).map(|n| n.rect());
+                    match drawing {
+                        Some(d) if d.max.y <= picker.min.y + 0.5 && d.min.y >= 0.0 => {
+                            let lettered = h.query_all_by_label(&badge).any(|b| d.expand(12.0).contains(b.rect().center()));
+                            if !lettered {
+                                failures.push(format!("{at}: the drawing lacks {letter}"));
+                            }
+                        }
+                        Some(d) if height > 600.0 => failures.push(format!("{at}: drawing {d:?} covers picker {picker:?}")),
+                        None if height > 600.0 => failures.push(format!("{at}: no drawing follows the focus")),
+                        _ => {}
+                    }
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

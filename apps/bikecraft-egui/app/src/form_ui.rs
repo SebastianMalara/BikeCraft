@@ -1531,18 +1531,67 @@ enum FormEvent {
     SpecialFlush,
 }
 
-/// Keep the thumbnail above the scrolling fields at every card height.
-fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form) {
+/// Keep the thumbnail above the scrolling fields at every card height. On a phone's
+/// material sheet it follows the focus: a material row shows its own view.
+fn pinned_schematic(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, opened: u64, sheet: bool) {
     if !form.schematic || form.fields.iter().any(|f| matches!(f.kind, Kind::PanelDiagram(_))) {
         return;
     }
     let width = ui.available_width();
     let height = SCHEMATIC_HEIGHT.min(width * 0.5).max(96.0);
+    if sheet && pinned_tube_view(app, ui, form, opened, height) {
+        return;
+    }
     let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     if let Some(i) = form_schematic(ui, &app.tokens, rect, &app.doc().drawing.scene, form) {
         focus_next_frame(app, ui, i);
     }
     ui.add_space(4.0);
+}
+
+/// The view of the material drawing that holds the tube of the focused row, or of
+/// the last one that had the focus. False while a front tube has it, or none yet.
+fn pinned_tube_view(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, opened: u64, height: f32) -> bool {
+    let Some(Kind::Diagram { svg, marks, .. }) = form.field("mm.drawing").map(|f| &f.kind) else { return false };
+    let picker = |f: &crate::forms::Field| f.key.starts_with("mat.") || f.key.starts_with("mm.") && f.letter.is_some();
+    let focused = app.panel().and_then(|p| p.focus).and_then(|i| form.fields.get(i)).filter(|f| picker(f)).or_else(|| {
+        let active = ui.memory(|m| m.focused())?;
+        form.fields.iter().find(|f| picker(f) && frame_input_id(ui, opened, f) == active)
+    });
+    let state = Id::NULL.with(("pinned-tube", opened));
+    let key = match focused {
+        Some(f) => {
+            ui.data_mut(|d| d.insert_temp(state, f.key.clone()));
+            f.key.clone()
+        }
+        None => ui.data(|d| d.get_temp::<String>(state)).unwrap_or_default(),
+    };
+    let Some(row) = form.field(&key).filter(|_| key.starts_with("mm.")) else { return false };
+    // The three views stacked in the drawing: side, seat stays, chain stays.
+    let (top, band) = match key {
+        _ if key.contains("seat") => (144.0, 100.0),
+        _ if key.contains("chain") => (244.0, 86.0),
+        _ => (0.0, 144.0),
+    };
+    let view = svg.replacen(r#"viewBox="0 0 270 330""#, &format!(r#"viewBox="0 {top} 270 {band}""#), 1);
+    let Some(img) = form_svg(ui, app.engine.svg_options(), "", &view, height, false) else { return true };
+    ui.interact(img, state.with("view"), Sense::hover())
+        .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &row.label));
+    for &(letter, [x, y]) in marks {
+        let y = (y * 330.0 - top) / band;
+        let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
+        if !(0.0..=1.0).contains(&y) {
+            continue;
+        }
+        let field = &form.fields[index];
+        let center = img.min + vec2(x * img.width(), y * img.height());
+        let on = field.key == key;
+        if badge(ui, state.with(letter), img, center, (&letter.to_string(), &field.label, true), on, false).clicked() {
+            focus_next_frame(app, ui, index);
+        }
+    }
+    ui.add_space(4.0);
+    true
 }
 
 /// What stays in view while a form's fields scroll: its schematic and its diagram.
@@ -1556,7 +1605,7 @@ fn pinned_drawing(
 ) -> Option<FormDiagram> {
     let mut drawing = None;
     widgets::beside_fields(ui, &mut |ui| {
-        pinned_schematic(app, ui, form);
+        pinned_schematic(app, ui, form, opened, sheet);
         drawing = form_diagram(app, ui, form, opened, body_h, sheet);
     });
     drawing
