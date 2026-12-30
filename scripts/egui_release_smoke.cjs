@@ -58,7 +58,10 @@ const tipName = label => new RegExp('^' + escapeRegExp(label) + ' \\(.*\\)$');
 // work, and the release wrapper's own 1800 s outer guard (release_online.py
 // run()) still bounds the whole run.
 // The sum below covers the declared phases only; outside them sit the build
-// stamp read, the screenshots and the bounded browser close. Phase sum
+// stamp read, the screenshots and the bounded browser close (CLOSE_MS 5 s,
+// raised from 1 s: measured close times exceed 1 s at a 1-minute load above
+// 47 and complete below 37, and the 1 s bound failed 20 of 20 otherwise green
+// runs at load 82-176). Phase sum
 // 515.0 s against the old script's comparable subtotal of about 634 s (its
 // 514 s of waits plus four 30 s navigation defaults) plus uncapped command
 // typing: ready 90 s, project 12 s, command 20 s each, panel 2.5 s, edit 8.5 s,

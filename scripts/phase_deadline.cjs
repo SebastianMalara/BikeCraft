@@ -17,7 +17,12 @@
 // code is needed here.
 'use strict';
 
-const CLOSE_MS = 1000;
+// Measured on the busy build Mac (1-minute load average): a browser close
+// takes more than 1 s once the load is above 47 and completes below 37, so
+// the old 1 s bound failed 20 of 20 otherwise green smoke runs at load
+// 82-176. 5 s covers the observed range with margin; a close that never
+// ends still fails after it.
+const CLOSE_MS = 5000;
 
 // Start the close, wait at most ms for it, then report in any case. The result
 // tells closed, rejected and expired apart; a rejection keeps its error.
