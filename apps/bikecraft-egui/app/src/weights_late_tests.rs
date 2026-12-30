@@ -476,11 +476,22 @@ fn a_rear_picker_in_use_follows_the_rows_into_the_new_language() {
         steps(&mut h);
         let waiting = picker(&h, &italian.label).unwrap();
         assert!(waiting.0, "{height}: waiting");
-        for status in [Status::Failed, Status::Loading] {
-            TEXTS.set(status);
-            steps(&mut h);
-            assert_eq!(picker(&h, &italian.label), Some(waiting), "{height} {status:?}");
-        }
+        // The front table under the rows: Retry comes in above it and goes again.
+        let table = |h: &Harness<'_, Option<BikeCraftApp>>| h.query_all_by_label(Lang::De.t("tube.member")).next().expect("the table").rect().min;
+        let under = table(&h);
+        TEXTS.set(Status::Failed);
+        steps(&mut h);
+        assert_eq!(picker(&h, &italian.label), Some(waiting), "{height} failed");
+        let retry = h.get_by_label(Lang::De.t("parts.retry"));
+        let room = retry.rect().height();
+        let failed = table(&h);
+        assert!(failed.x == under.x && failed.y > under.y && failed.y - under.y < 2.0 * room, "{height}: {under:?} to {failed:?}");
+        retry.click();
+        h.step();
+        TEXTS.set(Status::Loading);
+        steps(&mut h);
+        assert_eq!(picker(&h, &italian.label), Some(waiting), "{height} retrying");
+        assert_eq!(table(&h), under, "{height}: table after Retry");
 
         TEXTS.set(Status::Ready);
         steps(&mut h);
