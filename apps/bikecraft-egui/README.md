@@ -447,7 +447,8 @@ export CARGO_TARGET_DIR=/Volumes/Workspace/Archivio/ghostex-prove/egui-u2/target
 cd apps/bikecraft-egui
 cargo run --release                      # native window, 1650 x 962
 cargo test                               # kit + app + ergonomic checks
-cargo clippy --all-targets
+cargo clippy --workspace --all-targets --locked -- -D warnings                  # native
+cargo clippy --workspace --locked --target wasm32-unknown-unknown -- -D warnings # web
 BIKECRAFT_SHOTS=/tmp/shots cargo test --test ergonomics --test shell --test drawing   # also writes screenshots
 cargo test --test esporta export_sheet_walk_through -- --nocapture   # U4 gate walk-through and its times
 BIKECRAFT_SHOTS=/tmp/shots cargo test --test kinematics_shell   # K1 shell checks and the study shots
@@ -458,6 +459,8 @@ PATH=<wasm-bindgen 0.2.130>/bin:$PATH ./build-web.sh       # -> $CARGO_TARGET_DI
 (cd $CARGO_TARGET_DIR/web-dist && python3 -m http.server 8795) &
 NODE_PATH=<node_modules with playwright, sharp> node tools/dpr-check.cjs http://127.0.0.1:8795/
 ```
+
+For the web target, omit `--all-targets`: the test targets use native-only items (`store::Files`, `pack_preview`, `Lang::complete_with`) and fail to compile on `wasm32-unknown-unknown`, while the library and binaries are clean.
 
 Environment switches (native) or page parameters (web): `BIKECRAFT_THEME=dark|light`,
 `BIKECRAFT_LANG=it|en|de|es|fr|pt`, `BIKECRAFT_SCREEN=work`, `BIKECRAFT_WORKSPACE=0|1|2`,
