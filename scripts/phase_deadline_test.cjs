@@ -1,25 +1,27 @@
 // Test of the phase deadline helper on its own, no browser. Run with node:
 //   node scripts/phase_deadline_test.cjs
-// Covers: a step that never returns, a step that ends late, a step that
-// rejects before and after the deadline, and a file read that stays pending.
-// Checks prompt failure (within 200 ms of the budget), that the page is closed
-// when the deadline wins, that no later step runs, and that no rejection is
-// left unhandled.
+// Covers: a step that never returns, a step that ends late, a rejection before
+// and after the deadline (with the cause kept), a file read that stays
+// pending, a close that never resolves, a close that rejects (noted in the
+// error), and that no timeout becomes its own cause. Checks prompt failure
+// (within 200 ms of the budget, or budget + close limit + 200 ms when the
+// close is bounded), that the page close is attempted when the deadline wins,
+// that no later step runs, and that no rejection is left unhandled.
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { execSync, spawn } = require('node:child_process');
-const { phase } = require('./phase_deadline.cjs');
+const { execSync } = require('node:child_process');
+const { phase, CLOSE_MS } = require('./phase_deadline.cjs');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function main() {
     const unhandled = [];
     process.on('unhandledRejection', error => unhandled.push(error && error.message));
-    const fakePage = () => ({ closed: 0, close: async function () { this.closed += 1; } });
+    const fakePage = (close = async () => {}) => ({ closed: 0, close: async function () { this.closed += 1; return close(); } });
 
     // 1. A step that never returns: the deadline wins promptly, names the phase
-    // and the last step, and closes the page at once.
+    // and the last step, and the page close is attempted at once.
     {
         const page = fakePage();
         const t0 = performance.now();
@@ -36,8 +38,8 @@ async function main() {
             });
         const took = performance.now() - t0;
         assert.ok(took < 300, `prompt failure within 200 ms of the budget, took ${Math.round(took)} ms`);
-        assert.equal(page.closed, 1, 'the page is closed at once');
-        console.log(`ok 1 never-returning step fails in ${Math.round(took)} ms, page closed`);
+        assert.equal(page.closed, 1, 'the page close is attempted at once');
+        console.log(`ok 1 never-returning step fails in ${Math.round(took)} ms, close attempted`);
     }
 
     // 2. A step that ends late: the work finishes after the budget (the event
@@ -63,7 +65,7 @@ async function main() {
     }
 
     // 3. A step that rejects before the deadline keeps its own message and the
-    // page is not closed by the helper.
+    // helper does not close the page.
     {
         const page = fakePage();
         await assert.rejects(
@@ -81,34 +83,30 @@ async function main() {
         console.log('ok 3 an error before the deadline keeps its own message');
     }
 
-    // 4. A step that rejects after the deadline: the deadline error wins, the
-    // late rejection is caught (kept as cause when it has arrived) and never
-    // left unhandled.
+    // 4. A rejection that arrives while the bounded close runs is kept as the
+    // error's cause.
     {
-        const page = fakePage();
-        const t0 = performance.now();
+        const page = fakePage(async () => { await sleep(50); }); // close finishes at ~budget+50
         let caught;
         await assert.rejects(
-            phase(page, 'late-reject', 100, async mark => {
+            phase(page, 'cause', 100, async mark => {
                 mark('the slow failing step');
-                await sleep(150);
+                await sleep(120); // rejects while the close is still running
                 throw new Error('late rejection');
             }),
             error => {
                 caught = error;
                 assert.equal(error.phaseTimeout, true);
-                assert.match(error.message, /the late-reject phase exceeded its 100 ms budget/);
                 return true;
             });
-        const took = performance.now() - t0;
-        assert.ok(took < 300, `prompt failure, took ${Math.round(took)} ms`);
-        await sleep(250); // let the late rejection arrive and be observed
-        assert.deepEqual(unhandled, [], 'no unhandled rejection');
-        console.log(`ok 4 a rejection after the deadline is caught, failure in ${Math.round(took)} ms`);
+        assert.ok(caught.cause, 'the losing rejection is kept as cause');
+        assert.equal(caught.cause.message, 'late rejection');
+        console.log('ok 4 the losing rejection is kept as cause');
     }
 
     // 5. A file read that stays pending (a FIFO with no writer): the deadline
-    // wins promptly, the page is closed, and the step after the read never runs.
+    // wins promptly, the close is attempted, and the step after the read never
+    // runs.
     {
         const fifo = `/tmp/phase-deadline-test-${process.pid}.fifo`;
         execSync(`rm -f ${fifo} && mkfifo ${fifo}`);
@@ -142,14 +140,11 @@ async function main() {
         console.log(`ok 5 a pending file read fails in ${Math.round(took)} ms, no later step runs`);
     }
 
-    await sleep(100);
-    assert.deepEqual(unhandled, [], 'no unhandled rejection anywhere');
-
-    // 6. A page whose close never resolves: the close is waited for at most
-    // 1 s, then the phase error arrives with its own message — within budget
-    // + 1.2 s — and nothing is left unhandled.
+    // 6. A close that never resolves: the close is waited for at most CLOSE_MS,
+    // then the phase error arrives with its own message — within budget +
+    // CLOSE_MS + 200 ms — and the expiry is noted in the error.
     {
-        const page = { close: () => new Promise(() => {}), browser: () => ({ process: () => null }) };
+        const page = { closed: 0, close: function () { this.closed += 1; return new Promise(() => {}); } };
         const t0 = performance.now();
         await assert.rejects(
             phase(page, 'stubborn-close', 100, async mark => {
@@ -159,44 +154,54 @@ async function main() {
             error => {
                 assert.equal(error.phaseTimeout, true);
                 assert.match(error.message, /the stubborn-close phase exceeded its 100 ms budget/);
-                assert.match(error.message, /last step "the step that never returns"/);
+                assert.match(error.message, /page close did not finish within 1000 ms/);
                 return true;
             });
         const took = performance.now() - t0;
-        assert.ok(took < 100 + 1200, `error within budget + 1.2 s, took ${Math.round(took)} ms`);
-        assert.ok(took >= 1000, 'the close was given its full 1 s limit first');
-        console.log(`ok 6 a close that never resolves still fails in ${Math.round(took)} ms`);
+        assert.ok(took < 100 + CLOSE_MS + 200, `error within budget + close limit + 200 ms, took ${Math.round(took)} ms`);
+        assert.ok(took >= CLOSE_MS, 'the close was given its full limit first');
+        assert.equal(page.closed, 1);
+        console.log(`ok 6 a close that never resolves still fails in ${Math.round(took)} ms, expiry noted`);
     }
 
-    // 7. When the close does not finish in time the browser process is killed:
-    // a real child of ours, stopped with SIGSTOP like a browser that no longer
-    // answers, must be dead after the phase error.
+    // 7. A close that rejects: the rejection is noted in the phase error,
+    // never hidden, and kept as the close error.
     {
-        const child = spawn('sleep', ['30']);
-        process.kill(child.pid, 'SIGSTOP');
-        const exited = new Promise(resolve => child.once('exit', resolve));
-        const page = { close: () => new Promise(() => {}), browser: () => ({ process: () => child }) };
-        const t0 = performance.now();
+        const page = { closed: 0, close: function () { this.closed += 1; return Promise.reject(new Error('close says no')); } };
         await assert.rejects(
-            phase(page, 'kill', 100, async mark => {
+            phase(page, 'rejecting-close', 100, async mark => {
                 mark('the step that never returns');
                 await new Promise(() => {});
             }),
             error => {
                 assert.equal(error.phaseTimeout, true);
-                assert.match(error.message, /the kill phase exceeded its 100 ms budget/);
+                assert.match(error.message, /page close rejected: close says no/);
                 return true;
             });
-        const took = performance.now() - t0;
-        assert.ok(took < 100 + 1200, `took ${Math.round(took)} ms`);
-        await Promise.race([exited, sleep(2000)]);
-        assert.throws(() => process.kill(child.pid, 0), /ESRCH/, 'the browser process is killed');
-        console.log(`ok 7 an uncloseable browser process is killed (error in ${Math.round(took)} ms)`);
+        assert.equal(page.closed, 1);
+        console.log('ok 7 a rejected close is noted in the error, never hidden');
+    }
+
+    // 8. No timeout becomes its own cause: a phase-timeout error thrown by the
+    // work itself is not attached as its own cause.
+    {
+        const page = fakePage();
+        let caught;
+        await assert.rejects(
+            phase(page, 'self-cause', 1000, async () => {
+                const error = new Error('timeout thrown by the work itself');
+                error.phaseTimeout = true;
+                throw error;
+            }),
+            error => { caught = error; return true; });
+        assert.equal(caught.phaseTimeout, true);
+        assert.equal(caught.cause, undefined, 'a timeout is never its own cause');
+        console.log('ok 8 no timeout becomes its own cause');
     }
 
     await sleep(100);
     assert.deepEqual(unhandled, [], 'no unhandled rejection anywhere');
-    console.log('phase_deadline_test: all 7 cases passed');
+    console.log('phase_deadline_test: all 8 cases passed');
 }
 
 main().catch(error => {

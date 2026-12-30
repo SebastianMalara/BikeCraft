@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { phase, closeWithLimit } = require('./phase_deadline.cjs');
+const { phase, closeWithLimit, CLOSE_MS } = require('./phase_deadline.cjs');
 
 const entry = new URL(process.argv[2] || process.env.BIKECRAFT_STUDIO_URL);
 const build = process.argv[3];
@@ -57,8 +57,8 @@ const APPLIED = shellWord('primary_applied', 'Primary dimensions applied.');
 // it: panel 2.5 s, edit (focus, settled value, Done and its outcome) 6.5 s,
 // save 2 s. Done sits inside the edit budget. Measured on a loaded Mac
 // (load ~75): panel ~1 s, edit ~4-5 s (typing dominates: each key is a round
-// trip), save ~0.5-0.8 s. Inside a phase there are plain awaits; the phase
-// timer is the only budget, so a wait that never answers is cut at the deadline.
+// trip), save ~0.5-0.8 s. Inside a phase there are plain awaits with mark()
+// before each command; the phase timer is the only budget.
 const PANEL_MS = 2500;
 const EDIT_MS = 6500;
 const SAVE_MS = 2000;
@@ -76,10 +76,11 @@ async function settlePrimaryPanel(page) {
         const reach = page.getByRole('textbox', {name: REACH_NAME, exact: true});
         mark(`the ${REACH_NAME} textbox`);
         await reach.waitFor();
-        mark(`the ${REACH_NAME} box and node id`);
+        mark(`the ${REACH_NAME} box`);
         const box = await reach.boundingBox();
         if (!box) throw new Error(`the ${REACH_NAME} control has no box to click`);
-        return {reachId: await reach.getAttribute('id'), box};
+        mark(`the ${REACH_NAME} node id`);
+        return { reachId: await reach.getAttribute('id'), box };
     });
 }
 
@@ -93,26 +94,30 @@ async function settlePrimaryPanel(page) {
 async function editReach(page, value, panel) {
     return phase(page, 'edit', EDIT_MS, async (mark, cache) => {
         const text = String(value);
-        const {reachId, box} = panel;
+        const { reachId, box } = panel;
         const readValue = () => page.evaluate(id => document.getElementById(id).value, reachId);
         mark(`clicking the ${REACH_NAME} control`);
-        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {delay: 75});
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 75 });
         // Focus: the canvas names the focused control. Values are read through
         // the captured node id: while editing, the bridge moves the accessible
         // name to the browser's text agent.
         mark(`focus on the ${REACH_NAME} control`);
         await page.waitForFunction(id => document.querySelector('canvas').getAttribute('aria-activedescendant') === id,
-            reachId, {polling: 50});
+            reachId, { polling: 50 });
+        mark(`reading the focused ${REACH_NAME} value`);
         const focused = await readValue();
-        mark(`selecting and typing ${text}`);
+        mark('selecting the text from the start (Home)');
         await page.keyboard.press('Home');
+        mark('selecting to the end (Shift+End)');
         await page.keyboard.press('Shift+End');
+        mark(`typing ${text}`);
         await page.keyboard.type(text);
         mark(`the typed value settling on ${text}`);
-        await page.waitForFunction(({id, text}) => document.getElementById(id).value === text,
-            {id: reachId, text}, {polling: 50});
+        await page.waitForFunction(({ id, text }) => document.getElementById(id).value === text,
+            { id: reachId, text }, { polling: 50 });
         mark(`the typed value holding on ${text}`);
         await page.waitForTimeout(150);
+        mark(`reading the held ${REACH_NAME} value`);
         const typed = await readValue();
         if (typed !== text) {
             throw new Error(`the ${REACH_NAME} control did not stay on ${text} (holds ${typed})`);
@@ -129,12 +134,12 @@ async function editReach(page, value, panel) {
         }, PANEL_NAME);
         cache(`status: ${before.status}${before.alert ? `; alert: ${before.alert}` : ''}`);
         mark(`the ${DONE_NAME} button box`);
-        const doneBox = await page.getByRole('button', {name: DONE_NAME, exact: true}).boundingBox();
+        const doneBox = await page.getByRole('button', { name: DONE_NAME, exact: true }).boundingBox();
         if (!doneBox) throw new Error(`the ${DONE_NAME} button has no box to click`);
         mark(`clicking ${DONE_NAME}`);
-        await page.mouse.click(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2, {delay: 75});
+        await page.mouse.click(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2, { delay: 75 });
         mark('the Done outcome (fresh applied signal plus panel closure)');
-        const handle = await page.waitForFunction(({name, applied, before}) => {
+        const handle = await page.waitForFunction(({ name, applied, before }) => {
             const panel = document.querySelector(`#studio-tree [role=region][aria-label="${name}"]`);
             // While a modal owns the input the bridge removes the normal tree,
             // so a missing panel alone never proves closure.
@@ -143,7 +148,7 @@ async function editReach(page, value, panel) {
             const alert = (document.querySelector('[role=alert]') || {}).textContent || '';
             const freshApplied = status === applied && status !== before.status;
             if (freshApplied) {
-                if (!panel && !dialog) return {state: 'applied', status};
+                if (!panel && !dialog) return { state: 'applied', status };
                 return false; // applied signal fresh; the panel must still close
             }
             if (panel && !dialog) {
@@ -160,23 +165,24 @@ async function editReach(page, value, panel) {
                     // so a new global alert can name it.
                     if (!reason && newAlert) reason = alert;
                     if (!reason) reason = 'the panel marks a field invalid';
-                    return {state: 'refused', reason, status};
+                    return { state: 'refused', reason, status };
                 }
                 return false;
             }
             if (!panel && !dialog) {
-                return {state: 'ambiguous', why: 'the panel closed without a fresh applied signal', status};
+                return { state: 'ambiguous', why: 'the panel closed without a fresh applied signal', status };
             }
             return false;
-        }, {name: PANEL_NAME, applied: APPLIED, before}, {polling: 100});
+        }, { name: PANEL_NAME, applied: APPLIED, before }, { polling: 100 });
+        mark('reading the Done outcome');
         const outcome = await handle.jsonValue();
         if (outcome.state === 'refused') cache(`refusal: ${outcome.reason}`);
-        return {focused, typed, outcome};
+        return { focused, typed, outcome };
     });
 }
 
 async function download(page, x, y, timeout = 10000) {
-    const [file] = await Promise.all([page.waitForEvent('download', {timeout}), click(page, x, y)]);
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout }), click(page, x, y)]);
     return fs.readFile(await file.path());
 }
 
@@ -259,7 +265,7 @@ async function exercise(page) {
     await shot(page, '06-first-export');
     assert.deepEqual(errors, []);
     console.log(`Studio: edited, saved, reopened and downloaded first PDF (${pdf.length} bytes)`);
-    return {saved, pdf};
+    return { saved, pdf };
 }
 
 async function recovery(context) {
@@ -268,7 +274,7 @@ async function recovery(context) {
     await page.route(wasm, route => route.abort());
     await page.goto(entry.href);
     const alert = page.locator('#loading.failed[role=alert]');
-    await alert.waitFor({timeout: 90000});
+    await alert.waitFor({ timeout: 90000 });
     assert.match(await alert.textContent(), /BikeCraft could not start/);
     await shot(page, '07-startup-failed');
     await page.unroute(wasm);
@@ -279,23 +285,39 @@ async function recovery(context) {
 }
 
 async function main() {
-    if (shots) await fs.mkdir(shots, {recursive: true});
+    if (shots) await fs.mkdir(shots, { recursive: true });
     const browser = await chromium.launch();
+    let failure = null;
     try {
-        const context = await browser.newContext({viewport, acceptDownloads: true});
+        const context = await browser.newContext({ viewport, acceptDownloads: true });
         await exercise(await context.newPage());
         await recovery(context);
-    } finally {
-        // Same limit as the phase helper: a browser that no longer answers
-        // cannot hold the exit back; it is killed and the script fails itself.
-        const closed = await closeWithLimit(() => browser.close(), browser);
-        if (!closed) process.exitCode = 1;
+    } catch (error) {
+        // The earlier error is printed first and stays the main one.
+        failure = error;
+        console.error(error);
     }
+    // Bounded close that tells closed, rejected and expired apart and prints
+    // the close failure. process.exit then ends the script — including any
+    // stuck file read — and Playwright kills the launched browser's process
+    // group in its own process 'exit' handler (see phase_deadline.cjs), so no
+    // browser is left behind.
+    const close = await closeWithLimit(() => browser.close());
+    if (close.status === 'rejected') {
+        console.error(`browser close rejected: ${close.error && close.error.message}`);
+        if (!failure) failure = close.error instanceof Error ? close.error : new Error(String(close.error));
+    } else if (close.status === 'expired') {
+        console.error(`browser close did not finish within ${CLOSE_MS} ms`);
+        if (!failure) failure = new Error(`browser close did not finish within ${CLOSE_MS} ms`);
+    }
+    process.exit(failure ? 1 : 0);
 }
 
-module.exports = {entry, exercise, ready, click, shot, download, viewport};
+if (require.main === module) {
+    main().catch(error => {
+        console.error(error);
+        process.exit(1);
+    });
+}
 
-if (require.main === module) main().catch(error => {
-    console.error(error);
-    process.exitCode = 1;
-});
+module.exports = { entry, exercise, ready, click, shot, download, viewport };
