@@ -858,3 +858,47 @@ fn a_pitched_long_john_keeps_the_column_in_place() {
         assert!(near(letter, [want[0] + 16.0, want[1]]), "{material}: {letter:?}");
     }
 }
+
+/// After a rear row, a front picker reached by focus or by a tap brings the frame
+/// schematic back over the rows.
+#[test]
+fn a_front_picker_after_a_rear_row_brings_the_schematic_back() {
+    use egui_kittest::{kittest::NodeT as _, kittest::Queryable as _, Harness};
+    for tap in [false, true] {
+        let mut h = Harness::builder().with_size(egui::vec2(390.0, 844.0)).with_max_steps(12).build_ui_state(
+            |ui, a: &mut Option<BikeCraftApp>| {
+                a.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false)).ui(ui)
+            },
+            None,
+        );
+        h.step();
+        let a = h.state_mut().as_mut().unwrap();
+        assert!(a.load(bridge_doc(), None, "opened", true));
+        a.open_command("material");
+        let steps = |h: &mut Harness<'_, Option<BikeCraftApp>>| (0..8).for_each(|_| h.step());
+        steps(&mut h);
+        let f = h.state().as_ref().unwrap().form().unwrap();
+        let rear = f.fields.iter().find(|r| r.key == "mm.pair.chain").expect("a rear pair");
+        let front = f.field("mat.down_tube").unwrap().label.clone();
+        let badge = format!("{} — {}", rear.letter.unwrap(), rear.label);
+        let view = |h: &Harness<'_, Option<BikeCraftApp>>| {
+            h.query_all_by_role(egui::Role::Image).any(|n| n.accesskit_node().label().as_deref() == Some(rear.label.as_str()))
+        };
+        h.query_all_by_label(&badge).next().expect("its letter").click_accesskit();
+        steps(&mut h);
+        assert!(view(&h), "the rear row's view");
+        let picker = h.query_all_by_role(egui::Role::ComboBox).find(|n| {
+            n.accesskit_node().label().as_deref() == Some(front.as_str())
+        });
+        let picker = picker.expect("the down tube's picker");
+        if tap {
+            picker.scroll_to_me();
+            steps(&mut h);
+            h.query_all_by_role(egui::Role::ComboBox).find(|n| n.accesskit_node().label().as_deref() == Some(front.as_str())).unwrap().click();
+        } else {
+            picker.focus();
+        }
+        steps(&mut h);
+        assert!(!view(&h), "tap {tap}: the rear view stays over a front picker");
+    }
+}

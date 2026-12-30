@@ -1549,7 +1549,8 @@ fn show_reading(ui: &Ui, form: &crate::forms::Form, opened: u64) {
         return;
     }
     let Some(active) = ui.memory(|m| m.focused()) else { return };
-    let Some(f) = form.fields.iter().find(|f| f.letter.is_some() && frame_input_id(ui, opened, f) == active) else { return };
+    let rear = |f: &&crate::forms::Field| f.key.starts_with("mm.") && f.letter.is_some();
+    let Some(f) = form.fields.iter().filter(rear).find(|f| frame_input_id(ui, opened, f) == active) else { return };
     let (Some(picker), Some(hint)) = (ui.ctx().read_response(active), &f.hint) else { return };
     let state = Id::NULL.with(("read-row", opened));
     let now = (active, hint.clone());
@@ -3103,9 +3104,15 @@ fn form_panel(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Form, wi
         } else {
             row(ui);
         }
-        // The badges of the material drawing light up with their rows, too.
-        if (frame || f.key.starts_with("mm.")) && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
+        // The badges of the material drawing light up with their rows, too; the front
+        // pickers are known so that the phone's drawing can leave a rear row for them.
+        if (frame || f.key.starts_with("mm.") || f.key.starts_with("mat.")) && matches!(f.kind, Kind::Check | Kind::Choice(_)) {
             ui.data_mut(|d| d.insert_temp(Id::NULL.with(("frame-input", opened, &f.key)), input_id));
+            // A tap opens a list without taking the focus: the drawing follows it too.
+            if (f.key.starts_with("mm.") || f.key.starts_with("mat.")) && ui.ctx().read_response(input_id).is_some_and(|r| r.clicked()) {
+                ui.data_mut(|d| d.insert_temp(Id::NULL.with(("pinned-tube", opened)), f.key.clone()));
+                ui.ctx().request_repaint();
+            }
         }
         if f.key == "handlebar_kind" && *text != f.value && lang.has("diagram.handlebar.pending") {
             ui.label(egui::RichText::new(lang.t("diagram.handlebar.pending")).size(size::FONT_SMALL).color(t.text));
