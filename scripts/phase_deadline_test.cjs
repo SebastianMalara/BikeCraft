@@ -8,7 +8,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
-const { execSync } = require('node:child_process');
+const { execSync, spawn } = require('node:child_process');
 const { phase } = require('./phase_deadline.cjs');
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -144,7 +144,59 @@ async function main() {
 
     await sleep(100);
     assert.deepEqual(unhandled, [], 'no unhandled rejection anywhere');
-    console.log('phase_deadline_test: all 5 cases passed');
+
+    // 6. A page whose close never resolves: the close is waited for at most
+    // 1 s, then the phase error arrives with its own message — within budget
+    // + 1.2 s — and nothing is left unhandled.
+    {
+        const page = { close: () => new Promise(() => {}), browser: () => ({ process: () => null }) };
+        const t0 = performance.now();
+        await assert.rejects(
+            phase(page, 'stubborn-close', 100, async mark => {
+                mark('the step that never returns');
+                await new Promise(() => {});
+            }),
+            error => {
+                assert.equal(error.phaseTimeout, true);
+                assert.match(error.message, /the stubborn-close phase exceeded its 100 ms budget/);
+                assert.match(error.message, /last step "the step that never returns"/);
+                return true;
+            });
+        const took = performance.now() - t0;
+        assert.ok(took < 100 + 1200, `error within budget + 1.2 s, took ${Math.round(took)} ms`);
+        assert.ok(took >= 1000, 'the close was given its full 1 s limit first');
+        console.log(`ok 6 a close that never resolves still fails in ${Math.round(took)} ms`);
+    }
+
+    // 7. When the close does not finish in time the browser process is killed:
+    // a real child of ours, stopped with SIGSTOP like a browser that no longer
+    // answers, must be dead after the phase error.
+    {
+        const child = spawn('sleep', ['30']);
+        process.kill(child.pid, 'SIGSTOP');
+        const exited = new Promise(resolve => child.once('exit', resolve));
+        const page = { close: () => new Promise(() => {}), browser: () => ({ process: () => child }) };
+        const t0 = performance.now();
+        await assert.rejects(
+            phase(page, 'kill', 100, async mark => {
+                mark('the step that never returns');
+                await new Promise(() => {});
+            }),
+            error => {
+                assert.equal(error.phaseTimeout, true);
+                assert.match(error.message, /the kill phase exceeded its 100 ms budget/);
+                return true;
+            });
+        const took = performance.now() - t0;
+        assert.ok(took < 100 + 1200, `took ${Math.round(took)} ms`);
+        await Promise.race([exited, sleep(2000)]);
+        assert.throws(() => process.kill(child.pid, 0), /ESRCH/, 'the browser process is killed');
+        console.log(`ok 7 an uncloseable browser process is killed (error in ${Math.round(took)} ms)`);
+    }
+
+    await sleep(100);
+    assert.deepEqual(unhandled, [], 'no unhandled rejection anywhere');
+    console.log('phase_deadline_test: all 7 cases passed');
 }
 
 main().catch(error => {

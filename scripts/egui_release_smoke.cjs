@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { phase } = require('./phase_deadline.cjs');
+const { phase, closeWithLimit } = require('./phase_deadline.cjs');
 
 const entry = new URL(process.argv[2] || process.env.BIKECRAFT_STUDIO_URL);
 const build = process.argv[3];
@@ -286,7 +286,10 @@ async function main() {
         await exercise(await context.newPage());
         await recovery(context);
     } finally {
-        await browser.close();
+        // Same limit as the phase helper: a browser that no longer answers
+        // cannot hold the exit back; it is killed and the script fails itself.
+        const closed = await closeWithLimit(() => browser.close(), browser);
+        if (!closed) process.exitCode = 1;
     }
 }
 
