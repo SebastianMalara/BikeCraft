@@ -1717,6 +1717,7 @@ fn material(c: &Ctx) -> Form {
     let extra = c.geometry()["topology"]["extra_tubes"].as_array().cloned().unwrap_or_default();
     let solved = c.scene()["effective_geometry"]["extra_tubes"].as_array().cloned().unwrap_or_default();
     let fitted: Vec<(usize, &Value)> = extra.iter().enumerate().filter(|(_, t)| t["material"].is_string()).collect();
+    let sum = if fitted.is_empty() { "tube_mass_total" } else { "tube_mass_total_added" };
     if !fitted.is_empty() {
         f.heading(&c.t("topology.add"));
     }
@@ -1732,7 +1733,7 @@ fn material(c: &Ctx) -> Form {
         let density = fab["assumed_density_g_cm3"].as_f64().map_or("—".to_string(), |d| c.lang.number(d, 2));
         rows.push(vec![name, c.t(&format!("tube.authored.material.{current}")), density, mass_text(mass)]);
     }
-    rows.push(vec![c.t("tube_mass_total"), String::new(), String::new(), if total > 0.0 { grams(total) } else { "—".into() }]);
+    rows.push(vec![c.t(sum), String::new(), String::new(), if total > 0.0 { grams(total) } else { "—".into() }]);
     f.push(Field::new(
         "masses",
         c.t("tube_mass"),

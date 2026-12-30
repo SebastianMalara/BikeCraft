@@ -170,7 +170,7 @@ fn each_row_reads_its_mass_and_basis_and_the_sum_names_what_is_left_out() {
     assert!(chain.contains("Materiale sconosciuto") && !chain.contains("≈"), "{chain}");
     let f = form(&a);
     let sum = f.field("mm.subtotal").unwrap();
-    assert_eq!(sum.label, "Subtotale delle masse stimate");
+    assert_eq!(sum.label, "Subtotale: tubo sterzo, foderi e ponticelli");
     assert!(sum.value.starts_with("≈ "), "{}", sum.value);
     let notes = sum.hint.clone().unwrap_or_default();
     for part in ["Tubi senza stima: 4", "scatola movimento", "Longtail", "Tandem"] {
@@ -491,4 +491,78 @@ fn a_long_john_draws_the_tubes_it_has_with_the_column_in_place() {
     a.open_command("material");
     assert!(pickers(&a).contains(&"steering_column".to_owned()), "{:?}", pickers(&a));
     check_drawing(&a, false);
+}
+
+/// The bridge frame with a Columbus steel stay on the left.
+fn steel_stay_doc() -> Value {
+    let mut doc = bridge_doc();
+    doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+        "code": "ZON114V10425", "source": "columbus-2023-bent-stays p. 28", "stock_length_mm": 425.0,
+        "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+    });
+    doc
+}
+
+#[test]
+fn an_unapplied_choice_shows_no_old_mass_and_warns_about_the_catalogue_alloy() {
+    let mut a = loaded(Lang::It, steel_stay_doc());
+    a.open_command("material");
+    let recalc = "La massa si ricalcola con Applica.";
+    let remedy = "Togli la scelta per usare il tubo del catalogo (Acciaio). Per costruire in carbonio cambia il tubo.";
+    set(&mut a, "mm.head_tube", "carbon");
+    assert_eq!(hint(&a, "mm.head_tube"), recalc);
+    assert_eq!(form(&a).field("mm.subtotal").unwrap().value, "—");
+    // The conflict is said before Apply, with what to do about it.
+    set(&mut a, "mm.chain_left", "carbon");
+    let draft = hint(&a, "mm.chain_left");
+    for part in [recalc, "⚠", "ZON114V10425", remedy] {
+        assert!(draft.contains(part), "{part}: {draft}");
+    }
+    apply(&mut a);
+    assert!(hint(&a, "mm.head_tube").starts_with("≈ "), "{}", hint(&a, "mm.head_tube"));
+    let applied = hint(&a, "mm.chain_left");
+    assert!(applied.contains(remedy) && !applied.contains(recalc), "{applied}");
+    assert!(form(&a).field("mm.subtotal").unwrap().value.starts_with("≈ "));
+    // Back to what was saved is not a draft.
+    set(&mut a, "mm.head_tube", "steel");
+    set(&mut a, "mm.head_tube", "carbon");
+    assert!(hint(&a, "mm.head_tube").starts_with("≈ "));
+}
+
+#[test]
+fn the_two_totals_say_which_tubes_they_add() {
+    let front_total = |a: &BikeCraftApp| {
+        let f = form(a);
+        let Some(Kind::Table { rows, .. }) = f.field("masses").map(|f| &f.kind) else { panic!("no table") };
+        rows.last().unwrap()[0].clone()
+    };
+    let mut a = panel();
+    assert_eq!(form(&a).field("mm.subtotal").unwrap().label, "Subtotale: tubo sterzo, foderi e ponticelli");
+    assert_eq!(front_total(&a), "Subtotale dei tubi anteriori");
+    for key in ["mm.head_tube", "mm.pair.seat", "mm.pair.chain"] {
+        set(&mut a, key, "steel");
+    }
+    let bridges: Vec<String> = pickers(&a).into_iter().filter(|k| k.ends_with("bridge")).collect();
+    for bridge in &bridges {
+        set(&mut a, &format!("mm.{bridge}"), "steel");
+    }
+    apply(&mut a);
+    let notes = form(&a).field("mm.subtotal").unwrap().hint.clone().unwrap();
+    assert!(notes.contains("Tubi senza stima: 0"), "{notes}");
+    let mut lj = loaded(Lang::It, long_john(true));
+    lj.open_command("material");
+    assert_eq!(form(&lj).field("mm.subtotal").unwrap().label, "Subtotale: tubo sterzo, foderi, ponticelli e colonna sterzo");
+}
+
+#[test]
+fn a_front_tube_from_the_catalogue_says_what_choosing_its_material_does() {
+    let note = |a: &BikeCraftApp| hint(a, "mat.top_tube");
+    let mut a = panel();
+    assert!(note(&a).contains("sostituisce il tubo del catalogo"), "{}", note(&a));
+    for member in ["mat.top_tube", "mat.down_tube", "mat.seat_tube"] {
+        set(&mut a, member, "steel");
+    }
+    apply(&mut a);
+    // All three are plain tubes of their own now: nothing left to replace.
+    assert_eq!(note(&a), "");
 }

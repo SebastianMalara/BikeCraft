@@ -67,8 +67,30 @@ fn reading(lang: Lang, row: &Value, pair: bool) -> String {
         let density = lang.f("diagram.mass.density", &[("density", &density)]);
         lines.push(format!("{density}, {}", lang.t(note)));
     }
-    if let Some(note) = conflict_summary(lang, &row["conflict"]) {
-        lines.push(format!("⚠ {note}"));
+    lines.extend(conflict_lines(lang, &row["conflict"]));
+    lines.join("\n")
+}
+
+/// A choice against the catalogue's alloy, and what to do about it.
+fn conflict_lines(lang: Lang, conflict: &Value) -> Vec<String> {
+    let Some(note) = conflict_summary(lang, conflict) else { return Vec::new() };
+    let name = |key: &str| material_label(lang, conflict[key].as_str().unwrap_or_default());
+    // German writes its nouns with a capital inside a sentence too.
+    let chosen = if lang == Lang::De { name("chosen") } else { name("chosen").to_lowercase() };
+    vec![format!("⚠ {note}"), lang.f("diagram.mass.remedy", &[("stock", &name("stock_alloy")), ("chosen", &chosen)])]
+}
+
+/// A row with a choice not applied yet: no weight of the old one, and the
+/// conflict the new one would have.
+fn draft_reading(lang: Lang, rows: &[&Value], choice: &str) -> String {
+    let mut lines = vec![lang.t("diagram.mass.recalc").to_owned()];
+    for row in rows {
+        let stock = row["stock_alloy"].as_str().filter(|stock| !choice.is_empty() && *stock != choice);
+        if let Some(stock) = stock {
+            let conflict = json!({"chosen": choice, "stock_alloy": stock, "stock_code": row["stock_code"]});
+            lines.extend(conflict_lines(lang, &conflict));
+            break;
+        }
     }
     lines.join("\n")
 }
@@ -104,12 +126,25 @@ pub(in crate::forms) fn panel(c: &Ctx, report: &Value, form: &mut Form) {
     form.push(Field::new("mm.drawing", lang.t("diagram.mass.heading"), Kind::Diagram { svg, height: 320.0, marks }, ""));
     let mut options = vec![(String::new(), c.t("tube.authored.materialNone"))];
     options.extend(ALLOYS.iter().map(|m| (m.to_string(), material_label(lang, m))));
+    let mut unapplied = false;
     for ((target, r), (letter, _)) in targets.iter().zip(&lettered) {
         let value = chosen[members(target)[0]].as_str().unwrap_or("");
+        // What the person picked and has not applied: the draft of the field this
+        // push adds, whose place in it is the number of fields before it.
+        let typed = c.app.panel().and_then(|p| p.draft.get(form.fields.len()));
+        let typed = typed.map(String::as_str).filter(|t| *t != value && (t.is_empty() || ALLOYS.contains(t)));
         let name = label(lang, c, target);
         let pair = target.strip_prefix("pair.");
         let picker = Field::new(format!("mm.{target}"), &name, Kind::Choice(options.clone()), value);
-        form.push(picker.letter(*letter).hint(reading(lang, r, pair.is_some())));
+        let text = match typed {
+            Some(choice) => {
+                unapplied = true;
+                let rows: Vec<&Value> = members(target).iter().filter_map(|m| row(m)).collect();
+                draft_reading(lang, &rows, choice)
+            }
+            None => reading(lang, r, pair.is_some()),
+        };
+        form.push(picker.letter(*letter).hint(text));
         if let Some(pair) = pair {
             let text = lang.f("diagram.mass.split", &[("member", &name)]);
             form.push(Field::new(format!("mm.split.{pair}"), text, Kind::Button, ""));
@@ -119,16 +154,26 @@ pub(in crate::forms) fn panel(c: &Ctx, report: &Value, form: &mut Form) {
             form.push(Field::new(format!("mm.reset.{target}"), text, Kind::Button, ""));
         }
     }
-    let total = report["subtotal_mass_g"].as_f64().map_or("—".into(), |g| estimate_g(lang, g, 0));
+    let total = report["subtotal_mass_g"].as_f64().filter(|_| !unapplied).map_or("—".into(), |g| estimate_g(lang, g, 0));
     // What the sum misses is read with the sum, not among the panel's notes below.
     let count = report["missing_count"].as_u64().unwrap_or(0);
     let outside = lang.t("diagram.mass.outside");
-    let left = if count > 0 {
-        format!("{}\n{outside}", lang.f("diagram.mass.missing", &[("count", &count.to_string())]))
+    let left = if unapplied {
+        format!("{}\n{outside}", lang.t("diagram.mass.recalc"))
     } else {
-        outside.to_owned()
+        format!("{}\n{outside}", lang.f("diagram.mass.missing", &[("count", &count.to_string())]))
     };
-    form.push(Field::new("mm.subtotal", lang.t("diagram.mass.subtotal"), Kind::Info, total).hint(left));
+    let sum = if row("steering_column").is_some() { "diagram.mass.subtotal_column" } else { "diagram.mass.subtotal" };
+    form.push(Field::new("mm.subtotal", lang.t(sum), Kind::Info, total).hint(left));
+    // Until a material can be kept without one, choosing it gives a catalogue
+    // front tube a profile of its own: say so on the first such picker.
+    let own = &c.scene()["effective_geometry"]["tube_overrides"];
+    let catalogue = |f: &Field| f.key.strip_prefix("mat.").is_some_and(|member| !own[member].is_object());
+    if form.fields.iter().any(catalogue) {
+        if let Some(first) = form.fields.iter_mut().find(|f| f.key.starts_with("mat.")) {
+            first.hint = Some(lang.t("diagram.mass.front_replaces").to_owned());
+        }
+    }
 }
 
 /// Split a pair into its sides, or drop a row's choice: neither edits the project.

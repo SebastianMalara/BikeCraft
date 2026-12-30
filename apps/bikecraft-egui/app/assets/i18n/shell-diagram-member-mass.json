@@ -360,12 +360,44 @@
     "pt": "valor nominal"
   },
   "diagram.mass.subtotal": {
-    "it": "Subtotale delle masse stimate",
-    "en": "Subtotal of the estimated masses",
-    "de": "Zwischensumme der geschätzten Massen",
-    "es": "Subtotal de las masas estimadas",
-    "fr": "Sous-total des masses estimées",
-    "pt": "Subtotal das massas estimadas"
+    "it": "Subtotale: tubo sterzo, foderi e ponticelli",
+    "en": "Subtotal: head tube, stays and bridges",
+    "de": "Zwischensumme: Steuerrohr, Streben und Stege",
+    "es": "Subtotal: tubo de dirección, vainas y puentes",
+    "fr": "Sous-total : douille de direction, bases, haubans et entretoises",
+    "pt": "Subtotal: tubo de direção, escoras e pontes"
+  },
+  "diagram.mass.subtotal_column": {
+    "it": "Subtotale: tubo sterzo, foderi, ponticelli e colonna sterzo",
+    "en": "Subtotal: head tube, stays, bridges and steering column",
+    "de": "Zwischensumme: Steuerrohr, Streben, Stege und Lenksäule",
+    "es": "Subtotal: tubo de dirección, vainas, puentes y columna de dirección",
+    "fr": "Sous-total : douille de direction, bases, haubans, entretoises et colonne de direction",
+    "pt": "Subtotal: tubo de direção, escoras, pontes e coluna de direção"
+  },
+  "diagram.mass.recalc": {
+    "it": "La massa si ricalcola con Applica.",
+    "en": "Apply recalculates the mass.",
+    "de": "Die Masse wird mit Anwenden neu berechnet.",
+    "es": "La masa se recalcula con Aplicar.",
+    "fr": "La masse est recalculée avec Appliquer.",
+    "pt": "A massa é recalculada com Aplicar."
+  },
+  "diagram.mass.remedy": {
+    "it": "Togli la scelta per usare il tubo del catalogo ({stock}). Per costruire in {chosen} cambia il tubo.",
+    "en": "Clear the choice to use the catalogue tube ({stock}). To build in {chosen}, change the tube.",
+    "de": "Auswahl entfernen, um das Katalogrohr zu verwenden ({stock}). Zum Bauen in {chosen} das Rohr wechseln.",
+    "es": "Quita la elección para usar el tubo del catálogo ({stock}). Para construir en {chosen}, cambia el tubo.",
+    "fr": "Retirez le choix pour utiliser le tube du catalogue ({stock}). Pour construire en {chosen}, changez de tube.",
+    "pt": "Retire a escolha para usar o tubo do catálogo ({stock}). Para construir em {chosen}, troque o tubo."
+  },
+  "diagram.mass.front_replaces": {
+    "it": "Scegliere il materiale di un tubo anteriore sostituisce il tubo del catalogo con uno liscio: il telaio può spostarsi.",
+    "en": "Choosing a material for a front tube replaces its catalogue tube with a plain one: the frame can move.",
+    "de": "Ein Material für ein vorderes Rohr ersetzt das Katalogrohr durch ein glattes: Der Rahmen kann sich verschieben.",
+    "es": "Elegir el material de un tubo delantero sustituye el tubo del catálogo por uno liso: el cuadro puede moverse.",
+    "fr": "Choisir le matériau d’un tube avant remplace le tube du catalogue par un tube lisse : le cadre peut bouger.",
+    "pt": "Escolher o material de um tubo dianteiro substitui o tubo do catálogo por um liso: o quadro pode mover-se."
   },
   "diagram.mass.missing": {
     "it": "Tubi senza stima: {count}",
