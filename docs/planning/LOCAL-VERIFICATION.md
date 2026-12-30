@@ -16,7 +16,8 @@ BIKECRAFT_PY312=/path/to/python3.12 \
 ```
 
 The gate checks tool versions before building. It checks rustfmt, Clippy and
-tests for both Rust workspaces, including WASM Clippy for egui, then builds
+tests for both Rust workspaces, including WASM Clippy for egui (without
+`--all-targets`, see `apps/bikecraft-egui/README.md`), then builds
 and serves the production Online bundle locally. The Online stage checks
 the startup Brotli budget, runs the Chromium smoke and dry-runs Wrangler.
 The gate also runs both Python suites with the native STEP backend and
