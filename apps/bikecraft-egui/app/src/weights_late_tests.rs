@@ -212,3 +212,64 @@ fn late_material_rows_do_not_move_the_row_in_view() {
         assert_eq!(after.1, before.1, "scroll {scroll}: focus");
     }
 }
+
+/// A choice on a rear row is still there, and still read as not applied, after the
+/// rows went away with their texts and came back: waiting, failed, retried, ready.
+#[test]
+fn a_pick_on_a_rear_row_outlives_the_rows_going_away() {
+    use egui_kittest::Harness;
+    MODULE.set(Status::Ready);
+    TEXTS.set(Status::Ready);
+    let mut h = Harness::builder().with_size(egui::vec2(390.0, 844.0)).with_max_steps(12).build_ui_state(
+        |ui, a: &mut Option<BikeCraftApp>| {
+            a.get_or_insert_with(|| {
+                let mut a = BikeCraftApp::new(ui.ctx(), Settings { lang: Lang::It, ..Settings::default() }, false);
+                let mut fresh = app();
+                assert!(a.load(fresh.doc_mut().document.clone(), None, "opened", true));
+                a.open_command("material");
+                a
+            })
+            .ui(ui)
+        },
+        None,
+    );
+    let steps = |h: &mut Harness<'_, Option<BikeCraftApp>>| (0..6).for_each(|_| h.step());
+    steps(&mut h);
+    let form = |h: &Harness<'_, Option<BikeCraftApp>>| h.state().as_ref().unwrap().form().unwrap();
+    let key = form(&h).fields.iter().map(|f| f.key.clone()).find(|k| k.starts_with("mm.pair.")).expect("a rear pair");
+    let index = |h: &Harness<'_, Option<BikeCraftApp>>| form(h).fields.iter().position(|f| f.key == key).unwrap();
+    let (i, saved) = (index(&h), form(&h).field(&key).unwrap().hint.clone());
+    h.state_mut().as_mut().unwrap().panel_mut().unwrap().draft[i] = "carbon".into();
+    steps(&mut h);
+    h.hover_at(egui::pos2(200.0, 450.0));
+    h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, -200.0),
+        modifiers: Default::default(),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    steps(&mut h);
+    let recalc = Lang::It.t("diagram.mass.recalc");
+    for status in [Status::Loading, Status::Failed] {
+        TEXTS.set(status);
+        steps(&mut h);
+        assert!(form(&h).field(&key).is_none());
+    }
+    h.state_mut().as_mut().unwrap().form_action("parts.retry");
+    TEXTS.set(Status::Loading);
+    steps(&mut h);
+    TEXTS.set(Status::Ready);
+    // Read before the panel has refitted its draft, and after.
+    for refit in [false, true] {
+        if refit {
+            steps(&mut h);
+            let i = index(&h);
+            assert_eq!(h.state().as_ref().unwrap().panel().unwrap().draft[i], "carbon", "{saved:?}");
+        }
+        let hint = form(&h).field(&key).unwrap().hint.clone().unwrap();
+        assert!(hint.starts_with(recalc), "refit {refit}: {hint}");
+        let others = form(&h).fields.iter().filter(|f| f.key != key).filter_map(|f| f.hint.clone()).filter(|h| h.starts_with(recalc)).count();
+        assert!(others <= 1, "only the chosen row (and the sum) waits: {others}");
+    }
+}

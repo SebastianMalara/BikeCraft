@@ -1691,6 +1691,9 @@ impl BikeCraftApp {
     /// still offers it.
     pub fn refresh_draft(&mut self) {
         crate::forms::diagram::remember_cockpit_draft(self);
+        // A material picked on a row that is away, while its texts or module load,
+        // waits here by its member's key; what the fields hold now comes after it.
+        let away = self.panel_mut().filter(|p| p.cmd == "material").map(|p| std::mem::take(&mut p.pending_drafts)).unwrap_or_default();
         let edits: Vec<(String, String)> = self
             .panel()
             .map(|p| {
@@ -1698,6 +1701,7 @@ impl BikeCraftApp {
                 typed.filter(|((_, base), text)| base.trim() != text.trim()).map(|((key, _), text)| (key.clone(), text.clone())).collect()
             })
             .unwrap_or_default();
+        let edits: Vec<(String, String)> = away.into_iter().chain(edits).collect();
         self.reset_draft();
         crate::forms::diagram::restore_cockpit_draft(self);
         if edits.is_empty() {
@@ -1707,7 +1711,12 @@ impl BikeCraftApp {
         let Some(p) = self.panel_mut() else { return };
         for (key, text) in edits {
             // The draft's own keys place the text: a form built now may differ in rows.
-            let Some(i) = p.draft_keys.iter().position(|k| *k == key) else { continue };
+            let Some(i) = p.draft_keys.iter().position(|k| *k == key) else {
+                if p.cmd == "material" && key.starts_with("mm.") {
+                    p.pending_drafts.insert(key, text);
+                }
+                continue;
+            };
             let offered = match form.field(&key).map(|f| &f.kind) {
                 Some(crate::forms::Kind::Choice(options) | crate::forms::Kind::Chips(options)) => options.iter().any(|(v, _)| *v == text),
                 _ => true,
