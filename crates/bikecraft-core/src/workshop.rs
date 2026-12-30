@@ -1201,7 +1201,7 @@ fn fixture_csv(project: &str, setup: Setup, points: &[Datum], settings: &[Settin
     out
 }
 
-fn cutlist_csv(project: &str, members: &[Member]) -> String {
+fn cutlist_csv(spec: &FrameSpec, resources: &Resources, members: &[Member]) -> String {
     let mut out = concat!(
         "project,member,basis,center_to_center_mm,developed_mm,stock_code,stock_source,stock_mm,",
         "trim_start_mm,trim_end_mm,reversed,",
@@ -1209,7 +1209,8 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
         "cut_end_status,cut_end_outer_min_mm,cut_end_outer_max_mm,cut_end_inner_min_mm,cut_end_inner_max_mm,",
         "span_min_mm,span_max_mm,axial_envelope_mm,outer_top_span_mm,outer_bottom_span_mm,",
         "finished_mm,cut_mm,cut_start_method,cut_start_kind,cut_start_depth_mm,",
-        "cut_end_method,cut_end_kind,cut_end_depth_mm,butt_short_mm,rough_cut_mm,filing_allowance_mm,phase_deg\r\n"
+        "cut_end_method,cut_end_kind,cut_end_depth_mm,butt_short_mm,rough_cut_mm,filing_allowance_mm,phase_deg,",
+        "chosen_material,stock_alloy,material_conflict\r\n"
     ).to_owned();
     for m in members {
         let cut = |id: &str| {
@@ -1251,8 +1252,24 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
             "seat_bridge" => "seat_bridge_drive",
             _ => "",
         };
+        // The chosen material beside the catalogue's alloy, as the purchase list has it.
+        // A tube with its own profile no longer uses the catalogue stock.
+        let role = crate::member_mass::member_role_id_for(spec, &m.id);
+        let info = crate::member_mass::member_material_info(spec, role, resources);
+        let own = spec.tube_overrides.get(&m.id);
+        let chosen = info.chosen.or_else(|| own.and_then(|tube| tube.material));
+        let alloy = info.stock_alloy.filter(|_| own.is_none());
+        let conflict = chosen.zip(alloy).is_some_and(|(chosen, alloy)| chosen != alloy);
+        let name = |m: Option<crate::tubing::TubeMaterial>| {
+            m.map_or("", crate::member_mass::material_name).to_owned()
+        };
+        let materials = [
+            name(chosen),
+            name(alloy),
+            if conflict { "material_conflict" } else { "" }.into(),
+        ];
         let fields = [
-            project.into(),
+            spec.name.clone(),
             m.id.clone(),
             m.basis.into(),
             number(m.center_to_center_mm),
@@ -1305,7 +1322,8 @@ fn cutlist_csv(project: &str, members: &[Member]) -> String {
                 .chain(cut(start))
                 .chain(cut(end))
                 .chain(finished)
-                .chain(joining),
+                .chain(joining)
+                .chain(materials),
         );
     }
     out
@@ -1338,7 +1356,7 @@ pub(crate) fn analyze(
     let members = members(spec, &frame, setup)?;
     let diagnostics: Vec<&Value> = members.iter().flat_map(|m| &m.diagnostics).collect();
     let fixture_csv = fixture_csv(&spec.name, setup, &points, &settings);
-    let cutlist_csv = cutlist_csv(&spec.name, &members);
+    let cutlist_csv = cutlist_csv(spec, resources, &members);
     let readings: Vec<_> = members
         .iter()
         .flat_map(|m| {
@@ -1427,6 +1445,32 @@ mod tests {
                     .unwrap();
             number(&study["cut_profile"]["end_station_mm"])
         })
+    }
+
+    #[test]
+    fn the_cut_list_csv_ends_with_the_chosen_and_catalogue_alloys() {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/core_contract/v1/bridge_miters.json"
+        ))
+        .unwrap();
+        let mut doc = crate::documents::load_document(&raw).unwrap();
+        doc["geometry"]["rear_triangle"]["stays"]["chain_left"]["catalog_tube"] = json!({
+            "code": "ZON114V10425", "source": "columbus-2023-bent-stays p. 28", "stock_length_mm": 425.0,
+            "bends": [{"from_tip_mm": 100.0, "radius_mm": 60.0, "angle_deg": 5.0, "turn": 1}]
+        });
+        doc["geometry"]["member_materials"] = json!({"chain_left": "carbon", "seat_left": "titanium"});
+        let spec = crate::models::frame_spec(&doc["geometry"]).unwrap();
+        // Every cell is quoted and none here holds a comma.
+        let csv = report(&spec)["cutlist_csv"].as_str().unwrap().replace('"', "");
+        let lines: Vec<&str> = csv.lines().collect();
+        assert!(lines[0].ends_with(",phase_deg,chosen_material,stock_alloy,material_conflict"), "{}", lines[0]);
+        let tail = |member: &str| {
+            let line = lines.iter().find(|l| l.split(',').nth(1) == Some(member)).unwrap();
+            line.rsplitn(4, ',').take(3).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(",")
+        };
+        assert_eq!(tail("chainstay_left"), "carbon,steel,material_conflict");
+        assert_eq!(tail("seatstay_left"), "titanium,,");
+        assert_eq!(tail("seatstay_drive"), ",,");
     }
 
     #[test]
