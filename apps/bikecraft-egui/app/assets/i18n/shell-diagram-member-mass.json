@@ -365,7 +365,7 @@
     "de": "Zwischensumme: Steuerrohr, Streben und Stege",
     "es": "Subtotal: tubo de dirección, vainas, tirantes y puentes",
     "fr": "Sous-total : douille de direction, bases, haubans et entretoises",
-    "pt": "Subtotal: tubo de direção, escoras e pontes"
+    "pt": "Subtotal: tubo da direção, escoras e pontes"
   },
   "diagram.mass.subtotal_column": {
     "it": "Subtotale: tubo sterzo, foderi, ponticelli e colonna sterzo",
@@ -373,7 +373,7 @@
     "de": "Zwischensumme: Steuerrohr, Streben, Stege und Lenksäule",
     "es": "Subtotal: tubo de dirección, vainas, tirantes, puentes y columna de dirección",
     "fr": "Sous-total : douille de direction, bases, haubans, entretoises et colonne de direction",
-    "pt": "Subtotal: tubo de direção, escoras, pontes e coluna de direção"
+    "pt": "Subtotal: tubo da direção, escoras, pontes e coluna de direção"
   },
   "diagram.mass.recalc": {
     "it": "La massa si ricalcola con Applica.",
