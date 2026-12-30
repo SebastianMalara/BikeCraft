@@ -3,6 +3,7 @@
 //! Split out with its parent; reach it only through `member_mass_door`.
 use std::fmt::Write as _;
 
+use bikecraft_core::models::has_member;
 use serde_json::{json, Map, Value};
 
 use super::{alloy_label, conflict_summary, material_label, reason_label};
@@ -145,8 +146,9 @@ pub(in crate::forms) fn action(app: &mut crate::app::BikeCraftApp, key: &str) {
     }
 }
 
-/// The saved map with this Apply's choices, or nothing when no row changed. It starts
-/// from the saved one and only rows of tubes the frame has can add to it.
+/// The saved map with this Apply's choices, or nothing when no row changed. A choice
+/// saved for a tube the frame does not have is left out: the core refuses the whole
+/// map for it, and it has no row to clear it from.
 #[inline(never)]
 pub(in crate::forms) fn edit(d: &Draft) -> Option<Value> {
     let mut map: Map<String, Value> = d.geometry()["member_materials"].as_object().cloned().unwrap_or_default();
@@ -161,6 +163,9 @@ pub(in crate::forms) fn edit(d: &Draft) -> Option<Value> {
             changed = true;
         }
     }
+    let document = d.doc();
+    let frame = if document["frame"].is_object() { &document["frame"] } else { document };
+    map.retain(|member, _| has_member(frame, member));
     changed.then(|| Value::Object(map))
 }
 

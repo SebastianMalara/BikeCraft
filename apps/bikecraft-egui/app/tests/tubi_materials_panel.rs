@@ -316,3 +316,21 @@ fn on_a_phone_the_schematic_scrolls_away_and_leaves_the_rows_the_sheet() {
     let after = letter(&h).map_or(f32::MIN, |r| r.top());
     assert!(after < before.top() - 60.0, "the schematic stays pinned: {} then {after}", before.top());
 }
+
+#[test]
+fn a_saved_choice_for_a_missing_tube_does_not_block_apply() {
+    let mut doc = bridge_doc();
+    doc["geometry"]["rear_triangle"]["bridges"].as_object_mut().unwrap().remove("chain_bridge");
+    // A file may carry a choice for a bridge it does not have; the loader takes it.
+    doc["geometry"]["member_materials"] = json!({"chain_bridge": "steel", "seat_left": "titanium"});
+    let mut a = loaded(Lang::It, doc);
+    a.open_command("material");
+    assert!(!pickers(&a).contains(&"chain_bridge".to_owned()), "{:?}", pickers(&a));
+    set(&mut a, "mm.head_tube", "carbon");
+    apply(&mut a);
+    let want = json!({"head_tube": "carbon", "seat_left": "titanium"});
+    assert_eq!(map(&a), want);
+    let bytes = bikecraft_host::project::save(&a.doc().document);
+    let again = bikecraft_host::project::open(&bytes, a.engine.resources()).unwrap();
+    assert_eq!(again["geometry"]["member_materials"], want);
+}
