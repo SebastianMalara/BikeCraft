@@ -122,6 +122,8 @@ const OTHER_RULES: &[(&str, &str)] = &[
     ("bottles", "exceeds the usable tube length"),
     // A deck behind the rear axle and a frame that closes compare several values.
     ("longtail", "The study could not be calculated."),
+    // Its tubes can also outgrow their stock.
+    ("longtail", "is too short. Stock is"),
     // Tolerances need their source too.
     ("tolerances", "Enter a source and all tolerances"),
     ("chainrings", "bolt heads overlap"),

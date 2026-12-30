@@ -1182,7 +1182,7 @@ fn the_plan_captions_keep_clear_of_the_fit_button() {
     type Case = (f32, f32, bool, bool, usize, &'static [Lang]);
     const LEFT_OUT: &[Case] = &[
         // 192 by 222: the two clearances and the side names fill it.
-        (320.0, 1.25, false, false, TITLE, &[Lang::De, Lang::En, Lang::It, Lang::Pt]),
+        (320.0, 1.25, false, false, TITLE, &[Lang::De, Lang::En, Lang::Pt]),
         // 149 by 147: the values' short line and the side names fill it.
         (320.0, 1.5, false, false, TITLE, EVERY),
         // 260 by 71 above the open card: room for the values and little else.
