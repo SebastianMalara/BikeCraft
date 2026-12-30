@@ -93,6 +93,11 @@ pub(crate) fn workshop_mass(ctx: &Ctx, role: &str, form: &mut Form) {
     }
 }
 
+/// The material drawing's width and height, and the top and height of each of its
+/// views: side, seat stays, chain stays. The phone shows one view at a time.
+pub(crate) const DRAWING: [f64; 2] = [270.0, 340.0];
+pub(crate) const VIEWS: [[f64; 2]; 3] = [[0.0, 144.0], [144.0, 100.0], [244.0, 96.0]];
+
 /// Populate the section inspector mass row and conflict warning once ready.
 #[inline(never)]
 pub(crate) fn inspector_mass(c: &Ctx, role: &str, estimate: &mut String, conflict_note: &mut Option<String>, form: &mut Form) {

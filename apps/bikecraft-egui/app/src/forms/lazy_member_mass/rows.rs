@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use bikecraft_core::{ground::GroundPose, models::has_member};
 use serde_json::{json, Map, Value};
 
+use crate::forms::member_mass_door::{DRAWING, VIEWS};
 use super::{alloy_label, conflict_summary, material_label, reason_label};
 use crate::forms::officina::{array, member_label};
 use crate::forms::{tubi, Ctx, Draft, Field, Form, Kind};
@@ -25,7 +26,7 @@ fn members(target: &str) -> Vec<&str> {
 /// Whether both sides read the same, so one ×2 row says all there is: the same
 /// words on screen, from the same basis.
 fn same(lang: Lang, a: &Value, b: &Value) -> bool {
-    reading(lang, a, false) == reading(lang, b, false) && ["basis", "excluded", "density_basis"].iter().all(|key| a[key] == b[key])
+    reading(lang, a, false) == reading(lang, b, false) && ["basis", "excluded", "density_basis", "stock_code"].iter().all(|key| a[key] == b[key])
 }
 
 fn label(lang: Lang, c: &Ctx, target: &str) -> String {
@@ -270,9 +271,8 @@ impl Fit {
     }
 }
 
-// A narrow card's width, so the words keep their size there.
-const WIDTH: f64 = 270.0;
-const HEIGHT: f64 = 340.0;
+const WIDTH: f64 = DRAWING[0];
+const HEIGHT: f64 = DRAWING[1];
 
 fn line(svg: &mut String, fit: &Fit, path: &[Point], strong: bool) {
     let style = if strong { r#"data-drawing-annotations="" stroke-width="4""# } else { r#"stroke-width="1.4" opacity=".7""# };
@@ -335,7 +335,7 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
     let all: Vec<Point> = frame.iter().flatten().chain(&head).chain(&column).copied().collect();
     let side = Fit::new(&all, [0, 2], [20.0, 24.0, WIDTH - 40.0, 112.0], true);
     let mut svg = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="DejaVu Sans" font-size="13"><g stroke="black" fill="none" stroke-linecap="round">"#
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}" font-family="DejaVu Sans" font-size="13"><g stroke="black" fill="none" stroke-linecap="round">"#
     );
     caption(&mut svg, 6.0, 14.0, c.lang.t("diagram.mass.view.side"));
     for tube in &frame {
@@ -351,7 +351,7 @@ fn drawing(c: &Ctx, column: &Value, lettered: &[(char, &str)]) -> (String, Vec<(
             places.push((member.to_owned(), [x + 16.0, y]));
         }
     }
-    for (pair, sides, top) in [("seat", SIDES[0].1, 144.0), ("chain", SIDES[1].1, 244.0)] {
+    for (pair, sides, [top, _]) in [("seat", SIDES[0].1, VIEWS[1]), ("chain", SIDES[1].1, VIEWS[2])] {
         let bridge = if pair == "seat" { "seat_bridge" } else { "chain_bridge" };
         let paths = [path(scene, sides[0]), path(scene, sides[1]), path(scene, bridge)];
         let all: Vec<Point> = paths.iter().flatten().copied().collect();
@@ -424,6 +424,11 @@ mod tests {
             b[key] = value;
             assert!(!same(Lang::It, &a, &b), "{key}");
         }
+        // Two catalogue tubes that weigh and read the same stay two rows: a choice
+        // may conflict with each, and each code is then named.
+        let (mut left, mut right) = (a.clone(), a.clone());
+        (left["stock_code"], right["stock_code"]) = (json!("ZON114V10425"), json!("ZON114V10400"));
+        assert!(!same(Lang::It, &left, &right));
     }
 
     #[test]

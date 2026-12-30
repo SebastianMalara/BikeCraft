@@ -1624,18 +1624,16 @@ fn pinned_tube_view(app: &mut BikeCraftApp, ui: &mut Ui, form: &crate::forms::Fo
         None => ui.data(|d| d.get_temp::<String>(state)).unwrap_or_default(),
     };
     let Some(row) = form.field(&key).filter(|_| key.starts_with("mm.")) else { return false };
-    // The three views stacked in the drawing: side, seat stays, chain stays.
-    let (top, band) = match key {
-        _ if key.contains("seat") => (144.0, 100.0),
-        _ if key.contains("chain") => (244.0, 96.0),
-        _ => (0.0, 144.0),
-    };
-    let view = svg.replacen(r#"viewBox="0 0 270 340""#, &format!(r#"viewBox="0 {top} 270 {band}""#), 1);
+    use crate::forms::member_mass_door::{DRAWING, VIEWS};
+    let [width_units, height_units] = DRAWING.map(|v| v as f32);
+    let [top, band] = VIEWS[if key.contains("seat") { 1 } else if key.contains("chain") { 2 } else { 0 }].map(|v| v as f32);
+    // The whole drawing seen through a window on one view.
+    let view = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 {top} {width_units} {band}">{svg}</svg>"#);
     let Some(img) = form_svg(ui, app.engine.svg_options(), "", &view, height, false) else { return true };
     ui.interact(img, state.with("view"), Sense::hover())
         .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, &row.label));
     for &(letter, [x, y]) in marks {
-        let y = (y * 340.0 - top) / band;
+        let y = (y * height_units - top) / band;
         let Some(index) = form.fields.iter().position(|f| f.letter == Some(letter) && f.enabled) else { continue };
         if !(0.0..=1.0).contains(&y) {
             continue;
