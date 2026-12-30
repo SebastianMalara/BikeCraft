@@ -34,47 +34,156 @@ async function command(page, query) {
     await page.waitForTimeout(350);
 }
 
-// The primary panel's diagram arrives deferred and shifts its six fields down
-// (the Reach box moves about 150 pt); its letter chips appear with it. Wait for
-// the settled panel so no click is aimed at a layout that is about to move.
+// The words the smoke waits for come from the app's own tables (the run forces
+// lang=en), so a rewording fails loudly instead of passing silently.
+function shellWord(key, fallback) {
+    try {
+        const shell = require(path.join(__dirname, '..', 'apps/bikecraft-egui/app/assets/i18n/shell.json'));
+        return (shell[key] && shell[key].en) || fallback;
+    } catch {
+        return fallback;
+    }
+}
+const PANEL_NAME = shellWord('cmd.primary', 'Primary dimensions');
+const REACH_NAME = shellWord('field.reach', 'Reach');
+const DONE_NAME = shellWord('done', 'Done');
+const APPLIED = shellWord('primary_applied', 'Primary dimensions applied.');
+
+// One deadline per phase. The old script gave these same steps fixed sleeps
+// (350 ms after Enter, 250 ms after each click, 75 ms of click delay) and the
+// save download a 10 s timeout — about 11 s in total. The waits below share
+// that envelope instead of growing it: panel 2.5 s, edit (focus, settled
+// value, Done and its outcome) 6.5 s, save 2 s. Done sits inside the edit
+// budget. Measured on a loaded Mac (load ~75): panel ~1 s, edit ~4-5 s
+// (typing dominates: each key is a round trip), save ~0.5-0.8 s.
+const PANEL_MS = 2500;
+const EDIT_MS = 6500;
+const SAVE_MS = 2000;
+
+const lastStatus = page => page.evaluate(() => (document.querySelector('[role=status]') || {}).textContent || '');
+
+// Wait for the settled primary panel: the region, the diagram's letter chips
+// (they appear when the deferred diagram arrives and shifts the fields down
+// about 150 pt) and the Reach box. One deadline for the whole phase; a miss
+// names what never arrived.
 async function settlePrimaryPanel(page) {
-    await page.getByRole('region', {name: 'Primary dimensions', exact: true}).waitFor({timeout: 60000});
-    await page.getByRole('button', {name: 'A — Reach', exact: true}).waitFor({timeout: 60000});
+    const t0 = Date.now();
+    const left = () => Math.max(1, PANEL_MS - (Date.now() - t0));
+    try {
+        await page.getByRole('region', {name: PANEL_NAME, exact: true}).waitFor({timeout: left()});
+    } catch {
+        throw new Error(`the ${PANEL_NAME} panel never appeared within ${PANEL_MS} ms`);
+    }
+    const chip = `A — ${REACH_NAME}`;
+    try {
+        await page.getByRole('button', {name: chip, exact: true}).waitFor({timeout: left()});
+    } catch {
+        throw new Error(`the panel diagram never arrived (no "${chip}" chip) within ${PANEL_MS} ms`);
+    }
+    const reach = page.getByRole('textbox', {name: REACH_NAME, exact: true});
+    try {
+        await reach.waitFor({timeout: left()});
+    } catch {
+        throw new Error(`the ${REACH_NAME} control never appeared within ${PANEL_MS} ms`);
+    }
+    const box = await reach.boundingBox();
+    if (!box) throw new Error(`the ${REACH_NAME} control has no box to click`);
+    return {reachId: await reach.getAttribute('id'), box, ms: Date.now() - t0};
 }
 
-// Type `value` into the named Reach control and press Done. Waits for the
-// control to have focus and for the typed value to settle, records both values,
-// and tells a refused Apply from a closed panel before anything is saved.
-async function editReach(page, value) {
-    const reach = page.getByRole('textbox', {name: 'Reach', exact: true});
-    await reach.waitFor({timeout: 60000});
-    const reachId = await reach.getAttribute('id');
-    const box = await reach.boundingBox();
+// Type `value` into the named Reach control and press Done, inside one edit
+// budget. Waits for the control to have focus and for the typed value to
+// settle (held across two polls, not one frame), records both values, and
+// judges Done by fresh evidence only: success is a fresh applied signal plus
+// the panel closed; a refusal counts only when new and belonging to this
+// panel; anything else is ambiguous and reported with both values and the
+// last status.
+async function editReach(page, value, panel) {
+    const t0 = Date.now();
+    const text = String(value);
+    const left = () => Math.max(1, t0 + EDIT_MS - Date.now());
+    const {reachId, box} = panel;
+    const readValue = () => page.evaluate(id => document.getElementById(id).value, reachId);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, {delay: 75});
-    await page.waitForFunction(id => document.querySelector('canvas').getAttribute('aria-activedescendant') === id,
-        reachId, {timeout: 30000});
-    const focused = await reach.inputValue();
+    try {
+        // Focus: the canvas names the focused control. Values are read through
+        // the captured node id: while editing, the bridge moves the accessible
+        // name to the browser's text agent.
+        await page.waitForFunction(id => document.querySelector('canvas').getAttribute('aria-activedescendant') === id,
+            reachId, {timeout: left(), polling: 50});
+    } catch {
+        throw new Error(`the ${REACH_NAME} control did not take focus within the ${EDIT_MS} ms edit budget`);
+    }
+    const focused = await readValue();
     await page.keyboard.press('Home');
     await page.keyboard.press('Shift+End');
-    await page.keyboard.type(String(value));
-    await page.waitForFunction(({id, text}) => document.getElementById(id).value === text,
-        {id: reachId, text: String(value)}, {timeout: 30000});
-    const typed = await reach.inputValue();
-    const done = page.getByRole('button', {name: 'Done', exact: true});
+    await page.keyboard.type(text);
+    try {
+        await page.waitForFunction(({id, text}) => document.getElementById(id).value === text,
+            {id: reachId, text}, {timeout: left(), polling: 50});
+    } catch {
+        throw new Error(`the ${REACH_NAME} control did not settle on ${text} within the ${EDIT_MS} ms edit budget (holds ${await readValue()})`);
+    }
+    await page.waitForTimeout(150);
+    const typed = await readValue();
+    if (typed !== text) {
+        throw new Error(`the ${REACH_NAME} control did not stay on ${text} (holds ${typed})`);
+    }
+    // Signals before Done, so only fresh evidence counts afterwards.
+    const before = await page.evaluate(name => {
+        const panel = document.querySelector(`#studio-tree [role=region][aria-label="${name}"]`);
+        return {
+            status: (document.querySelector('[role=status]') || {}).textContent || '',
+            alert: (document.querySelector('[role=alert]') || {}).textContent || '',
+            invalid: panel ? [...panel.querySelectorAll('[aria-invalid=true]')].map(el => el.id) : [],
+        };
+    }, PANEL_NAME);
+    const done = page.getByRole('button', {name: DONE_NAME, exact: true});
     const doneBox = await done.boundingBox();
+    if (!doneBox) throw new Error(`the ${DONE_NAME} button has no box to click`);
     await page.mouse.click(doneBox.x + doneBox.width / 2, doneBox.y + doneBox.height / 2, {delay: 75});
-    const outcome = await page.waitForFunction(() => {
-        const panel = document.querySelector('[role=region][aria-label="Primary dimensions"]');
-        if (!panel) {
-            const status = document.querySelector('[role=status]');
-            return {state: 'closed', status: status ? status.textContent : ''};
-        }
-        const alert = document.querySelector('[role=alert]');
-        if (alert && alert.textContent.trim()) return {state: 'refused', reason: alert.textContent.trim()};
-        if (panel.querySelector('[aria-invalid=true]')) return {state: 'refused', reason: 'the panel marks a field invalid'};
-        return false;
-    }, null, {timeout: 60000, polling: 100}).then(handle => handle.jsonValue());
-    return {focused, typed, outcome};
+    let outcome;
+    try {
+        const handle = await page.waitForFunction(({name, applied, before}) => {
+            const panel = document.querySelector(`#studio-tree [role=region][aria-label="${name}"]`);
+            // While a modal owns the input the bridge removes the normal tree,
+            // so a missing panel alone never proves closure.
+            const dialog = !!document.querySelector('#studio-tree [role=dialog]');
+            const status = (document.querySelector('[role=status]') || {}).textContent || '';
+            const alert = (document.querySelector('[role=alert]') || {}).textContent || '';
+            const freshApplied = status === applied && status !== before.status;
+            if (freshApplied) {
+                if (!panel && !dialog) return {state: 'applied', status};
+                return false; // applied signal fresh; the panel must still close
+            }
+            if (panel && !dialog) {
+                const fresh = [...panel.querySelectorAll('[aria-invalid=true]')].map(el => el.id)
+                    .filter(id => !before.invalid.includes(id));
+                const newAlert = alert && alert !== before.alert;
+                const alertInPanel = newAlert && panel.textContent.includes(alert);
+                if (fresh.length || alertInPanel) {
+                    const marked = fresh.length ? document.getElementById(fresh[0]) : null;
+                    const described = marked && marked.getAttribute('aria-describedby');
+                    let reason = (described && (document.getElementById(described) || {}).textContent) || '';
+                    if (!reason && marked) reason = marked.getAttribute('aria-description') || '';
+                    // A fresh panel mark proves the refusal belongs to this panel,
+                    // so a new global alert can name it.
+                    if (!reason && newAlert) reason = alert;
+                    if (!reason) reason = 'the panel marks a field invalid';
+                    return {state: 'refused', reason, status};
+                }
+                return false;
+            }
+            if (!panel && !dialog) {
+                return {state: 'ambiguous', why: 'the panel closed without a fresh applied signal', status};
+            }
+            return false;
+        }, {name: PANEL_NAME, applied: APPLIED, before}, {timeout: left(), polling: 100});
+        outcome = await handle.jsonValue();
+    } catch {
+        outcome = {state: 'ambiguous', why: `no outcome within the ${EDIT_MS} ms edit budget`, status: await lastStatus(page)};
+    }
+    return {focused, typed, outcome, ms: Date.now() - t0};
 }
 
 async function download(page, x, y, timeout = 10000) {
@@ -95,29 +204,43 @@ async function exercise(page) {
     await ready(page);
     if (build) assert.equal(await page.locator('meta[name=bikecraft-build]').getAttribute('content'), build);
     assert.ok(!assets.some(asset => /export-worker\.js|\/export\//.test(asset)), 'startup requested the export worker');
+    // The identity of the assets really served, for the run's receipt.
+    console.log(`Studio: startup module ${assets.find(asset => asset.endsWith('/bikecraft_bg.wasm')) || 'not requested'}`);
     await shot(page, '01-start');
     await click(page, 1209, 448); // Road starter.
     const original = JSON.parse(await download(page, 156, 17));
     assert.equal(original.geometry.name, 'Road');
 
     await command(page, 'primary dimensions');
-    await settlePrimaryPanel(page);
+    const panel = await settlePrimaryPanel(page);
     await shot(page, '02-dimensions');
-    const reach = await editReach(page, 391);
-    console.log(`Reach: focused ${reach.focused}, typed ${reach.typed}, ` +
-        (reach.outcome.state === 'closed'
-            ? `panel closed (${reach.outcome.status})`
-            : `Apply refused: ${reach.outcome.reason}`));
+    const reach = await editReach(page, 391, panel);
+    const outcomeText = reach.outcome.state === 'applied'
+        ? `applied (${reach.outcome.status}), panel closed`
+        : reach.outcome.state === 'refused'
+            ? `Apply refused: ${reach.outcome.reason}`
+            : `ambiguous: ${reach.outcome.why}`;
+    console.log(`Reach: panel ${panel.ms} ms, edit ${reach.ms} ms; focused ${reach.focused}, typed ${reach.typed}, ${outcomeText}`);
     if (reach.outcome.state === 'refused') {
-        throw new Error(`Apply of Reach ${reach.typed} was refused (focused value ${reach.focused}): ${reach.outcome.reason}`);
+        throw new Error(`Apply of Reach ${reach.typed} was refused (focused value ${reach.focused}): ${reach.outcome.reason} (last status: ${reach.outcome.status})`);
     }
-    const saved = JSON.parse(await download(page, 156, 17));
+    if (reach.outcome.state !== 'applied') {
+        throw new Error(`ambiguous Done outcome: ${reach.outcome.why} (focused ${reach.focused}, typed ${reach.typed}, last status: ${reach.outcome.status})`);
+    }
+    const t1 = Date.now();
+    let saved;
+    try {
+        saved = JSON.parse(await download(page, 156, 17, SAVE_MS));
+    } catch (error) {
+        throw new Error(`the save download did not finish within ${SAVE_MS} ms: ${error.message}`);
+    }
+    console.log(`Reach: save ${Date.now() - t1} ms; saved reach ${saved.geometry.reach}`);
     if (saved.geometry.reach === original.geometry.reach) {
-        // A valid applied draft that leaves the saved project unchanged is a fault of the app.
+        // A confirmed Apply that leaves the saved project unchanged is a fault
+        // of the app, reported with the trace rather than retried.
         throw new Error(`app fault: the Reach draft ${reach.typed} (focused ${reach.focused}) was applied and the panel ` +
             `closed (${reach.outcome.status}), but the saved project still has reach ${saved.geometry.reach}`);
     }
-    assert.notEqual(saved.geometry.reach, original.geometry.reach);
     assert.ok(Math.abs(saved.geometry.reach - 391) < 0.05, `saved reach ${saved.geometry.reach}`);
     await shot(page, '03-saved');
     await page.reload();
