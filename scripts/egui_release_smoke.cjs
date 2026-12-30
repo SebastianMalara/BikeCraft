@@ -298,10 +298,13 @@ async function main() {
         console.error(error);
     }
     // Bounded close that tells closed, rejected and expired apart and prints
-    // the close failure. process.exit then ends the script — including any
-    // stuck file read — and Playwright kills the launched browser's process
-    // group in its own process 'exit' handler (see phase_deadline.cjs), so no
-    // browser is left behind.
+    // the close failure. process.exit then ends the script — including a read
+    // whose promise never settles — and Playwright kills the launched browser's
+    // process group in its own process 'exit' handler (see phase_deadline.cjs),
+    // so no browser is left behind. A read blocked inside the system (a libuv
+    // threadpool thread stuck in open(), e.g. on a writerless FIFO) is not
+    // ended by process.exit: Node's exit path joins the threadpool threads and
+    // waits forever; the release wrapper's own limit ends that case.
     const close = await closeWithLimit(() => browser.close());
     if (close.status === 'rejected') {
         console.error(`browser close rejected: ${close.error && close.error.message}`);
