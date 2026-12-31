@@ -77,14 +77,29 @@ def test_web_build_digest_refuses_a_failing_openssl(tmp_path):
     data.write_bytes(b'{"schema_version": 1}')
     good = subprocess.run(['sh', str(tool), str(data)], capture_output=True, text=True)
     assert good.returncode == 0 and re.fullmatch(r'[A-Za-z0-9+/]{43}=', good.stdout), good
-    # openssl dgst fails while base64 still succeeds with empty input: the old inline
-    # pipeline accepted the empty digest and wrote 'sha256-' into the snippet.
-    stub = tmp_path / 'openssl'
-    stub.write_text('#!/bin/sh\nif [ "$1" = dgst ]; then exit 1; fi\nexec /usr/bin/openssl "$@"\n')
-    stub.chmod(0o755)
-    env = {'PATH': f'{tmp_path}:/usr/bin:/bin'}
-    bad = subprocess.run(['sh', str(tool), str(data)], env=env, capture_output=True, text=True)
-    assert bad.returncode == 1 and 'digest' in bad.stderr, bad
+    # dgst fails while base64 still succeeds: silently (empty input) or after emitting
+    # a full digest. A pipeline masks the failure (base64's exit wins); the helper's
+    # separate checked commands must not.
+    emitting = (
+        'if [ "$1" = dgst ]; then\n'
+        '  out=\n'
+        '  while [ $# -gt 0 ]; do\n'
+        '    if [ "$1" = -out ]; then shift; out=$1; fi\n'
+        '    shift\n'
+        '  done\n'
+        '  if [ -n "$out" ]; then printf \'0123456789abcdef0123456789abcdef\' > "$out"\n'
+        '  else printf \'0123456789abcdef0123456789abcdef\'\n'
+        '  fi\n'
+        '  exit 1\n'
+        'fi\n'
+    )
+    for name, body in [('silent', 'if [ "$1" = dgst ]; then exit 1; fi\n'), ('emitting', emitting)]:
+        stub = tmp_path / 'openssl'
+        stub.write_text('#!/bin/sh\n' + body + 'exec /usr/bin/openssl "$@"\n')
+        stub.chmod(0o755)
+        env = {'PATH': f'{tmp_path}:/usr/bin:/bin'}
+        bad = subprocess.run(['sh', str(tool), str(data)], env=env, capture_output=True, text=True)
+        assert bad.returncode == 1 and 'digest' in bad.stderr, (name, bad)
 
 
 def test_wasm_release_crate_metadata_keeps_features_but_drops_checkout(tmp_path):

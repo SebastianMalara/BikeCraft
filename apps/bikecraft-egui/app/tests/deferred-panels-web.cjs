@@ -187,7 +187,7 @@ async function driveData(browser) {
     });
     // A missing or malformed digest must not reach the fetch at all: the failed state
     // with the normal words, and no request for the body (an unverified body never loads).
-    for (const [name, digest] of [['missing', 'sha256-'], ['malformed', 'sha256-AAAA']]) {
+    for (const [name, digest] of [['missing', 'sha256-'], ['malformed', 'sha256-AAAA'], ['placeholder', 'sha256-DRIVE_DATA_DIGEST']]) {
         await scenario(`a ${name} digest fails before any fetch`, async context => {
             state.digest = digest;
             const { page } = await open(context);

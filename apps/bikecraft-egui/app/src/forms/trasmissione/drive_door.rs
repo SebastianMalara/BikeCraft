@@ -129,6 +129,27 @@ mod tests {
         deferred::DATA.set(Status::Ready);
     }
 
+    /// A programmatic side outside the two derailleur slots is refused even with a
+    /// saved binding of that kind: the cassette branch of the summary line reads the
+    /// fetched data, so this panel must never reach it.
+    #[test]
+    fn the_derailleurs_summary_refuses_a_side_outside_the_two_slots() {
+        deferred::DATA.set(Status::Failed);
+        let mut h = harness(Vec2::new(1440.0, 900.0), Lang::En);
+        let mut next = app(&mut h).doc().document.clone();
+        next["drivetrain"]["catalog"]["cassette_id"] = json!("shimano-cs-hg710-12");
+        app(&mut h).commit(next, "derailleurs", "");
+        open(&mut h, "derailleurs");
+        app(&mut h).form_select("side", "cassette".into());
+        h.run_steps(2);
+        let lang = app(&mut h).lang();
+        let help = lang.f("driveParts.modelHelp", &[("place", lang.t("cmd.drive_wizard"))]);
+        let form = app(&mut h).form().unwrap();
+        assert!(form.notes.iter().any(|n| n == &help), "{:?}", form.notes);
+        assert!(!form.notes.iter().any(|n| n.contains("CS-HG710")), "{:?}", form.notes);
+        deferred::DATA.set(Status::Ready);
+    }
+
     /// The configurator does not wait for the deferred texts, and only the web
     /// build has any: a key of theirs would show as "?" there.
     #[test]

@@ -1088,9 +1088,9 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
     models.insert(0, (String::new(), c.t("driveParts.noModel")));
     f.push(c.choice("model", "driveParts.model", models, chosen));
     let r = record(chosen);
-    // The record must fit the slot: only the derailleur kinds may reach the
-    // summary, whose line reads nothing but the catalogue record.
-    if r.is_null() || r["kind"] != side {
+    // The record must fit the slot, and the side must be one of the two derailleur
+    // slots: any other side could route a reader of the fetched data around the gate.
+    if !matches!(side, "front_derailleur" | "rear_derailleur") || r["kind"] != side {
         f.notes.push(c.lang.f("driveParts.modelHelp", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
         return;
     }
