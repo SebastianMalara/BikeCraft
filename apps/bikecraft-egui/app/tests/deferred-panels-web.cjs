@@ -20,7 +20,9 @@ async function faultyServer(state) {
         let status = upstream.status;
         let type = upstream.headers.get('content-type') || 'application/octet-stream';
         const headers = {};
-        if (dataPath.test(path)) {
+        // The app asks the status alone after a failure: that takes no fault from the list.
+        if (dataPath.test(path) && req.method === 'HEAD') status = state.fault === 'gone' ? 404 : status;
+        else if (dataPath.test(path)) {
             state.asked++;
             const fault = state.faults.length ? state.faults.shift() : state.fault;
             const real = body.toString();

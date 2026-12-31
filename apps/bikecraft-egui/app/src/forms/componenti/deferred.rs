@@ -82,6 +82,19 @@ pub(crate) fn data_status() -> Status {
     }
 }
 
+/// Whether the data failed because the server no longer has it (a new release).
+pub(crate) fn data_gone() -> bool {
+    #[cfg(target_family = "wasm")]
+    return web::data_gone();
+    #[cfg(not(target_family = "wasm"))]
+    {
+        #[cfg(test)]
+        return GONE.get();
+        #[cfg(not(test))]
+        false
+    }
+}
+
 /// The second module and the drivetrain data together: what the configurator needs.
 pub(crate) fn drive_status() -> Status {
     match (module_status(), data_status()) {
@@ -108,6 +121,7 @@ pub(crate) fn drive_here() -> bool {
 thread_local! {
     /// A test's stand-in for the drivetrain data on its way, or not coming.
     pub(crate) static DATA: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
+    pub(crate) static GONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// A test's stand-in for the second module on its way, or not coming.
     pub(crate) static MODULE: std::cell::Cell<Status> = const { std::cell::Cell::new(Status::Ready) };
     /// The same for the module with its texts, which a panel's drawing waits for.
@@ -464,11 +478,18 @@ export async function parts_load(exports) {
   }
 }
 // The drivetrain configurator's data; build-web.sh writes its name and digest here.
-export async function data_load() {
+// After a failure `again` goes past the browser's cache, which may hold the bad answer.
+export async function data_load(again) {
   const url = new URL('parts/drive_config_v1.json', base);
-  const r = await fetch(url, { integrity: 'sha256-DRIVE_DATA_DIGEST' });
-  if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
-  return r.text();
+  try {
+    const r = await fetch(url, { integrity: 'sha256-DRIVE_DATA_DIGEST', cache: again ? 'reload' : 'default' });
+    if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
+    return await r.text();
+  } catch (e) {
+    // The digest is checked on a 404 page too, which hides its status: ask for that alone.
+    const now = await fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => null);
+    throw now?.status === 404 ? 'gone' : e;
+  }
 }
 export function parts_warn(text) {
   console.warn('My parts:', text);
@@ -477,7 +498,7 @@ export function parts_warn(text) {
     extern "C" {
         fn parts_split(exports: &JsValue) -> bool;
         fn parts_load(exports: &JsValue) -> js_sys::Promise;
-        fn data_load() -> js_sys::Promise;
+        fn data_load(again: bool) -> js_sys::Promise;
         fn parts_warn(text: &str);
     }
 
@@ -492,6 +513,9 @@ export function parts_warn(text) {
     thread_local! {
         static MODULE: Cell<Load> = const { Cell::new(Load::Idle) };
         static DATA: Cell<Load> = const { Cell::new(Load::Idle) };
+        /// The data failed before, and whether the server no longer has it.
+        static AGAIN: Cell<bool> = const { Cell::new(false) };
+        static GONE: Cell<bool> = const { Cell::new(false) };
         static TEXTS: Cell<[Load; 6]> = const { Cell::new([Load::Idle; 6]) };
         static CTX: RefCell<Option<egui::Context>> = const { RefCell::new(None) };
     }
@@ -591,6 +615,10 @@ export function parts_warn(text) {
         }
     }
 
+    pub fn data_gone() -> bool {
+        DATA.get() == Load::Failed && GONE.get()
+    }
+
     pub fn data_here() -> bool {
         DATA.get() == Load::Ready
     }
@@ -598,13 +626,17 @@ export function parts_warn(text) {
     fn load_data() {
         DATA.set(Load::Loading);
         wasm_bindgen_futures::spawn_local(async move {
-            let loaded = match JsFuture::from(data_load()).await {
+            let loaded = match JsFuture::from(data_load(AGAIN.get())).await {
                 Ok(text) => bikecraft_core::drive_config::set_data(&text.as_string().unwrap_or_default()),
-                Err(e) => Err(format!("{e:?}")),
+                Err(e) => {
+                    GONE.set(e.as_string().as_deref() == Some("gone"));
+                    Err(format!("{e:?}"))
+                }
             };
             if let Err(e) = &loaded {
                 parts_warn(e);
             }
+            AGAIN.set(loaded.is_err());
             DATA.set(if loaded.is_ok() { Load::Ready } else { Load::Failed });
             repaint();
         });

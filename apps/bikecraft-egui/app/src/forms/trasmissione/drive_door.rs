@@ -45,12 +45,17 @@ pub(super) fn key_data(lang: Lang, record: &serde_json::Value) -> Option<String>
     (deferred::drive_status() == Status::Ready).then(|| configurator::key_data(lang, record))
 }
 
+/// Why the configurator did not open: Retry, or a release that took the file away.
+pub(super) fn failed_words(c: &Ctx) -> String {
+    c.t(if deferred::data_gone() { "driveConfig.dataGone" } else { "driveConfig.loadFailed" })
+}
+
 /// The panel's drawing says when the module is loading or failed; with the module here,
 /// that line can still wait for the data alone, and says so the same way.
 pub(super) fn data_waiting(c: &Ctx, form: &mut Form) {
     let status = deferred::data_status();
     if deferred::module_here() && status != Status::Ready {
-        deferred::waiting_form(form, status, c.t("driveConfig.loading"), c.t("driveConfig.loadFailed"), c.t("parts.retry"));
+        deferred::waiting_form(form, status, c.t("driveConfig.loading"), failed_words(c), c.t("parts.retry"));
     }
 }
 
@@ -84,6 +89,20 @@ mod tests {
             assert_eq!(deferred::module_status(), Status::Ready);
             assert_eq!(deferred::status_for(Lang::En), Status::Ready, "My parts and the diagrams");
         }
+        deferred::DATA.set(Status::Ready);
+    }
+
+    #[test]
+    fn data_gone_from_the_server_says_to_save_and_reload() {
+        for lang in Lang::ALL {
+            deferred::DATA.set(Status::Failed);
+            deferred::GONE.set(true);
+            let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+            open(&mut h, "drive_wizard");
+            assert_eq!(app(&mut h).form().unwrap().deferred, Some((true, lang.t("driveConfig.dataGone").to_string())), "{lang:?}");
+            assert_ne!(lang.t("driveConfig.dataGone"), "driveConfig.dataGone");
+        }
+        deferred::GONE.set(false);
         deferred::DATA.set(Status::Ready);
     }
 

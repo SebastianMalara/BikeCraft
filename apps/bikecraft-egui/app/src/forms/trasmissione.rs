@@ -45,7 +45,7 @@ fn configurator_form(c: &Ctx) -> Form {
     if status == Status::Ready {
         form.notes.push(c.t("driveConfig.system"));
     } else {
-        deferred::waiting_form(&mut form, status, c.t("driveConfig.loading"), c.t("driveConfig.loadFailed"), c.t("parts.retry"));
+        deferred::waiting_form(&mut form, status, c.t("driveConfig.loading"), drive_door::failed_words(c), c.t("parts.retry"));
     }
     form
 }
