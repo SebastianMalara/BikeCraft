@@ -26,6 +26,7 @@ async function faultyServer(state) {
             state.asked++;
             const fault = state.faults.length ? state.faults.shift() : state.fault;
             const real = body.toString();
+            state.real = real;
             if (fault === 'gone') { status = 404; type = 'text/html'; body = Buffer.from('<!doctype html>404'); }
             else if (fault === 'html') { type = 'text/html'; body = Buffer.from('<!doctype html><p>portal'); }
             else if (fault === 'null' || fault === 'object' || fault === 'list') body = Buffer.from({ null: 'null', object: '{}', list: '[]' }[fault]);
@@ -104,7 +105,12 @@ async function driveData(browser) {
             if (!await has(page, 'Chain')) await press(page, 'Try again');
             await shows(page, 'Chain');
             await press(page, 'Cassette');
-            await shows(page, 'Any freehub body');
+            // The choices are the data's own: its freehub bodies are offered (the rows on screen).
+            await shows(page, 'Any body');
+            await press(page, 'Any body');
+            for (const { name } of JSON.parse(state.real).freehub_bodies.slice(0, 8)) await shows(page, name);
+            await page.keyboard.press('Escape');
+            await page.waitForTimeout(400);
             await press(page, 'Cancel');
             await page.waitForTimeout(600);
             assert.equal(await saved(page), before, 'the project changed');
