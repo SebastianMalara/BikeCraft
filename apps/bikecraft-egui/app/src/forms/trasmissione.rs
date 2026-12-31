@@ -41,7 +41,7 @@ pub const PANELS: &[Panel] = &[
 fn configurator_form(c: &Ctx) -> Form {
     use super::componenti::deferred::{self, Status};
     let mut form = Form { window: true, ..Default::default() };
-    let status = deferred::module_status();
+    let status = deferred::drive_status();
     if status == Status::Ready {
         form.notes.push(c.t("driveConfig.system"));
     } else {
@@ -1096,6 +1096,7 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
         "driveParts.modelData",
         &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &drive_door::key_data(c.lang, r).unwrap_or_else(|| "…".into()))],
     ));
+    drive_door::data_waiting(c, f);
     let catalog = &doc["drivetrain"]["catalog"];
     if has_mount_control(r) {
         let mounts = mount_ids(r);

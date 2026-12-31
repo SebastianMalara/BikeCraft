@@ -7,23 +7,23 @@ use crate::i18n::Lang;
 
 #[inline(never)]
 pub(crate) fn open(app: &BikeCraftApp) -> DriveConfig {
-    debug_assert!(deferred::module_here());
+    debug_assert!(deferred::drive_here());
     DriveConfig::open(app)
 }
 
 #[inline(never)]
 pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
-    deferred::module_here() && configurator::apply(app, ctx)
+    deferred::drive_here() && configurator::apply(app, ctx)
 }
 
 #[inline(never)]
 pub(crate) fn pending(config: &DriveConfig) -> bool {
-    deferred::module_here() && config.has_edits()
+    deferred::drive_here() && config.has_edits()
 }
 
 #[inline(never)]
 pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, icon: &str) {
-    let status = deferred::module_status();
+    let status = deferred::drive_status();
     if status == Status::Ready {
         let focus = app.panel_mut().is_some_and(|p| std::mem::take(&mut p.drive_waited));
         if app.panel().is_some_and(|p| p.drive.is_none()) {
@@ -39,11 +39,19 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, ico
     crate::form_ui::window(app, ui, title, icon, form.as_ref());
 }
 
-/// A catalogue model's data line, once the module is here. The panel's drawing
-/// already says when it is loading or failed, and offers Retry.
+/// A catalogue model's data line, once the module and the data are here.
 #[inline(never)]
 pub(super) fn key_data(lang: Lang, record: &serde_json::Value) -> Option<String> {
-    (deferred::module_status() == Status::Ready).then(|| configurator::key_data(lang, record))
+    (deferred::drive_status() == Status::Ready).then(|| configurator::key_data(lang, record))
+}
+
+/// The panel's drawing says when the module is loading or failed; with the module here,
+/// that line can still wait for the data alone, and says so the same way.
+pub(super) fn data_waiting(c: &Ctx, form: &mut Form) {
+    let status = deferred::data_status();
+    if deferred::module_here() && status != Status::Ready {
+        deferred::waiting_form(form, status, c.t("driveConfig.loading"), c.t("driveConfig.loadFailed"), c.t("parts.retry"));
+    }
 }
 
 /// The gear table comes with its drawing, from the same module.
@@ -66,6 +74,18 @@ mod tests {
     use egui::accesskit::Role;
     use egui::{Event, Id, Modifiers, Pos2, Rect, Vec2};
     use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+    #[test]
+    fn missing_data_stops_the_configurator_and_nothing_else() {
+        for status in [Status::Loading, Status::Failed] {
+            deferred::DATA.set(status);
+            assert_eq!(deferred::drive_status(), status);
+            assert!(!deferred::drive_here());
+            assert_eq!(deferred::module_status(), Status::Ready);
+            assert_eq!(deferred::status_for(Lang::En), Status::Ready, "My parts and the diagrams");
+        }
+        deferred::DATA.set(Status::Ready);
+    }
 
     /// The configurator does not wait for the deferred texts, and only the web
     /// build has any: a key of theirs would show as "?" there.
