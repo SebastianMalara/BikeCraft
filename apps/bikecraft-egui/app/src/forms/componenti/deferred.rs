@@ -412,9 +412,9 @@ mod web {
 const base = new URL('../../', import.meta.url);
 // The second module and the data its drivetrain configurator reads: both or neither.
 export async function parts_load(exports) {
-  const get = async path => {
+  const get = async (path, options) => {
     const url = new URL(path, base);
-    const r = await fetch(url);
+    const r = await fetch(url, options);
     if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
     return r;
   };
@@ -422,7 +422,7 @@ export async function parts_load(exports) {
     const split = Object.keys(exports).some(k => k.startsWith('%'));
     const [wasm, data] = await Promise.all([
       split ? get('parts/bikecraft_parts_bg.wasm').then(r => r.arrayBuffer()) : null,
-      get('parts/drive_config_v1.json').then(r => r.text()),
+      get('parts/drive_config_v1.json', { integrity: 'sha256-DRIVE_DATA_DIGEST' }).then(r => r.text()),
     ]);
     if (wasm) await WebAssembly.instantiate(wasm, { primary: exports });
     performance.mark('bikecraft-parts-module');

@@ -195,8 +195,11 @@ drive_data="$out/parts/drive_config_v1.$hash.json"
 cp "$data" "$drive_data"
 snippet=$(grep -l 'parts/drive_config_v1.json' "$out"/snippets/*/*.js || true)
 [ -n "$snippet" ] || { echo "build-web.sh: no snippet loads parts/drive_config_v1.json" >&2; exit 1; }
-sed "s#parts/drive_config_v1.json#parts/drive_config_v1.$hash.json#" "$snippet" > "$snippet.tmp"
+# The snippet also gets the whole digest, which the fetch demands (subresource integrity).
+digest=$(openssl dgst -sha256 -binary "$data" | openssl base64 -A)
+sed -e "s#parts/drive_config_v1.json#parts/drive_config_v1.$hash.json#" -e "s#DRIVE_DATA_DIGEST#$digest#" "$snippet" > "$snippet.tmp"
 mv "$snippet.tmp" "$snippet"
+grep -qF "sha256-$digest" "$snippet" || { echo "build-web.sh: the drivetrain data's digest is not in $snippet" >&2; exit 1; }
 if [ -f "$parts_wasm" ]; then
   # The module's hash goes into its name and into the snippet that loads it: a tab
   # still running an older startup module then fails to find it (Try again)

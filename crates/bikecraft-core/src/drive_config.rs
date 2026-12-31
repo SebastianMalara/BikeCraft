@@ -117,9 +117,21 @@ pub fn data() -> &'static Value {
 /// The fetched text of `drive_config_v1.json` (the egui web app).
 #[cfg(all(target_family = "wasm", feature = "late-drive-data"))]
 pub fn set_data(text: &str) -> Result<(), String> {
-    let value = serde_json::from_str(text).map_err(|e| format!("drive config data: {e}"))?;
-    let _ = DATA.set(value);
+    let _ = DATA.set(parse_data(text)?);
     Ok(())
+}
+
+/// The fetched text, if it is this build's kind of data. The app has already checked the
+/// digest the build wrote into it, so the bytes are the file this code was built with: a
+/// list of required tables here would only repeat them. The version catches a build
+/// whose code and data disagree.
+#[cfg(any(test, all(target_family = "wasm", feature = "late-drive-data")))]
+fn parse_data(text: &str) -> Result<Value, String> {
+    let value: Value = serde_json::from_str(text).map_err(|e| format!("drive config data: {e}"))?;
+    if value["schema_version"] != 1 {
+        return Err(format!("drive config data: schema version {}", value["schema_version"]));
+    }
+    Ok(value)
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -1144,6 +1156,14 @@ pub fn belt_line_rules(line: &str, rear: u32) -> Option<Finding> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_this_builds_kind_of_data_is_accepted() {
+        assert!(super::parse_data(include_str!("drive_config_v1.json")).is_ok());
+        for wrong in ["null", "{}", "[]", r#"{"schema_version":2}"#, "<!doctype html>", r#"{"schema_version":1"#] {
+            assert!(super::parse_data(wrong).is_err(), "{wrong}");
+        }
+    }
+
     use super::*;
     use serde_json::json;
 
