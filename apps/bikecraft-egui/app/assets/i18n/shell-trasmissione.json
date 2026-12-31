@@ -2138,7 +2138,7 @@
   "driveConfig.dataGone": {
     "en": "The drivetrain data of this version is no longer on the server. Save your project, then reload the page.",
     "it": "I dati trasmissione di questa versione non sono più sul server. Salva il progetto, poi ricarica la pagina.",
-    "de": "Die Antriebsdaten dieser Version sind nicht mehr auf dem Server. Speichern Sie das Projekt und laden Sie dann die Seite neu.",
+    "de": "Die Antriebsdaten dieser Version sind nicht mehr auf dem Server. Speichere das Projekt und lade dann die Seite neu.",
     "es": "Los datos de transmisión de esta versión ya no están en el servidor. Guarde el proyecto y después recargue la página.",
     "fr": "Les données de transmission de cette version ne sont plus sur le serveur. Enregistrez le projet, puis rechargez la page.",
     "pt": "Os dados de transmissão desta versão já não estão no servidor. Guarde o projeto e depois recarregue a página."
