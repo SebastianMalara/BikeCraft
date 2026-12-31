@@ -98,12 +98,38 @@ impl Finding {
     }
 }
 
-/// The bundled limits data (`drive_config_v1.json`).
+static DATA: OnceLock<Value> = OnceLock::new();
+
+/// The limits data (`drive_config_v1.json`), the one way every reader gets it. It is
+/// built in, except in the egui web app (`late-drive-data`): there it arrives with the
+/// late module ([`set_data`]), and only what waits for that module may ask for it.
 pub fn data() -> &'static Value {
-    static DATA: OnceLock<Value> = OnceLock::new();
-    DATA.get_or_init(|| {
+    #[cfg(not(target_family = "wasm"))]
+    READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(all(target_family = "wasm", feature = "late-drive-data")))]
+    return DATA.get_or_init(|| {
         serde_json::from_str(include_str!("drive_config_v1.json")).expect("drive config data")
-    })
+    });
+    #[cfg(all(target_family = "wasm", feature = "late-drive-data"))]
+    return DATA.get().unwrap_or(&Value::Null);
+}
+
+/// The fetched text of `drive_config_v1.json` (the egui web app).
+#[cfg(all(target_family = "wasm", feature = "late-drive-data"))]
+pub fn set_data(text: &str) -> Result<(), String> {
+    let value = serde_json::from_str(text).map_err(|e| format!("drive config data: {e}"))?;
+    let _ = DATA.set(value);
+    Ok(())
+}
+
+#[cfg(not(target_family = "wasm"))]
+static READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// How often [`data`] was asked for: the app's proof that nothing asks before a panel.
+#[cfg(not(target_family = "wasm"))]
+#[doc(hidden)]
+pub fn reads() -> usize {
+    READS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// A source of the bundled data by id.

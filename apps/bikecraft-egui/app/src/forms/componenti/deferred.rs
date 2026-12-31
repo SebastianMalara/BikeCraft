@@ -410,16 +410,23 @@ mod web {
     // `%` names; without them the build was not split.
     #[wasm_bindgen(inline_js = r#"
 const base = new URL('../../', import.meta.url);
-export function parts_split(exports) {
-  return Object.keys(exports).some(k => k.startsWith('%'));
-}
+// The second module and the data its drivetrain configurator reads: both or neither.
 export async function parts_load(exports) {
-  const url = new URL('parts/bikecraft_parts_bg.wasm', base);
-  try {
+  const get = async path => {
+    const url = new URL(path, base);
     const r = await fetch(url);
     if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
-    await WebAssembly.instantiate(await r.arrayBuffer(), { primary: exports });
+    return r;
+  };
+  try {
+    const split = Object.keys(exports).some(k => k.startsWith('%'));
+    const [wasm, data] = await Promise.all([
+      split ? get('parts/bikecraft_parts_bg.wasm').then(r => r.arrayBuffer()) : null,
+      get('parts/drive_config_v1.json').then(r => r.text()),
+    ]);
+    if (wasm) await WebAssembly.instantiate(wasm, { primary: exports });
     performance.mark('bikecraft-parts-module');
+    return data;
   } catch (e) {
     console.warn('My parts:', e);
     throw e;
@@ -430,7 +437,6 @@ export function parts_warn(text) {
 }
 "#)]
     extern "C" {
-        fn parts_split(exports: &JsValue) -> bool;
         fn parts_load(exports: &JsValue) -> js_sys::Promise;
         fn parts_warn(text: &str);
     }
@@ -517,13 +523,15 @@ export function parts_warn(text) {
 
     fn load_module() {
         let exports = wasm_bindgen::exports();
-        if !parts_split(&exports) {
-            MODULE.set(Load::Ready);
-            return;
-        }
         MODULE.set(Load::Loading);
         wasm_bindgen_futures::spawn_local(async move {
-            let loaded = JsFuture::from(parts_load(&exports)).await;
+            let loaded = match JsFuture::from(parts_load(&exports)).await {
+                Ok(data) => bikecraft_core::drive_config::set_data(&data.as_string().unwrap_or_default()),
+                Err(_) => Err(String::new()),
+            };
+            if let Err(e) = &loaded {
+                parts_warn(e);
+            }
             MODULE.set(if loaded.is_ok() { Load::Ready } else { Load::Failed });
             repaint();
         });

@@ -186,6 +186,17 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null; then
   optimize "$export_wasm"
   [ ! -f "$parts_wasm" ] || optimize "$parts_wasm"
 fi
+# The drivetrain configurator's data stays out of the startup module too: the snippet
+# fetches it with the late module, by its hash, as it does the module (below).
+mkdir -p "$out/parts"
+data=../../crates/bikecraft-core/src/drive_config_v1.json
+hash=$($sum < "$data" | cut -c1-12)
+drive_data="$out/parts/drive_config_v1.$hash.json"
+cp "$data" "$drive_data"
+snippet=$(grep -l 'parts/drive_config_v1.json' "$out"/snippets/*/*.js || true)
+[ -n "$snippet" ] || { echo "build-web.sh: no snippet loads parts/drive_config_v1.json" >&2; exit 1; }
+sed "s#parts/drive_config_v1.json#parts/drive_config_v1.$hash.json#" "$snippet" > "$snippet.tmp"
+mv "$snippet.tmp" "$snippet"
 if [ -f "$parts_wasm" ]; then
   # The module's hash goes into its name and into the snippet that loads it: a tab
   # still running an older startup module then fails to find it (Try again)
@@ -198,7 +209,7 @@ if [ -f "$parts_wasm" ]; then
   mv "$parts_wasm" "$out/parts/bikecraft_parts_bg.$hash.wasm"
   parts_wasm="$out/parts/bikecraft_parts_bg.$hash.wasm"
 fi
-for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out/sliding-dropouts-v1.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" "$parts_wasm" \
+for f in "$wasm" "$out/bikecraft.js" "$out/catalog.json" "$out/sliding-dropouts-v1.json" "$out"/i18n/*.json "$export_wasm" "$out/export/bikecraft_export.js" "$parts_wasm" "$drive_data" \
   "$out/export-worker.js" "$out/a11y-bridge.js" "$out"/fonts/*.ttf "$out"/snippets/*/*.js; do
   [ -f "$f" ] || continue
   gzip -9 -n -k -f "$f"  # -n: no name or timestamp, so builds compare byte for byte
@@ -210,5 +221,6 @@ echo "wasm: $raw bytes, gzip $gz, brotli $br"
 size() { [ -f "$1.br" ] && wc -c < "$1.br" || echo -; }
 echo "export wasm: $(wc -c < "$export_wasm") bytes, brotli $(size "$export_wasm")"
 [ ! -f "$parts_wasm" ] || echo "My parts wasm: $(wc -c < "$parts_wasm") bytes, brotli $(size "$parts_wasm"); texts: brotli $(size "$out/i18n/parts.it.json")"
+echo "drive config data: brotli $(size "$drive_data")"
 echo "fonts: brotli $(size "$out/fonts/DejaVuSans.ttf") + $(size "$out/fonts/DejaVuSansMono.ttf")"
 echo "catalog: brotli $(size "$out/catalog.json"); English texts: brotli $(size "$out/i18n/lang.en.json")"

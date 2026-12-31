@@ -67,7 +67,8 @@ def stage(web_dist: Path, commit: str, privacy_path: str | None) -> None:
         (out / "version.json").write_text(json.dumps(version) + "\n", encoding="utf-8")
         files = [{"path": p.relative_to(out).as_posix(), "bytes": p.stat().st_size, "sha256": sha256_file(p)}
                  for p in sorted(out.rglob("*")) if p.is_file()]
-        compiled = [row for row in files if row["path"].endswith(".wasm")]
+        # What a release check downloads and compares: the modules and the data one of them fetches.
+        compiled = [row for row in files if row["path"].endswith(".wasm") or "/parts/drive_config_v1." in row["path"]]
         manifest = {**version, "source": {"commit": commit, "tracked_worktree_clean": True},
                     "privacy": privacy_meta, "compiled_assets": compiled, "files": files,
                     "headers": {"values": response_headers(html), "runtime_cache": RUNTIME_CACHE}}

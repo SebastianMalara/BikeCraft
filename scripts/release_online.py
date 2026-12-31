@@ -222,12 +222,13 @@ def wrangler(args: list[str], *, token: str | None = None, account: str | None =
         return output
 
 
-def fetch(url: str, *, follow: bool = True) -> tuple[int, dict[str, str], bytes]:
+def fetch(url: str, *, follow: bool = True, accept: str | None = None) -> tuple[int, dict[str, str], bytes]:
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             return None
     opener = urllib.request.build_opener() if follow else urllib.request.build_opener(NoRedirect)
-    request = urllib.request.Request(url, headers={"User-Agent": "bikecraft-release-check"})
+    headers = {"User-Agent": "bikecraft-release-check", **({"Accept-Encoding": accept} if accept else {})}
+    request = urllib.request.Request(url, headers=headers)
     try:
         with opener.open(request, timeout=30) as response:
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
@@ -269,14 +270,19 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
             if status != 404 or attempt + 1 == attempts:
                 break
             time.sleep(5)
-        if status != 200 or headers.get("content-type") != "application/wasm":
+        kind = "application/json" if path.endswith(".json") else "application/wasm"
+        if status != 200 or headers.get("content-type", "").split(";")[0] != kind:
             raise ReleaseError(f"{path}: status {status}, content-type {headers.get('content-type')}")
         if hashlib.sha256(body).hexdigest() != asset["sha256"]:
             raise ReleaseError(f"{path} served differs from the bundle")
         cache = expected["headers"]["runtime_cache"]
         if headers.get("cache-control") != cache:
             raise ReleaseError(f"{path}: Cache-Control is {headers.get('cache-control')!r}, expected {cache!r}")
-        print(f"{path}: application/wasm, bytes identical to the bundle")
+        if kind == "application/json":
+            status, headers, _ = fetch(base + path, accept="br, gzip")
+            if status != 200 or headers.get("content-encoding") not in ("br", "gzip"):
+                raise ReleaseError(f"{path}: not served compressed (Content-Encoding {headers.get('content-encoding')!r})")
+        print(f"{path}: {kind}, bytes identical to the bundle")
 
     for path in ("_headers", "api/project"):
         status, _, _ = fetch(base + path)

@@ -27,6 +27,7 @@ for f in bikecraft.js bikecraft_bg.wasm catalog.json sliding-dropouts-v1.json ex
   export/bikecraft_export_bg.wasm fonts/DejaVuSans-subset.ttf fonts/DejaVuSans.ttf fonts/DejaVuSansMono.ttf index.html favicon.ico icon.svg apple-touch-icon.png; do
   [ -f "$src/$f" ] || { echo "stage-preview.sh: $src/$f is missing; run build-web.sh" >&2; exit 1; }
 done
+ls "$src"/parts/drive_config_v1.*.json >/dev/null 2>&1 || { echo "stage-preview.sh: no drivetrain data in $src/parts" >&2; exit 1; }
 ls "$src"/snippets/*/*.js >/dev/null 2>&1 || { echo "stage-preview.sh: no snippets in $src" >&2; exit 1; }
 
 tmp=$(mktemp -d)
@@ -35,8 +36,9 @@ cp "$src/bikecraft.js" "$src/bikecraft_bg.wasm" "$src/export-worker.js" "$src/a1
 mkdir -p "$tmp/export" "$tmp/fonts"
 cp "$src/export/bikecraft_export.js" "$src/export/bikecraft_export_bg.wasm" "$tmp/export/"
 cp "$src/fonts/DejaVuSans-subset.ttf" "$src/fonts/DejaVuSans.ttf" "$src/fonts/DejaVuSansMono.ttf" "$tmp/fonts/"
+mkdir -p "$tmp/parts" && cp "$src"/parts/drive_config_v1.*.json "$tmp/parts/"
 if ls "$src"/parts/*.wasm >/dev/null 2>&1; then
-  mkdir -p "$tmp/parts" && cp "$src"/parts/*.wasm "$tmp/parts/"
+  cp "$src"/parts/*.wasm "$tmp/parts/"
 fi
 (cd "$src" && find snippets -name '*.js' -exec sh -c 'mkdir -p "$1/$(dirname "$0")" && cp "$0" "$1/$0"' {} "$tmp" \;)
 hash=$(cd "$tmp" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
