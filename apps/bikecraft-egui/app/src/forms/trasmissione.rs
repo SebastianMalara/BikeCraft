@@ -1088,7 +1088,9 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
     models.insert(0, (String::new(), c.t("driveParts.noModel")));
     f.push(c.choice("model", "driveParts.model", models, chosen));
     let r = record(chosen);
-    if r.is_null() {
+    // The record must fit the slot: only the derailleur kinds may reach the
+    // summary, whose line reads nothing but the catalogue record.
+    if r.is_null() || r["kind"] != side {
         f.notes.push(c.lang.f("driveParts.modelHelp", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
         return;
     }
@@ -1096,7 +1098,6 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
         "driveParts.modelData",
         &[("name", &bikecraft_core::drive_config::product_name(r)), ("data", &drive_door::key_data(c.lang, r).unwrap_or_else(|| "…".into()))],
     ));
-    drive_door::data_waiting(c, f);
     let catalog = &doc["drivetrain"]["catalog"];
     if has_mount_control(r) {
         let mounts = mount_ids(r);

@@ -67,6 +67,26 @@ def test_web_build_refuses_to_run_without_wasm_opt_in_the_gate(tmp_path):
     assert result.returncode == 1 and 'WARNING: wasm-opt' in result.stderr
 
 
+def test_web_build_digest_refuses_a_failing_openssl(tmp_path):
+    """The build stops unless the digest is 'sha256-' plus 44 base64 characters: an
+    openssl failure must not write an empty digest into the snippet, which the browser
+    would discard and fetch the data body unverified."""
+    tool = EGUI / 'tools' / 'drive-data-digest.sh'
+    assert 'drive-data-digest.sh' in (EGUI / 'build-web.sh').read_text(), 'build-web.sh must use the digest tool'
+    data = tmp_path / 'drive_config_v1.json'
+    data.write_bytes(b'{"schema_version": 1}')
+    good = subprocess.run(['sh', str(tool), str(data)], capture_output=True, text=True)
+    assert good.returncode == 0 and re.fullmatch(r'[A-Za-z0-9+/]{43}=', good.stdout), good
+    # openssl dgst fails while base64 still succeeds with empty input: the old inline
+    # pipeline accepted the empty digest and wrote 'sha256-' into the snippet.
+    stub = tmp_path / 'openssl'
+    stub.write_text('#!/bin/sh\nif [ "$1" = dgst ]; then exit 1; fi\nexec /usr/bin/openssl "$@"\n')
+    stub.chmod(0o755)
+    env = {'PATH': f'{tmp_path}:/usr/bin:/bin'}
+    bad = subprocess.run(['sh', str(tool), str(data)], env=env, capture_output=True, text=True)
+    assert bad.returncode == 1 and 'digest' in bad.stderr, bad
+
+
 def test_wasm_release_crate_metadata_keeps_features_but_drops_checkout(tmp_path):
     wrapper = EGUI.parents[1] / 'scripts/wasm-release-rustc.sh'
     for checkout, cargo_metadata in [('a', '84e99e0e'), ('a much longer checkout', 'b2dc17f0')]:

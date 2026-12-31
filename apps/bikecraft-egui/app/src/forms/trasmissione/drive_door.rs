@@ -39,24 +39,16 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, ico
     crate::form_ui::window(app, ui, title, icon, form.as_ref());
 }
 
-/// A catalogue model's data line, once the module and the data are here.
+/// A catalogue derailleur's data line, once the module is here: the derailleur
+/// kinds read only the catalogue record, so this waits for no drivetrain data.
 #[inline(never)]
 pub(super) fn key_data(lang: Lang, record: &serde_json::Value) -> Option<String> {
-    (deferred::drive_status() == Status::Ready).then(|| configurator::key_data(lang, record))
+    (deferred::module_status() == Status::Ready).then(|| configurator::key_data(lang, record))
 }
 
 /// Why the configurator did not open: Retry, or a release that took the file away.
 pub(super) fn failed_words(c: &Ctx) -> String {
     c.t(if deferred::data_gone() { "driveConfig.dataGone" } else { "driveConfig.loadFailed" })
-}
-
-/// The panel's drawing says when the module is loading or failed; with the module here,
-/// that line can still wait for the data alone, and says so the same way.
-pub(super) fn data_waiting(c: &Ctx, form: &mut Form) {
-    let status = deferred::data_status();
-    if deferred::module_here() && status != Status::Ready {
-        deferred::waiting_form(form, status, c.t("driveConfig.loading"), failed_words(c), c.t("parts.retry"));
-    }
 }
 
 /// The gear table comes with its drawing, from the same module.
@@ -103,6 +95,37 @@ mod tests {
             assert_ne!(lang.t("driveConfig.dataGone"), "driveConfig.dataGone");
         }
         deferred::GONE.set(false);
+        deferred::DATA.set(Status::Ready);
+    }
+
+    /// The Derailleurs model summary reads only the catalogue record: a failed
+    /// drivetrain data leaves it shown, with no waiting form or Retry, and a record
+    /// of another kind bound to the slot is not presented as the slot's model.
+    #[test]
+    fn the_derailleurs_summary_needs_the_module_only() {
+        const RX822: &str = "shimano-rd-rx822-sgs";
+        deferred::DATA.set(Status::Failed);
+        let mut h = harness(Vec2::new(1440.0, 900.0), Lang::En);
+        let mut next = app(&mut h).doc().document.clone();
+        next["drivetrain"]["catalog"]["rear_derailleur_id"] = json!(RX822);
+        // The preset fallback of bound_model, with a record of the wrong kind.
+        next["component_presets"]["front_derailleur"] = json!({"id": RX822});
+        app(&mut h).commit(next, "derailleurs", "");
+        open(&mut h, "derailleurs");
+        app(&mut h).form_select("side", "rear_derailleur".into());
+        h.run_steps(2);
+        let form = app(&mut h).form().unwrap();
+        assert!(form.notes.iter().any(|n| n.contains("RD-RX822") && !n.contains('…')), "{:?}", form.notes);
+        assert_eq!(form.deferred, None, "the summary waits for no data");
+        assert!(form.field("parts.retry").is_none(), "no Retry beside the summary");
+        // The same record bound to the other slot is of the wrong kind: the help, not its data.
+        app(&mut h).form_select("side", "front_derailleur".into());
+        h.run_steps(2);
+        let lang = app(&mut h).lang();
+        let help = lang.f("driveParts.modelHelp", &[("place", lang.t("cmd.drive_wizard"))]);
+        let form = app(&mut h).form().unwrap();
+        assert!(form.notes.iter().any(|n| n == &help), "{:?}", form.notes);
+        assert!(!form.notes.iter().any(|n| n.contains("RD-RX822")), "{:?}", form.notes);
         deferred::DATA.set(Status::Ready);
     }
 

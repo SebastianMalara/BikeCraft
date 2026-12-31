@@ -481,8 +481,12 @@ export async function parts_load(exports) {
 // After a failure `again` goes past the browser's cache, which may hold the bad answer.
 export async function data_load(again) {
   const url = new URL('parts/drive_config_v1.json', base);
+  // build-web.sh writes the data's digest here; without a well-formed one the
+  // browser would fetch the body unverified, so fail before any request.
+  const integrity = 'sha256-DRIVE_DATA_DIGEST';
+  if (!/^sha256-[A-Za-z0-9+/]{43}=$/.test(integrity)) throw new Error('drivetrain data: missing or malformed digest');
   try {
-    const r = await fetch(url, { integrity: 'sha256-DRIVE_DATA_DIGEST', cache: again ? 'reload' : 'default' });
+    const r = await fetch(url, { integrity, cache: again ? 'reload' : 'default' });
     if (!r.ok) throw new Error(url + ': HTTP ' + r.status);
     return await r.text();
   } catch (e) {
@@ -625,6 +629,8 @@ export function parts_warn(text) {
 
     fn load_data() {
         DATA.set(Load::Loading);
+        // Each attempt starts with no reason: a stale "gone" must not colour it.
+        GONE.set(false);
         wasm_bindgen_futures::spawn_local(async move {
             let loaded = match JsFuture::from(data_load(AGAIN.get())).await {
                 Ok(text) => bikecraft_core::drive_config::set_data(&text.as_string().unwrap_or_default()),

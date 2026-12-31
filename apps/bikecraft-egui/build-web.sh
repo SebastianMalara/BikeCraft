@@ -196,7 +196,7 @@ cp "$data" "$drive_data"
 snippet=$(grep -l 'parts/drive_config_v1.json' "$out"/snippets/*/*.js || true)
 [ -n "$snippet" ] || { echo "build-web.sh: no snippet loads parts/drive_config_v1.json" >&2; exit 1; }
 # The snippet also gets the whole digest, which the fetch demands (subresource integrity).
-digest=$(openssl dgst -sha256 -binary "$data" | openssl base64 -A)
+digest=$(sh tools/drive-data-digest.sh "$data")
 sed -e "s#parts/drive_config_v1.json#parts/drive_config_v1.$hash.json#" -e "s#DRIVE_DATA_DIGEST#$digest#" "$snippet" > "$snippet.tmp"
 mv "$snippet.tmp" "$snippet"
 grep -qF "sha256-$digest" "$snippet" || { echo "build-web.sh: the drivetrain data's digest is not in $snippet" >&2; exit 1; }

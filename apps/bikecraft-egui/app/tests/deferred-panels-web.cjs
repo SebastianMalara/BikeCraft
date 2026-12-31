@@ -1,6 +1,7 @@
 // Run against a build-web.sh preview with NODE_PATH pointing to Playwright:
 // node app/tests/deferred-panels-web.cjs http://127.0.0.1:8796/
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'http://127.0.0.1:8796/';
 const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
@@ -11,6 +12,7 @@ const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
 const http = require('node:http');
 const fs = require('node:fs');
 const dataPath = /\/parts\/drive_config_v1\.[0-9a-f]{12}\.json$/;
+const snippetPath = /\/snippets\/[^/]+\/[^/]+\.js$/;
 
 async function faultyServer(state) {
     const server = http.createServer(async (req, res) => {
@@ -20,6 +22,22 @@ async function faultyServer(state) {
         let status = upstream.status;
         let type = upstream.headers.get('content-type') || 'application/octet-stream';
         const headers = {};
+        // A scenario can replace the digest the snippet carries: a missing or malformed
+        // one, or the digest of the wrong-schema body it will serve (state.digest).
+        if (state.digest && snippetPath.test(path)) {
+            const text = body.toString();
+            const name = text.match(/parts\/drive_config_v1\.[0-9a-f]{12}\.json/);
+            if (name && /sha256-[A-Za-z0-9+/]{43}=/.test(text)) {
+                let digest = state.digest;
+                if (digest === 'wrong-schema') {
+                    const at = path.slice(0, path.indexOf('/snippets/') + 1) + name[0];
+                    const real = await (await fetch(new URL(at, base))).text();
+                    state.wrongBody = real.replace('"schema_version": 1', '"schema_version": 2');
+                    digest = 'sha256-' + crypto.createHash('sha256').update(state.wrongBody).digest('base64');
+                }
+                body = Buffer.from(text.replace(/sha256-[A-Za-z0-9+/]{43}=/, digest));
+            }
+        }
         // The app asks the status alone after a failure: that takes no fault from the list.
         if (dataPath.test(path) && req.method === 'HEAD') status = state.fault === 'gone' ? 404 : status;
         else if (dataPath.test(path)) {
@@ -32,6 +50,7 @@ async function faultyServer(state) {
             else if (fault === 'null' || fault === 'object' || fault === 'list') body = Buffer.from({ null: 'null', object: '{}', list: '[]' }[fault]);
             else if (fault === 'version') body = Buffer.from(real.replace('"schema_version": 1', '"schema_version": 2'));
             else if (fault === 'truncated') body = body.subarray(0, body.length >> 1);
+            else if (fault === 'wrongschema') body = Buffer.from(state.wrongBody);
             // As the hosted files are: a bad answer stays in the cache unless the app goes past it.
             if (status === 200) headers['cache-control'] = 'public, max-age=31536000, immutable';
         }
@@ -80,7 +99,7 @@ async function driveData(browser) {
         return { page, errors, modules };
     };
     const scenario = async (name, body) => {
-        Object.assign(state, { fault: null, faults: [], asked: 0 });
+        Object.assign(state, { fault: null, faults: [], asked: 0, digest: null, wrongBody: null });
         const context = await browser.newContext({ viewport: { width: 1650, height: 962 }, acceptDownloads: true });
         try {
             await body(context);
@@ -165,6 +184,31 @@ async function driveData(browser) {
         await page.waitForTimeout(2000);
         assert.ok(!/could not be loaded/.test(await alert(page)), await alert(page));
         assert.ok(!await has(page, 'Try again'));
+    });
+    // A missing or malformed digest must not reach the fetch at all: the failed state
+    // with the normal words, and no request for the body (an unverified body never loads).
+    for (const [name, digest] of [['missing', 'sha256-'], ['malformed', 'sha256-AAAA']]) {
+        await scenario(`a ${name} digest fails before any fetch`, async context => {
+            state.digest = digest;
+            const { page } = await open(context);
+            await alerts(page, failed.source);
+            assert.equal(state.asked, 0, 'the data was fetched with a bad digest');
+            assert.ok(!/save your project/i.test(await alert(page)), 'the gone words on a bad digest');
+            assert.ok(!await has(page, 'Chain'), 'the configurator opened on a bad digest');
+        });
+    }
+    // A 404, then a verified body with the wrong schema: the reason of the first
+    // failure must not colour the second attempt's words.
+    await scenario('a wrong schema after a 404 says the normal words', async context => {
+        state.digest = 'wrong-schema';
+        state.fault = 'gone';
+        const { page } = await open(context);
+        await alerts(page, 'save your project.*reload');
+        state.fault = 'wrongschema';
+        await press(page, 'Try again');
+        await alerts(page, failed.source);
+        assert.ok(!/save your project|reload the page/i.test(await alert(page)), 'the stale reload words stay');
+        assert.equal(state.asked, 2);
     });
     server.close();
     assert.deepEqual(failures, []);

@@ -357,6 +357,10 @@ def check_staged(build: str, env: dict) -> None:
                         status = None
                     if status == 200:
                         check_live(url, build, env, attempts=1)
+                        # The late drivetrain data's own browser gate, against this
+                        # local server only: a cold configurator open and a wrong
+                        # body answered by Retry.
+                        run(["node", "scripts/egui_drive_data_gate.cjs", url], env=env)
                         return
                     time.sleep(1)
                 log.seek(0)
