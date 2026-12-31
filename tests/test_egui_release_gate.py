@@ -13,7 +13,42 @@ import pytest
 EGUI = Path(__file__).resolve().parents[1] / 'apps' / 'bikecraft-egui'
 
 
+def late_data(dist, content=b'{"schema_version": 1}'):
+    """What the check needs beside the startup module: the snippet, the data it names, its copy."""
+    name = 'parts/drive_config_v1.0123456789ab.json'
+    (dist / 'snippets/demo').mkdir(parents=True, exist_ok=True)
+    (dist / 'snippets/demo/inline0.js').write_text(f"new URL('{name}', base)")
+    (dist / 'parts').mkdir(exist_ok=True)
+    data = dist / name
+    data.write_bytes(content)
+    subprocess.run(['brotli', '-f', '-k', str(data)], check=True)
+    return data
+
+
+@pytest.mark.parametrize('fault', ['no_parts', 'no_file', 'other_name', 'no_copy', 'stale_copy'])
+def test_startup_budget_script_wants_the_data_the_snippet_names(tmp_path, fault):
+    (tmp_path / 'bikecraft_bg.wasm.br').write_bytes(b'\0')
+    data = late_data(tmp_path)
+    check = [str(EGUI / 'tools' / 'check-startup-size.sh'), str(tmp_path)]
+    assert subprocess.run(check, capture_output=True).returncode == 0
+    copy = data.with_name(data.name + '.br')
+    if fault == 'no_parts':
+        shutil.rmtree(tmp_path / 'parts')
+    elif fault == 'no_file':
+        data.unlink()
+    elif fault == 'other_name':
+        for path in (data, copy):
+            path.rename(path.with_name(path.name.replace('0123456789ab', 'ffffffffffff')))
+    elif fault == 'no_copy':
+        copy.unlink()
+    else:
+        data.write_bytes(b'{"schema_version": 1, "changed": true}')
+    failed = subprocess.run(check, capture_output=True, text=True)
+    assert failed.returncode == 1 and 'drivetrain data' in failed.stderr
+
+
 def test_startup_budget_script_fails_above_4_30_mb(tmp_path):
+    late_data(tmp_path)
     wasm = tmp_path / 'bikecraft_bg.wasm.br'
     check = [str(EGUI / 'tools' / 'check-startup-size.sh'), str(tmp_path)]
     budget = 4_300_000

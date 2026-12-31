@@ -28,6 +28,7 @@ wasm-bindgen toolchain from apps/bikecraft-egui/build-web.sh.
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -279,9 +280,12 @@ def check_live(url: str, build: str, node_env: dict, *, attempts: int = 12) -> N
         if headers.get("cache-control") != cache:
             raise ReleaseError(f"{path}: Cache-Control is {headers.get('cache-control')!r}, expected {cache!r}")
         if kind == "application/json":
-            status, headers, _ = fetch(base + path, accept="br, gzip")
-            if status != 200 or headers.get("content-encoding") not in ("br", "gzip"):
+            # gzip, which this Python can read back.
+            status, headers, body = fetch(base + path, accept="gzip")
+            if status != 200 or headers.get("content-encoding") != "gzip":
                 raise ReleaseError(f"{path}: not served compressed (Content-Encoding {headers.get('content-encoding')!r})")
+            if hashlib.sha256(gzip.decompress(body)).hexdigest() != asset["sha256"]:
+                raise ReleaseError(f"{path}: compressed body differs from the bundle")
         print(f"{path}: {kind}, bytes identical to the bundle")
 
     for path in ("_headers", "api/project"):
