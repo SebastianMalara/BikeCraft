@@ -13,7 +13,42 @@ import pytest
 EGUI = Path(__file__).resolve().parents[1] / 'apps' / 'bikecraft-egui'
 
 
+def late_data(dist, content=b'{"schema_version": 1}'):
+    """What the check needs beside the startup module: the snippet, the data it names, its copy."""
+    name = 'parts/drive_config_v1.0123456789ab.json'
+    (dist / 'snippets/demo').mkdir(parents=True, exist_ok=True)
+    (dist / 'snippets/demo/inline0.js').write_text(f"new URL('{name}', base)")
+    (dist / 'parts').mkdir(exist_ok=True)
+    data = dist / name
+    data.write_bytes(content)
+    subprocess.run(['brotli', '-f', '-k', str(data)], check=True)
+    return data
+
+
+@pytest.mark.parametrize('fault', ['no_parts', 'no_file', 'other_name', 'no_copy', 'stale_copy'])
+def test_startup_budget_script_wants_the_data_the_snippet_names(tmp_path, fault):
+    (tmp_path / 'bikecraft_bg.wasm.br').write_bytes(b'\0')
+    data = late_data(tmp_path)
+    check = [str(EGUI / 'tools' / 'check-startup-size.sh'), str(tmp_path)]
+    assert subprocess.run(check, capture_output=True).returncode == 0
+    copy = data.with_name(data.name + '.br')
+    if fault == 'no_parts':
+        shutil.rmtree(tmp_path / 'parts')
+    elif fault == 'no_file':
+        data.unlink()
+    elif fault == 'other_name':
+        for path in (data, copy):
+            path.rename(path.with_name(path.name.replace('0123456789ab', 'ffffffffffff')))
+    elif fault == 'no_copy':
+        copy.unlink()
+    else:
+        data.write_bytes(b'{"schema_version": 1, "changed": true}')
+    failed = subprocess.run(check, capture_output=True, text=True)
+    assert failed.returncode == 1 and 'drivetrain data' in failed.stderr
+
+
 def test_startup_budget_script_fails_above_4_30_mb(tmp_path):
+    late_data(tmp_path)
     wasm = tmp_path / 'bikecraft_bg.wasm.br'
     check = [str(EGUI / 'tools' / 'check-startup-size.sh'), str(tmp_path)]
     budget = 4_300_000
@@ -30,6 +65,41 @@ def test_web_build_refuses_to_run_without_wasm_opt_in_the_gate(tmp_path):
     env = {'PATH': '/usr/bin:/bin', 'BIKECRAFT_REQUIRE_WASM_OPT': '1', 'CARGO_TARGET_DIR': str(tmp_path)}
     result = subprocess.run(['sh', str(EGUI / 'build-web.sh')], env=env, capture_output=True, text=True, timeout=30)
     assert result.returncode == 1 and 'WARNING: wasm-opt' in result.stderr
+
+
+def test_web_build_digest_refuses_a_failing_openssl(tmp_path):
+    """The build stops unless the digest is 'sha256-' plus 44 base64 characters: an
+    openssl failure must not write an empty digest into the snippet, which the browser
+    would discard and fetch the data body unverified."""
+    tool = EGUI / 'tools' / 'drive-data-digest.sh'
+    assert 'drive-data-digest.sh' in (EGUI / 'build-web.sh').read_text(), 'build-web.sh must use the digest tool'
+    data = tmp_path / 'drive_config_v1.json'
+    data.write_bytes(b'{"schema_version": 1}')
+    good = subprocess.run(['sh', str(tool), str(data)], capture_output=True, text=True)
+    assert good.returncode == 0 and re.fullmatch(r'[A-Za-z0-9+/]{43}=', good.stdout), good
+    # dgst fails while base64 still succeeds: silently (empty input) or after emitting
+    # a full digest. A pipeline masks the failure (base64's exit wins); the helper's
+    # separate checked commands must not.
+    emitting = (
+        'if [ "$1" = dgst ]; then\n'
+        '  out=\n'
+        '  while [ $# -gt 0 ]; do\n'
+        '    if [ "$1" = -out ]; then shift; out=$1; fi\n'
+        '    shift\n'
+        '  done\n'
+        '  if [ -n "$out" ]; then printf \'0123456789abcdef0123456789abcdef\' > "$out"\n'
+        '  else printf \'0123456789abcdef0123456789abcdef\'\n'
+        '  fi\n'
+        '  exit 1\n'
+        'fi\n'
+    )
+    for name, body in [('silent', 'if [ "$1" = dgst ]; then exit 1; fi\n'), ('emitting', emitting)]:
+        stub = tmp_path / 'openssl'
+        stub.write_text('#!/bin/sh\n' + body + 'exec /usr/bin/openssl "$@"\n')
+        stub.chmod(0o755)
+        env = {'PATH': f'{tmp_path}:/usr/bin:/bin'}
+        bad = subprocess.run(['sh', str(tool), str(data)], env=env, capture_output=True, text=True)
+        assert bad.returncode == 1 and 'digest' in bad.stderr, (name, bad)
 
 
 def test_wasm_release_crate_metadata_keeps_features_but_drops_checkout(tmp_path):

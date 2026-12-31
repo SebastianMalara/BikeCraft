@@ -41,11 +41,11 @@ pub const PANELS: &[Panel] = &[
 fn configurator_form(c: &Ctx) -> Form {
     use super::componenti::deferred::{self, Status};
     let mut form = Form { window: true, ..Default::default() };
-    let status = deferred::module_status();
+    let status = deferred::drive_status();
     if status == Status::Ready {
         form.notes.push(c.t("driveConfig.system"));
     } else {
-        deferred::waiting_form(&mut form, status, c.t("driveConfig.loading"), c.t("driveConfig.loadFailed"), c.t("parts.retry"));
+        deferred::waiting_form(&mut form, status, c.t("driveConfig.loading"), drive_door::failed_words(c), c.t("parts.retry"));
     }
     form
 }
@@ -1088,7 +1088,9 @@ fn part_fields(c: &Ctx, f: &mut Form, side: &str) {
     models.insert(0, (String::new(), c.t("driveParts.noModel")));
     f.push(c.choice("model", "driveParts.model", models, chosen));
     let r = record(chosen);
-    if r.is_null() {
+    // The record must fit the slot, and the side must be one of the two derailleur
+    // slots: any other side could route a reader of the fetched data around the gate.
+    if !matches!(side, "front_derailleur" | "rear_derailleur") || r["kind"] != side {
         f.notes.push(c.lang.f("driveParts.modelHelp", &[("place", c.lang.t(&format!("cmd.{}", configurator::CMD)))]));
         return;
     }

@@ -7,23 +7,23 @@ use crate::i18n::Lang;
 
 #[inline(never)]
 pub(crate) fn open(app: &BikeCraftApp) -> DriveConfig {
-    debug_assert!(deferred::module_here());
+    debug_assert!(deferred::drive_here());
     DriveConfig::open(app)
 }
 
 #[inline(never)]
 pub(crate) fn apply(app: &mut BikeCraftApp, ctx: &egui::Context) -> bool {
-    deferred::module_here() && configurator::apply(app, ctx)
+    deferred::drive_here() && configurator::apply(app, ctx)
 }
 
 #[inline(never)]
 pub(crate) fn pending(config: &DriveConfig) -> bool {
-    deferred::module_here() && config.has_edits()
+    deferred::drive_here() && config.has_edits()
 }
 
 #[inline(never)]
 pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, icon: &str) {
-    let status = deferred::module_status();
+    let status = deferred::drive_status();
     if status == Status::Ready {
         let focus = app.panel_mut().is_some_and(|p| std::mem::take(&mut p.drive_waited));
         if app.panel().is_some_and(|p| p.drive.is_none()) {
@@ -39,11 +39,16 @@ pub(crate) fn window(app: &mut BikeCraftApp, ui: &mut egui::Ui, title: &str, ico
     crate::form_ui::window(app, ui, title, icon, form.as_ref());
 }
 
-/// A catalogue model's data line, once the module is here. The panel's drawing
-/// already says when it is loading or failed, and offers Retry.
+/// A catalogue derailleur's data line, once the module is here: the derailleur
+/// kinds read only the catalogue record, so this waits for no drivetrain data.
 #[inline(never)]
 pub(super) fn key_data(lang: Lang, record: &serde_json::Value) -> Option<String> {
     (deferred::module_status() == Status::Ready).then(|| configurator::key_data(lang, record))
+}
+
+/// Why the configurator did not open: Retry, or a release that took the file away.
+pub(super) fn failed_words(c: &Ctx) -> String {
+    c.t(if deferred::data_gone() { "driveConfig.dataGone" } else { "driveConfig.loadFailed" })
 }
 
 /// The gear table comes with its drawing, from the same module.
@@ -66,6 +71,84 @@ mod tests {
     use egui::accesskit::Role;
     use egui::{Event, Id, Modifiers, Pos2, Rect, Vec2};
     use egui_kittest::kittest::{NodeT as _, Queryable as _};
+
+    #[test]
+    fn missing_data_stops_the_configurator_and_nothing_else() {
+        for status in [Status::Loading, Status::Failed] {
+            deferred::DATA.set(status);
+            assert_eq!(deferred::drive_status(), status);
+            assert!(!deferred::drive_here());
+            assert_eq!(deferred::module_status(), Status::Ready);
+            assert_eq!(deferred::status_for(Lang::En), Status::Ready, "My parts and the diagrams");
+        }
+        deferred::DATA.set(Status::Ready);
+    }
+
+    #[test]
+    fn data_gone_from_the_server_says_to_save_and_reload() {
+        for lang in Lang::ALL {
+            deferred::DATA.set(Status::Failed);
+            deferred::GONE.set(true);
+            let mut h = harness(Vec2::new(1440.0, 900.0), lang);
+            open(&mut h, "drive_wizard");
+            assert_eq!(app(&mut h).form().unwrap().deferred, Some((true, lang.t("driveConfig.dataGone").to_string())), "{lang:?}");
+            assert_ne!(lang.t("driveConfig.dataGone"), "driveConfig.dataGone");
+        }
+        deferred::GONE.set(false);
+        deferred::DATA.set(Status::Ready);
+    }
+
+    /// The Derailleurs model summary reads only the catalogue record: a failed
+    /// drivetrain data leaves it shown, with no waiting form or Retry, and a record
+    /// of another kind bound to the slot is not presented as the slot's model.
+    #[test]
+    fn the_derailleurs_summary_needs_the_module_only() {
+        const RX822: &str = "shimano-rd-rx822-sgs";
+        deferred::DATA.set(Status::Failed);
+        let mut h = harness(Vec2::new(1440.0, 900.0), Lang::En);
+        let mut next = app(&mut h).doc().document.clone();
+        next["drivetrain"]["catalog"]["rear_derailleur_id"] = json!(RX822);
+        // The preset fallback of bound_model, with a record of the wrong kind.
+        next["component_presets"]["front_derailleur"] = json!({"id": RX822});
+        app(&mut h).commit(next, "derailleurs", "");
+        open(&mut h, "derailleurs");
+        app(&mut h).form_select("side", "rear_derailleur".into());
+        h.run_steps(2);
+        let form = app(&mut h).form().unwrap();
+        assert!(form.notes.iter().any(|n| n.contains("RD-RX822") && !n.contains('…')), "{:?}", form.notes);
+        assert_eq!(form.deferred, None, "the summary waits for no data");
+        assert!(form.field("parts.retry").is_none(), "no Retry beside the summary");
+        // The same record bound to the other slot is of the wrong kind: the help, not its data.
+        app(&mut h).form_select("side", "front_derailleur".into());
+        h.run_steps(2);
+        let lang = app(&mut h).lang();
+        let help = lang.f("driveParts.modelHelp", &[("place", lang.t("cmd.drive_wizard"))]);
+        let form = app(&mut h).form().unwrap();
+        assert!(form.notes.iter().any(|n| n == &help), "{:?}", form.notes);
+        assert!(!form.notes.iter().any(|n| n.contains("RD-RX822")), "{:?}", form.notes);
+        deferred::DATA.set(Status::Ready);
+    }
+
+    /// A programmatic side outside the two derailleur slots is refused even with a
+    /// saved binding of that kind: the cassette branch of the summary line reads the
+    /// fetched data, so this panel must never reach it.
+    #[test]
+    fn the_derailleurs_summary_refuses_a_side_outside_the_two_slots() {
+        deferred::DATA.set(Status::Failed);
+        let mut h = harness(Vec2::new(1440.0, 900.0), Lang::En);
+        let mut next = app(&mut h).doc().document.clone();
+        next["drivetrain"]["catalog"]["cassette_id"] = json!("shimano-cs-hg710-12");
+        app(&mut h).commit(next, "derailleurs", "");
+        open(&mut h, "derailleurs");
+        app(&mut h).form_select("side", "cassette".into());
+        h.run_steps(2);
+        let lang = app(&mut h).lang();
+        let help = lang.f("driveParts.modelHelp", &[("place", lang.t("cmd.drive_wizard"))]);
+        let form = app(&mut h).form().unwrap();
+        assert!(form.notes.iter().any(|n| n == &help), "{:?}", form.notes);
+        assert!(!form.notes.iter().any(|n| n.contains("CS-HG710")), "{:?}", form.notes);
+        deferred::DATA.set(Status::Ready);
+    }
 
     /// The configurator does not wait for the deferred texts, and only the web
     /// build has any: a key of theirs would show as "?" there.

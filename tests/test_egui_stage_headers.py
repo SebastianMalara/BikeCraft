@@ -18,6 +18,7 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
         "bikecraft.js", "bikecraft_bg.wasm", "catalog.json", "sliding-dropouts-v1.json", "export-worker.js", "a11y-bridge.js",
         "export/bikecraft_export.js", "export/bikecraft_export_bg.wasm",
         "fonts/DejaVuSans-subset.ttf", "fonts/DejaVuSans.ttf", "fonts/DejaVuSansMono.ttf", "snippets/demo/inline.js",
+        "parts/drive_config_v1.0123456789ab.json",
         "i18n/lang.en.json", "index.html", "favicon.ico", "icon.svg", "apple-touch-icon.png",
     ):
         path = web / filename
@@ -41,6 +42,8 @@ def test_staged_shell_preserves_security_and_cache_headers(tmp_path, monkeypatch
     html = (out / "index.html").read_text()
     glue = next((out / "a").glob("*/bikecraft.js"))
     assert glue.with_name("a11y-bridge.js").read_bytes() == b"fixture"
+    # The drivetrain data is served beside the module that asks for it.
+    assert glue.with_name("parts").joinpath("drive_config_v1.0123456789ab.json").read_bytes() == b"fixture"
     for script in re.findall(r"<script[^>]*>(.*?)</script>", html, re.DOTALL):
         digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         assert f"'sha256-{digest}'" in script_src

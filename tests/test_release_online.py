@@ -1,6 +1,7 @@
 """Release gates: corruption, credentials, no-publish mode and recovery output."""
 from __future__ import annotations
 
+import gzip
 import hashlib
 import importlib.util
 import json
@@ -241,13 +242,15 @@ def test_driver_passes_any_version_on_and_never_prints_it(release, monkeypatch, 
 
 
 @pytest.mark.parametrize('fault', [None, 'missing_wasm', 'missing_security_header', 'retired_studio_served',
-                                   'guide_missing', 'guide_wrong_language', 'sources_wrong'])
+                                   'guide_missing', 'guide_wrong_language', 'sources_wrong', 'data_uncompressed', 'data_wrong_compressed'])
 def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, fault):
     manifest = make_bundle(release, monkeypatch)
     path = '_studio/fingerprint/wasm/bikecraft_sheet_pdf_bg.wasm'
     wasm = b'\x00asm'
     cache = 'public, max-age=31536000, immutable'
-    manifest['compiled_assets'] = [{'path': path, 'sha256': hashlib.sha256(wasm).hexdigest()}]
+    data_path, data = 'a/0123/parts/drive_config_v1.0123.json', b'{}'
+    manifest['compiled_assets'] = [{'path': path, 'sha256': hashlib.sha256(wasm).hexdigest()},
+                                   {'path': data_path, 'sha256': hashlib.sha256(data).hexdigest()}]
     manifest['headers'] = {'values': {'X-Frame-Options': 'DENY'}, 'runtime_cache': cache}
     (release.BUNDLE / 'manifest.json').write_text(json.dumps(manifest))
     browser_calls, requests, delays = [], [], []
@@ -259,6 +262,13 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
             if fault != 'missing_wasm' and len(requests) == 2:
                 return 200, {'content-type': 'application/wasm', 'cache-control': cache}, wasm
             return 404, {'content-type': 'text/html'}, b'<html>Missing</html>'
+        if suffix == data_path:
+            headers = {'content-type': 'application/json; charset=utf-8', 'cache-control': cache}
+            if kwargs.get('accept') and fault != 'data_uncompressed':
+                assert kwargs['accept'] == 'gzip'
+                headers['content-encoding'] = 'gzip'
+                return 200, headers, gzip.compress(b'[]' if fault == 'data_wrong_compressed' else data)
+            return 200, headers, data
         if suffix == 'version.json':
             return 200, {}, (release.BUNDLE / suffix).read_bytes()
         if suffix == '':
@@ -319,6 +329,12 @@ def test_live_check_verifies_headers_and_retries_wasm(release, monkeypatch, faul
         with pytest.raises(release.ReleaseError, match='Header X-Frame-Options'):
             release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
         assert not browser_calls and not requests
+        return
+    if fault in ('data_uncompressed', 'data_wrong_compressed'):
+        message = 'not served compressed' if fault == 'data_uncompressed' else 'compressed body differs'
+        with pytest.raises(release.ReleaseError, match='drive_config_v1.0123.json: ' + message):
+            release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
+        assert not browser_calls
         return
     if fault is None:
         release.check_live('https://release.example/', manifest['build_id'], {}, attempts=2)
