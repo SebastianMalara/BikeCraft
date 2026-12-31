@@ -40,6 +40,28 @@ fn round(h: &mut Harness<'static, State>, text: &str, from: usize, what: &str) -
     asked("the check of a saved file");
     export(app(h));
     asked("export");
+    for cmd in ["project_checks", "drive_compat"] {
+        app(h).open_command(cmd);
+        h.run_steps(4);
+        asked(cmd);
+    }
+    // A frame bag's own outline, applied.
+    app(h).open_command("bags");
+    h.run_steps(2);
+    if app(h).form().unwrap().field("add").is_some() {
+        app(h).form_action("add");
+    }
+    app(h).form_select("outline_editor", "custom".into());
+    h.run_steps(2);
+    // Move one point, so there is a change to apply.
+    let at = app(h).form().unwrap().fields.iter().position(|f| f.key == "vertex_0_0").unwrap_or_else(|| panic!("{what}: no outline"));
+    let point: f64 = app(h).panel().unwrap().draft[at].replace(',', ".").parse().unwrap();
+    app(h).panel_mut().unwrap().draft[at] = format!("{}", point + 1.0);
+    let steps = app(h).doc().history.steps().len();
+    assert!(app(h).apply_panel(), "{what}: {:?}", app(h).panel().unwrap().error);
+    assert_eq!(app(h).doc().history.steps().len(), steps + 1, "{what}: the outline was not applied");
+    asked("the frame bag's outline");
+    app(h).close_panel();
     saved
 }
 

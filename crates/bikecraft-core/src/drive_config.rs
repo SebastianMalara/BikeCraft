@@ -104,7 +104,7 @@ static DATA: OnceLock<Value> = OnceLock::new();
 /// built in, except in the egui web app (`late-drive-data`): there it arrives with the
 /// late module ([`set_data`]), and only what waits for that module may ask for it.
 pub fn data() -> &'static Value {
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(feature = "count-drive-data")]
     READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     #[cfg(not(all(target_family = "wasm", feature = "late-drive-data")))]
     return DATA.get_or_init(|| {
@@ -134,11 +134,11 @@ fn parse_data(text: &str) -> Result<Value, String> {
     Ok(value)
 }
 
-#[cfg(not(target_family = "wasm"))]
+#[cfg(feature = "count-drive-data")]
 static READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// How often [`data`] was asked for: the app's proof that nothing asks before a panel.
-#[cfg(not(target_family = "wasm"))]
+#[cfg(feature = "count-drive-data")]
 #[doc(hidden)]
 pub fn reads() -> usize {
     READS.load(std::sync::atomic::Ordering::Relaxed)

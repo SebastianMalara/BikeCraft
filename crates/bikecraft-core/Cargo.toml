@@ -13,6 +13,8 @@ shop-sheet-data = []
 defer-template-files = []
 # The egui web app fetches drive_config_v1.json with its late module.
 late-drive-data = []
+# Tests only: count the asks for that data (`drive_config::reads`).
+count-drive-data = []
 step = ["bikecraft-cad/step"]
 step-source = ["step", "bikecraft-cad/step-source"]
 # #240: `frame.workshop` returns the cutting stock plan for a `stock` request.

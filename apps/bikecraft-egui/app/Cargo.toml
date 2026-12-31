@@ -73,6 +73,7 @@ js-sys = "0.3"
 serde_json.workspace = true
 
 [dev-dependencies]
+bikecraft-core = { path = "../../../crates/bikecraft-core", features = ["count-drive-data"] }
 egui_kittest.workspace = true
 # The format eframe stores settings in (settings_survive_a_restart).
 ron = "0.12"
