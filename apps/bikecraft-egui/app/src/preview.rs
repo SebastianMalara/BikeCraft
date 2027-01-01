@@ -230,6 +230,50 @@ mod tests {
         assert!(render_svg("<svg", &options(), 10, 10, theme::PAPER).is_err());
     }
 
+    /// No drawing text may lose its font. The app's table holds one face, and usvg
+    /// drops a text whose family it cannot answer (it tries the named families,
+    /// then the generic ones, then serif last) without a word. Probe the families
+    /// the drawings name, every family the sample side view names, and one name no
+    /// table could hold.
+    #[test]
+    fn no_drawing_text_loses_its_font() {
+        let engine = crate::engine::Engine::new().unwrap();
+        let options = engine.svg_options();
+        let keeps_text = |family: &str| {
+            let svg = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="10" y="50" font-family="{family}" font-size="20">Hg</text></svg>"#
+            );
+            let tree = usvg::Tree::from_str(&svg, options).unwrap();
+            fn has_text(group: &usvg::Group) -> bool {
+                group.children().iter().any(|node| match node {
+                    usvg::Node::Text(_) => true,
+                    usvg::Node::Group(g) => has_text(g),
+                    _ => false,
+                })
+            }
+            has_text(tree.root())
+        };
+        for family in [
+            "system-ui",
+            "system-ui, sans-serif",
+            "system-ui,sans-serif",
+            "sans-serif",
+            "DejaVu Sans",
+            "DejaVu Sans Mono,monospace",
+            "No Such Font Anywhere",
+        ] {
+            assert!(keeps_text(family), "family {family:?} drops its text");
+        }
+        let doc = crate::engine::Engine::sample_document();
+        let side = bikecraft_presentation::preview_in_language(&doc, "side", engine.resources(), Some(&serde_json::json!("en")), None).unwrap();
+        let xml = usvg::roxmltree::Document::parse(side["svg"].as_str().unwrap()).unwrap();
+        for node in xml.descendants().filter(|n| n.has_tag_name("text")) {
+            if let Some(family) = node.ancestors().find_map(|a| a.attribute("font-family")) {
+                assert!(keeps_text(family), "side view family {family:?} drops its text");
+            }
+        }
+    }
+
     #[test]
     fn technical_svg_uses_theme_roles_and_drops_artwork() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100">
