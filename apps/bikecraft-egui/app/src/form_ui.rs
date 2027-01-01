@@ -1415,6 +1415,10 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
     let Some(shown) = shown else { return };
     if let Some(open) = shown.toggled {
         app.settings.flags.insert(open_key.to_owned(), open);
+        // Hidden by the pointer too, the focus goes to the strip's Show, not to nothing.
+        if !open {
+            ui.memory_mut(|m| m.request_focus(diagram::toggle_id()));
+        }
     }
     let took = ui.cursor().top() - drawn;
     // A closed strip: the panel stays as tall as with the drawing, loaded or not.

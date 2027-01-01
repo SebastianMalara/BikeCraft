@@ -125,7 +125,7 @@ pub(super) fn primary_layout(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -
 
 /// Primary's Hide and Show: one id while the drawing is loading, failed or there, so a press
 /// across the arrival counts and the keyboard stays on it.
-pub(super) fn toggle_id() -> Id {
+pub(crate) fn toggle_id() -> Id {
     Id::NULL.with("primary-diagram-toggle")
 }
 

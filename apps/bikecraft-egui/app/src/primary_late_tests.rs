@@ -283,9 +283,7 @@ fn an_open_strip_closes_while_the_drawing_is_missing() {
                     click(&mut h, hide);
                 }
                 assert!(button(&h, hide).is_none() && button(&h, show).is_some(), "{at}: not closed");
-                if keyboard {
-                    assert_eq!(h.ctx.memory(|m| m.focused()), Some(toggle_id()), "{at}: focus lost");
-                }
+                assert_eq!(h.ctx.memory(|m| m.focused()), Some(toggle_id()), "{at}: focus lost");
                 app(&mut h).close_panel();
                 h.run_steps(4);
                 app(&mut h).open_command("primary");
