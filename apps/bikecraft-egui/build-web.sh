@@ -78,7 +78,12 @@ resvg_patch=$copy
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
 # language files fetched on demand (web-i18n/lang.<code>.json).
 msgs=$(mktemp)
+# BIKECRAFT_EXPORT_SMOKE=1 links the browser export smoke driver (?export_smoke=1,
+# app/tests/export-web.cjs); the release build leaves it out.
+smoke_feature=""
+[ -n "$BIKECRAFT_EXPORT_SMOKE" ] && smoke_feature="--features export-smoke"
 cargo build --config "paths = ['$eframe_patch', '$resvg_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
+  $smoke_feature \
   --message-format=json-render-diagnostics > "$msgs"
 gen=$(sed -n 's/.*"reason":"build-script-executed".*#bikecraft-egui@[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$msgs" | tail -1)
 rm -f "$msgs"

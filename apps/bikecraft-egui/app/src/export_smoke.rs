@@ -3,13 +3,15 @@
 //! the previous file. `window.bikecraftExports` lists `{label, ms, error}` per file
 //! (ms from the click to the download) and `window.bikecraftExportsDone` is set at
 //! the end; `app/tests/export-web.cjs` collects the downloads and compares them.
-#[cfg(target_family = "wasm")]
+//! The wasm driver is behind the `export-smoke` cargo feature, off in the release
+//! web build: without it the module links nothing into the startup file.
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 use std::cell::RefCell;
 
 use serde_json::json;
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 use serde_json::Value;
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 use wasm_bindgen::JsValue;
 
 use crate::app::BikeCraftApp;
@@ -105,10 +107,10 @@ fn history_step(app: &mut BikeCraftApp) {
     }
 }
 
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 const GAP_MS: f64 = 700.0;
 
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 #[derive(Default)]
 struct Run {
     on: Option<bool>,
@@ -124,19 +126,19 @@ struct Run {
 }
 
 /// Stop the run with an explicit failed result.
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 fn fail(run: &mut Run, why: &str) {
     run.results.push(json!({"label": "smoke", "ms": 0, "error": why}));
     run.next = STEPS.len() + 1;
     publish(&run.results, true);
 }
 
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 thread_local! {
     static RUN: RefCell<Run> = RefCell::default();
 }
 
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 fn publish(results: &[Value], done: bool) {
     let Some(window) = web_sys::window() else { return };
     let _ = js_sys::Reflect::set(&window, &"bikecraftExports".into(), &JsValue::from_str(&Value::from(results.to_vec()).to_string()));
@@ -145,7 +147,7 @@ fn publish(results: &[Value], done: bool) {
     }
 }
 
-#[cfg(target_family = "wasm")]
+#[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
     RUN.with_borrow_mut(|run| {
         if !*run.on.get_or_insert_with(|| crate::app::env("export_smoke").is_some()) || !app.has_doc() || run.next > STEPS.len() {

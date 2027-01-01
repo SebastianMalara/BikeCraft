@@ -23,6 +23,9 @@ path = "src/lib.rs"
 [features]
 linux-package = ["step-source"]
 step-source = ["bikecraft-host/step-source"]
+# Browser export smoke test (?export_smoke=1), used by app/tests/export-web.cjs.
+# Off by default: the release web build does not link the smoke driver.
+export-smoke = []
 
 [dependencies]
 bikecraft-ui-kit = { path = "../kit" }

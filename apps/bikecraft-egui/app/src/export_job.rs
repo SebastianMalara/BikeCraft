@@ -201,6 +201,7 @@ pub fn show(app: &mut BikeCraftApp, ui: &mut egui::Ui) {
     #[cfg(target_family = "wasm")]
     {
         web::show(app, ui);
+        #[cfg(feature = "export-smoke")]
         crate::export_smoke::step(app, ui.ctx());
     }
     #[cfg(not(target_family = "wasm"))]
