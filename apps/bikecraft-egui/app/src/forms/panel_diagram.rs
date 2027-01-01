@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, Id, Pos2, Rect, Sense, Ui};
 
-use super::diagram::{Shown, Slot, Spec};
+use super::diagram::{CHIP_ROW, CHIPS_BELOW, MIN_LETTERS, MIN_NARROW, Shown, Slot, Spec};
 use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
@@ -84,13 +84,6 @@ pub(super) fn draft_state(app: &crate::app::BikeCraftApp, id: &str, form: &super
     }
 }
 
-const CHIP_ROW: f32 = 28.0;
-/// Below this panel width the letters leave the drawing for the chip row.
-const CHIPS_BELOW: f32 = 240.0;
-/// The drawing is at least this high with its letters on it, and at least `MIN_NARROW` high
-/// with them in the chip row; with less room than that and its caption it folds into a strip.
-const MIN_LETTERS: f32 = 134.0;
-const MIN_NARROW: f32 = 100.0;
 /// Beside the fields of a low window it gets no smaller than this to make room for its caption.
 /// `below` counts the longest caption, so a column two lines short of it still tries.
 const COLUMN_MIN: f32 = 72.0;

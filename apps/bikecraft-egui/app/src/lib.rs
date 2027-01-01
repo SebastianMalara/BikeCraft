@@ -123,6 +123,8 @@ mod names_review_tests;
 #[cfg(test)]
 mod names_wording_tests;
 #[cfg(test)]
+mod primary_late_tests;
+#[cfg(test)]
 mod weights_late_tests;
 #[cfg(test)]
 mod workshop_late_tests;

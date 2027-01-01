@@ -25,6 +25,7 @@
 //!   `"<field key> <x> <y>;<field key> <x> <y>"`;
 //! - `diagram.<id>.<field key>`: the field's datum, where it is measured from and to, per
 //!   language. The svg and marks are the same in every language: key them under `"*"`.
+//!   Primary's datum texts are startup ones (`shell-telaio.json`), see [`hold`].
 //!
 //! The drawing needs no colour code: the lit key's elements get `data-drawing-annotations`,
 //! which `preview::themed_svg` paints in the accent in both themes. The lit field is the
@@ -45,6 +46,48 @@ use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 use serde_json::Value;
 use std::collections::BTreeMap;
+
+pub(super) const CHIP_ROW: f32 = 28.0;
+/// Below this panel width the letters leave the drawing for the chip row.
+pub(super) const CHIPS_BELOW: f32 = 240.0;
+/// The drawing is at least this high with its letters on it, and at least `MIN_NARROW` high
+/// with them in the chip row; with less room than that and its caption it folds into a strip.
+pub(super) const MIN_LETTERS: f32 = 134.0;
+pub(super) const MIN_NARROW: f32 = 100.0;
+/// The space `form_svg` leaves under a picture.
+pub(crate) const PICTURE_GAP: f32 = 6.0;
+
+/// The height [`show`] will take for Primary's drawing, known before it has loaded (its
+/// captions, unlike other drawings', are startup texts), and whether it is a closed strip.
+/// Mirrors `panel_diagram::show`; `primary_late_tests` fails if the two part.
+pub(crate) fn hold(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> (f32, bool) {
+    let (width, sp) = (ui.available_width(), ui.spacing().item_spacing.y);
+    let height = |text: &str| ui.painter().layout(text.to_owned(), theme::font(size::FONT_SMALL), egui::Color32::WHITE, width).size().y;
+    let caption = slots.iter().fold(height(lang.t("letter_hint")), |most, slot| {
+        let mut text = lang.t(&["diagram.primary.", slot.key].concat()).to_owned();
+        if spec.frame && slot.framed {
+            text = format!("{text}\n{}", lang.t("diagram.primary.frame"));
+        }
+        most.max(height(&text))
+    });
+    let chips = width < CHIPS_BELOW;
+    let rows = CHIP_ROW * slots.len().div_ceil(((width / 30.0) as usize).max(1)) as f32 + sp;
+    let below = caption + sp + 4.0 + if chips { rows } else { 0.0 };
+    let floor = if chips { MIN_NARROW } else { MIN_LETTERS };
+    let max = spec.height.min(width * spec.aspect);
+    // What `form_svg` takes under the picture.
+    let gap = sp + PICTURE_GAP;
+    if spec.room >= below + floor {
+        return ((spec.room - below).max(floor).min(max) + gap + below, false);
+    }
+    let toggle = 32.0 + sp;
+    if spec.open {
+        return (toggle + floor.min(max) + gap + below, false);
+    }
+    // A failed load's note and Try again stand in the strip's place too.
+    let note = 18.0 + ui.text_style_height(&egui::TextStyle::Small) + sp + size::CONTROL_HEIGHT;
+    ((toggle + rows).max(note), true)
+}
 
 pub(super) fn special_ready(lang: Lang) -> bool {
     deferred::status_for(lang) == Status::Ready
