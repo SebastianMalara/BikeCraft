@@ -179,6 +179,18 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
       exit 1
     fi
   done
+  for entry in build save action; do
+    if ! grep -q "lazy_ispezione::${entry}\$" "$out/parts.txt"; then
+      echo "build-web.sh: guarded ispezione $entry is missing from the deferred module (called past forms::ispezione_door, or inlined into a startup caller?)" >&2
+      exit 1
+    fi
+  done
+  for entry in paper title collection apply_settings collection_action; do
+    if ! grep -q "lazy_tavola::${entry}\$" "$out/parts.txt"; then
+      echo "build-web.sh: guarded tavola $entry is missing from the deferred module (called past forms::tavola_door, or inlined into a startup caller?)" >&2
+      exit 1
+    fi
+  done
   mkdir -p "$out/parts"
   # shellcheck disable=SC2086
   wasm-split $features --no-placeholders --split-funcs=@"$out/parts.txt" --export-prefix=% --import-namespace=primary \

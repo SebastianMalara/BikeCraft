@@ -1,4 +1,20 @@
 {
+  "tavola.loading": {
+    "it": "Caricamento dei fogli…",
+    "en": "Loading the sheets…",
+    "de": "Die Blätter werden geladen…",
+    "es": "Cargando las hojas…",
+    "fr": "Chargement des feuilles…",
+    "pt": "A carregar as folhas…"
+  },
+  "tavola.loadFailed": {
+    "it": "Impossibile caricare i fogli. Controlla la connessione e riprova.",
+    "en": "The sheets could not be loaded. Check the connection and try again.",
+    "de": "Die Blätter konnten nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
+    "es": "No se pudieron cargar las hojas. Comprueba la conexión y vuelve a intentarlo.",
+    "fr": "Impossible de charger les feuilles. Vérifiez la connexion et réessayez.",
+    "pt": "Não foi possível carregar as folhas. Verifique a ligação e tente novamente."
+  },
   "tavola.cockpitDxfIncomplete": {
     "it": "Per il DXF, aggiungi attacco e manubrio.",
     "en": "Add the stem and handlebar to export DXF.",

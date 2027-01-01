@@ -1,23 +1,12 @@
-//! Disegno's sheet panels and view commands. Paper and title block follow the
-//! controls in Studio's drawing-sheet.js, with session settings per project tab.
-//! Deferred to the shared late module on the web (dt3-slim3); the door is
-//! [`super::tavola_door`].
+//! Disegno's sheet panel editors. Paper and title block follow the controls in
+//! Studio's drawing-sheet.js, with session settings per project tab. Deferred
+//! to the shared late module on the web (dt3-slim3); the door is
+//! [`super::tavola_door`], which keeps the navigator's Sheets group, the view
+//! commands' tiny canvas form and their no-op Apply in startup.
 
-use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, TreeGroup, TreeRow, Unit};
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Unit};
 use crate::app::BikeCraftApp;
 use crate::sheet::{self, Options, View, MAX_PAGES, VIEWS};
-
-#[inline(never)]
-pub(crate) fn canvas_command(c: &Ctx) -> Form {
-    // The canvas consumes the command as soon as it is active. The window flag
-    // keeps the transient command from reserving space during the first Fit.
-    Form { window: true, notes: vec![c.t("sheet.help")], ..Form::default() }
-}
-
-#[inline(never)]
-pub(crate) fn no_apply(_: &Draft) -> Outcome {
-    Ok(None)
-}
 
 #[inline(never)]
 pub(crate) fn apply_settings(d: &Draft) -> Outcome {
@@ -160,7 +149,7 @@ pub(crate) fn collection(c: &Ctx) -> Form {
         "",
     ));
     if !state.imported().is_empty() {
-        let entries = state.imported().iter().enumerate().map(|(i, page)| (i.to_string(), format!("{}. {}", i + 1, page.label))).collect();
+        let entries = state.imported().iter().enumerate().map(|(i, page)| (i.to_string(), format!("{}. {}", i + 2, page.label))).collect();
         let index = c.sel("page", "0").parse::<usize>().unwrap_or(0).min(state.imported().len() - 1);
         f.push(c.choice("page", "tavola.importedPage", entries, &index.to_string()).behaviour(Behaviour::Selector));
         f.push(button(c, "move_up", "sheet.moveUp", index > 0));
@@ -224,23 +213,4 @@ pub(crate) fn collection_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     };
     app.form_select("page", next.to_string());
     Ok(None)
-}
-
-#[inline(never)]
-pub(crate) fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
-    let lang = app.lang();
-    let state = &app.doc().sheet;
-    let options = Options::for_app(app);
-    let row = |label: String, value: String, cmd| TreeRow { label, value, cmd, sel: Vec::new(), eye: None };
-    let mut rows = vec![row(lang.t("cmd.paper").into(), options.paper_label().into(), "paper")];
-    rows.extend(VIEWS.into_iter().map(|view| {
-        let value = if view == state.view { lang.t("tavola.active").into() } else { String::new() };
-        row(view.label(lang).into(), value, view.command())
-    }));
-    let mut shop = row(lang.t("shop.tubeSheets").into(), String::new(), "cut_list");
-    shop.sel.push(("view".into(), "tube_sheets".into()));
-    rows.push(shop);
-    rows.push(row(lang.t("cmd.title_block").into(), String::new(), "title_block"));
-    rows.push(row(lang.t("cmd.multi_sheet").into(), (state.imported().len() + 1).to_string(), "multi_sheet"));
-    vec![TreeGroup { icon: "bc-drawing-sheet", label: lang.t("sheets").into(), rows }]
 }

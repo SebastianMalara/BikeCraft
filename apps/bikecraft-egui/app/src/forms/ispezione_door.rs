@@ -2,17 +2,19 @@
 //! shared deferred web module is ready. The panel's build, save and action
 //! functions live in [`super::lazy_ispezione`]; this door waits for
 //! [`deferred::module_status`], shows the loading text and recovers with Try
-//! again after a failed download, as the workshop panels do. Natively
-//! everything is linked and the door is always ready.
+//! again after a failed download. Natively everything is linked and the door
+//! is always ready.
 
 use super::{
     componenti::deferred::{self, Status},
     lazy_ispezione, Ctx, Draft, Form, Outcome,
 };
 
+/// The waiting form keeps the panel's window type, as its real form is a
+/// window, so the keyboard surface does not change when the module arrives.
 fn waiting(c: &Ctx, status: Status) -> Form {
-    let mut form = Form::default();
-    deferred::waiting_form(&mut form, status, c.t("officina.loading"), c.t("officina.loadFailed"), c.t("parts.retry"));
+    let mut form = Form { window: true, ..Form::default() };
+    deferred::waiting_form(&mut form, status, c.t("ispezione.loading"), c.t("ispezione.loadFailed"), c.t("parts.retry"));
     form
 }
 

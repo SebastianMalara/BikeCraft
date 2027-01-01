@@ -63,11 +63,12 @@ Warm jobs pay the JSON copy and the transfer.
 
 ## Proof
 
-- `app/tests/export-web.cjs` with `?export_smoke=1` (`app/src/export_smoke.rs`):
-  13 downloads per run (PDF cold and warm, multi-page PDF, zip of PDFs and of SVGs,
-  PNG, JPG, BMP, DXF, SVG, bag PDF full and A4, GIF), light and dark, all
-  byte-identical to the one-module build running the same driver; startup without
-  exports requests neither the worker, `export/` nor `fonts/`.
+- `app/tests/export-web.cjs` with `?export_smoke=1` (`app/src/export_smoke.rs`,
+  built with `BIKECRAFT_EXPORT_SMOKE=1 sh build-web.sh`; the release build leaves
+  the driver out): 13 downloads per run (PDF cold and warm, multi-page PDF, zip
+  of PDFs and of SVGs, PNG, JPG, BMP, DXF, SVG, bag PDF full and A4, GIF), light
+  and dark, all byte-identical to the one-module build running the same driver;
+  startup without exports requests neither the worker, `export/` nor `fonts/`.
 - egui workspace tests (262 passed), the encoder crate's tests (including a job
   JSON round trip), clippy native and wasm with `-D warnings`, rustfmt.
 
