@@ -3,19 +3,23 @@
 //! the previous file. `window.bikecraftExports` lists `{label, ms, error}` per file
 //! (ms from the click to the download) and `window.bikecraftExportsDone` is set at
 //! the end; `app/tests/export-web.cjs` collects the downloads and compares them.
-//! The wasm driver is behind the `export-smoke` cargo feature, off in the release
-//! web build: without it the module links nothing into the startup file.
+//! The whole module is behind the `export-smoke` cargo feature (or `cfg(test)` for
+//! the native reference test), off in the release build: without it the module
+//! links nothing into the startup file.
+#[cfg(any(test, feature = "export-smoke"))]
+use serde_json::json;
+
 #[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 use std::cell::RefCell;
-
-use serde_json::json;
 #[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 use serde_json::Value;
 #[cfg(all(target_family = "wasm", feature = "export-smoke"))]
 use wasm_bindgen::JsValue;
 
+#[cfg(any(test, feature = "export-smoke"))]
 use crate::app::BikeCraftApp;
 
+#[cfg(any(test, feature = "export-smoke"))]
 enum Step {
     Setup(fn(&mut BikeCraftApp)),
     Open(&'static str),
@@ -25,8 +29,10 @@ enum Step {
     Export(&'static str, &'static str),
 }
 
+#[cfg(any(test, feature = "export-smoke"))]
 use Step::*;
 
+#[cfg(any(test, feature = "export-smoke"))]
 const STEPS: &[Step] = &[
     Setup(disegno),
     Open("export_pdf"),
@@ -80,16 +86,19 @@ const STEPS: &[Step] = &[
 ];
 
 /// Disegno, where the sheet exports start.
+#[cfg(any(test, feature = "export-smoke"))]
 fn disegno(app: &mut BikeCraftApp) {
     app.workspace = 1;
 }
 
 /// Drop the GIF panel's typed fields, so the next command opens without a prompt.
+#[cfg(any(test, feature = "export-smoke"))]
 fn discard(app: &mut BikeCraftApp) {
     app.reset_draft();
 }
 
 /// The sample with Studio's default frame bag (`assembly.cargo`), as tests/officina.rs.
+#[cfg(any(test, feature = "export-smoke"))]
 fn frame_bag(app: &mut BikeCraftApp) {
     let changes = json!({"frame_bag": {"width_mm":64,"gap_mm":12,"offset_x_mm":0,"offset_z_mm":0,"outline_mm":null,"area_percent":null}});
     let document = app.doc().document.clone();
@@ -99,6 +108,7 @@ fn frame_bag(app: &mut BikeCraftApp) {
 }
 
 /// One earlier state to compare with (tests/confronta.rs `edit_stack`).
+#[cfg(any(test, feature = "export-smoke"))]
 fn history_step(app: &mut BikeCraftApp) {
     let stack = app.reading_value("stack").unwrap_or_default() + 12.0;
     let d = app.doc();
@@ -213,6 +223,7 @@ pub fn step(app: &mut BikeCraftApp, ctx: &egui::Context) {
 }
 
 /// The browser and the native reference generator must perform the same edits.
+#[cfg(any(test, feature = "export-smoke"))]
 fn prepare(app: &mut BikeCraftApp, step: &Step) -> Option<(&'static str, &'static str)> {
     match *step {
         Setup(f) => f(app),
