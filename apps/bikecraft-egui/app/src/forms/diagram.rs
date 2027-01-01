@@ -25,6 +25,7 @@
 //!   `"<field key> <x> <y>;<field key> <x> <y>"`;
 //! - `diagram.<id>.<field key>`: the field's datum, where it is measured from and to, per
 //!   language. The svg and marks are the same in every language: key them under `"*"`.
+//!   Primary's datum texts are startup ones (`shell-telaio.json`), see [`primary_caption`].
 //!
 //! The drawing needs no colour code: the lit key's elements get `data-drawing-annotations`,
 //! which `preview::themed_svg` paints in the accent in both themes. The lit field is the
@@ -45,6 +46,167 @@ use crate::app::BikeCraftApp;
 use crate::i18n::Lang;
 use serde_json::Value;
 use std::collections::BTreeMap;
+
+pub(super) const CHIP_ROW: f32 = 28.0;
+/// Below this panel width the letters leave the drawing for the chip row.
+pub(super) const CHIPS_BELOW: f32 = 240.0;
+/// The drawing is at least this high with its letters on it, and at least `MIN_NARROW` high
+/// with them in the chip row; with less room than that and its caption it folds into a strip.
+pub(super) const MIN_LETTERS: f32 = 134.0;
+pub(super) const MIN_NARROW: f32 = 100.0;
+/// A picture is never drawn lower than this.
+pub(crate) const PICTURE_MIN: f32 = 24.0;
+/// A chip's step along its row, and the strip button's height.
+pub(super) const CHIP_STEP: f32 = 30.0;
+const TOGGLE_HEIGHT: f32 = 32.0;
+/// The space `form_svg` leaves under a picture.
+pub(crate) const PICTURE_GAP: f32 = 6.0;
+
+/// How a drawing among the fields is laid out: the one calculation of its chips, fold and
+/// picture height. The place held while it loads and the renderer that paints it read it.
+pub(super) struct Layout {
+    pub chips: bool,
+    pub columns: usize,
+    /// A chip row's height: under the picture with `chips`, and always under a closed strip.
+    rows: f32,
+    /// The tallest caption's height.
+    pub caption: f32,
+    /// What the caption and the chip row take under the picture, spacing included.
+    pub below: f32,
+    /// Too little room beside the fields: a strip that opens.
+    pub strip: bool,
+    pub picture: f32,
+}
+
+impl Layout {
+    pub(super) fn new(ui: &Ui, spec: &Spec, letters: usize, caption: f32, chips: bool, columns: usize) -> Self {
+        let sp = ui.spacing().item_spacing.y;
+        let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
+        let rows = CHIP_ROW * letters.div_ceil(columns) as f32;
+        let below = caption + sp + 4.0 + if chips { rows + sp } else { 0.0 };
+        let picture = (spec.room - below).max(floor).min(spec.height).min(ui.available_width() * spec.aspect).max(PICTURE_MIN);
+        Layout { chips, columns, rows, caption, below, strip: spec.room < below + floor, picture }
+    }
+
+    /// What the whole of it moves the cursor by, outside a drawing column.
+    fn taken(&self, ui: &Ui, open: bool) -> f32 {
+        let sp = ui.spacing().item_spacing.y;
+        let toggle = if self.strip { TOGGLE_HEIGHT + sp } else { 0.0 };
+        if self.strip && !open {
+            toggle + self.rows + sp
+        } else {
+            toggle + self.picture + sp + PICTURE_GAP + self.below
+        }
+    }
+}
+
+fn small_height(ui: &Ui, text: &str) -> f32 {
+    ui.painter().layout(text.to_owned(), theme::font(size::FONT_SMALL), egui::Color32::WHITE, ui.available_width()).size().y
+}
+
+// Primary's drawing arrives late (the module, then its texts; either may fail and be
+// retried). The rule: with the base language table there, none of that moves a field. Its
+// captions are therefore start-up texts, so its `Layout` is known from the first frame. A
+// change of language, or a base table arriving late at the first start, rewords the whole app
+// and may reflow it once.
+pub(super) fn primary_caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> String {
+    let Some(slot) = slot else { return lang.t("letter_hint").to_owned() };
+    let datum = lang.t(&["diagram.primary.", slot.key].concat());
+    if spec.frame && slot.framed { format!("{datum}\n{}", lang.t("diagram.primary.frame")) } else { datum.to_owned() }
+}
+
+pub(super) fn primary_layout(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> Layout {
+    let height = |slot| small_height(ui, &primary_caption(lang, spec, slot));
+    let caption = slots.iter().map(|s| height(Some(s))).fold(height(None), f32::max);
+    let width = ui.available_width();
+    let columns = ((width / CHIP_STEP) as usize).max(1);
+    Layout::new(ui, spec, slots.len(), caption, spec.chips || width < CHIPS_BELOW, columns)
+}
+
+/// Primary's Hide and Show: one id while the drawing is loading, failed or there, so a press
+/// across the arrival counts and the keyboard stays on it.
+pub(crate) fn toggle_id() -> Id {
+    Id::NULL.with("primary-diagram-toggle")
+}
+
+/// A note's box `margin` inside `rect`, painting nothing outside it whatever its length.
+/// Returns what it took.
+fn note_box(ui: &mut Ui, rect: Rect, margin: egui::Margin, add: &mut dyn FnMut(&mut Ui)) -> Rect {
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    child.shrink_clip_rect(rect);
+    framed(&mut child, margin, add);
+    child.min_rect()
+}
+
+/// Primary's drawing among its fields: [`show`], except that until it has loaded, a box of
+/// exactly the room it will take holds the note. Retry comes first there, where a short
+/// card needs the least scrolling to it. An open strip can be closed meanwhile; a closed
+/// one's box is its Show.
+pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
+    let (status, offer) = arrival(ui, lang);
+    if status == Status::Ready {
+        return panel_diagram::show(ui, options, lang, spec, slots);
+    }
+    let layout = primary_layout(ui, lang, spec, slots);
+    let t = theme::tokens(ui.ctx());
+    let sp = ui.spacing().item_spacing.y;
+    let closed = layout.strip && !spec.open;
+    let failed = status == Status::Failed;
+    let offer = failed && offer;
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), layout.taken(ui, spec.open) - sp), Sense::hover());
+    let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    let mut toggled = None;
+    // Registered before the note, so that its Retry is on top.
+    let show = closed.then(|| {
+        let control = inside.interact(rect, toggle_id(), Sense::click());
+        control.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("diagram.show")));
+        if control.clicked() {
+            toggled = Some(true);
+        }
+        control
+    });
+    if layout.strip && !closed {
+        if offer {
+            retry(&mut inside, lang);
+        }
+        if toggle_as(&mut inside, Some(toggle_id()), lang.t("diagram.hide"), true).clicked() {
+            toggled = Some(false);
+        }
+    }
+    // The box is the whole of what is left, so it does not read as a hole. A closed strip's is
+    // low: no margin above and below, for Retry and a note of two lines.
+    let margin = egui::Margin::symmetric(NOTE_MARGIN, if closed { 0 } else { NOTE_MARGIN });
+    let left = Rect::from_min_max(inside.cursor().min, rect.max);
+    let height = left.height() - margin.sum().y - 2.0;
+    let boxed = offer && (closed || !layout.strip);
+    let took = note_box(&mut inside, left, margin, &mut |ui| {
+        ui.set_min_height(height);
+        // The low box centres its note, clear of the border; a tall one keeps it at the top.
+        if closed {
+            let text = lang.t(if failed { "diagram.failed" } else { "diagram.loading" });
+            let button = if boxed { sp + size::CONTROL_HEIGHT } else { 0.0 };
+            ui.add_space(((height - small_height(ui, text) - button) / 2.0).max(0.0));
+        }
+        if boxed {
+            retry(ui, lang);
+        }
+        note(ui, lang, status, false);
+    });
+    if let Some(control) = show {
+        let at = Rect::from_center_size(pos2(rect.left() + 18.0, rect.top() + 14.0), vec2(16.0, 16.0));
+        icons::paint(ui, at, "chevron-right", t.text);
+        if control.has_focus() {
+            focus_ring(ui, rect);
+        }
+    }
+    debug_assert!(
+        (took.bottom() - rect.bottom()).abs() <= 0.5,
+        "the note's box {took:?} is not the drawing's place {rect:?}, strip {} open {}",
+        layout.strip,
+        spec.open
+    );
+    Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled, stand_in: closed }
+}
 
 pub(super) fn special_ready(lang: Lang) -> bool {
     deferred::status_for(lang) == Status::Ready
@@ -336,46 +498,70 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
     deferred::module_here() && panel_diagram::cockpit::return_to_pending_wheel_side(app)
 }
 
-/// The loading note, or the failure with Try again, framed where the drawing will be. A screen
-/// reader hears it (a polite status while loading, an alert when it failed).
-pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
+const NOTE_MARGIN: i8 = 8;
+
+fn framed(ui: &mut Ui, margin: egui::Margin, add: &mut dyn FnMut(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
-    let failed = status == Status::Failed;
-    let mut retry = None;
     egui::Frame::new()
         .fill(t.drawing.bg)
         .stroke(egui::Stroke::new(1.0, t.border))
         .corner_radius(egui::CornerRadius::same(size::RADIUS_MD))
-        .inner_margin(8.0)
+        .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.vertical_centered(|ui| {
-                let text = lang.t(if failed { "diagram.failed" } else { "diagram.loading" });
-                let note = ui.label(egui::RichText::new(text).size(size::FONT_SMALL).color(t.text_dim));
-                ui.ctx().accesskit_node_builder(note.id, |n| {
-                    n.set_role(if failed { egui::Role::Alert } else { egui::Role::Status });
-                    n.set_label(text);
-                    n.set_live(if failed { egui::accesskit::Live::Assertive } else { egui::accesskit::Live::Polite });
-                    n.set_live_atomic();
-                });
-                if failed && offer {
-                    let response = widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true);
-                    if response.clicked() {
-                        deferred::retry_module();
-                        ui.ctx().request_repaint();
-                    }
-                    retry = Some(response);
-                }
-            });
+            ui.vertical_centered(|ui| add(ui));
         });
+}
+
+/// The loading note, or the failure with Try again. A screen reader hears it (a polite status
+/// while loading, an alert when it failed).
+fn note(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
+    let t = theme::tokens(ui.ctx());
+    let failed = status == Status::Failed;
+    let text = lang.t(if failed { "diagram.failed" } else { "diagram.loading" });
+    let label = ui.label(egui::RichText::new(text).size(size::FONT_SMALL).color(t.text_dim));
+    ui.ctx().accesskit_node_builder(label.id, |n| {
+        n.set_role(if failed { egui::Role::Alert } else { egui::Role::Status });
+        n.set_label(text);
+        n.set_live(if failed { egui::accesskit::Live::Assertive } else { egui::accesskit::Live::Polite });
+        n.set_live_atomic();
+    });
+    if !(failed && offer) {
+        return None;
+    }
+    Some(retry(ui, lang))
+}
+
+fn retry(ui: &mut Ui, lang: Lang) -> egui::Response {
+    let response = widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true);
+    if response.clicked() {
+        deferred::retry_module();
+        ui.ctx().request_repaint();
+    }
+    response
+}
+
+/// [`note`], framed where the drawing will be.
+pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
+    let mut retry = None;
+    framed(ui, egui::Margin::same(NOTE_MARGIN), &mut |ui| retry = note(ui, lang, status, offer));
     retry
 }
 
 /// The strip's button: full width, bordered, with a chevron that points down while it is
 /// open, and its state for a screen reader.
 pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
+    toggle_as(ui, None, label, open)
+}
+
+/// [`toggle`], under `id` where one is given.
+pub(super) fn toggle_as(ui: &mut Ui, id: Option<Id>, label: &str, open: bool) -> egui::Response {
     let t = theme::tokens(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 32.0), Sense::click());
+    let sense = if id.is_some() { Sense::hover() } else { Sense::click() };
+    let (rect, mut resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOGGLE_HEIGHT), sense);
+    if let Some(id) = id {
+        resp = ui.interact(rect, id, Sense::click());
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
     let fill = if resp.hovered() { t.hover } else { t.field };
@@ -395,17 +581,22 @@ pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_BUTTON), t.text);
     ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
     if resp.has_focus() {
-        ui.painter().rect_stroke(
-            rect.expand(2.0),
-            egui::CornerRadius::same(size::RADIUS_MD + 2),
-            egui::Stroke::new(2.0, t.accent),
-            egui::StrokeKind::Inside,
-        );
+        focus_ring(ui, rect);
     }
     if resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     resp
+}
+
+fn focus_ring(ui: &Ui, rect: Rect) {
+    let t = theme::tokens(ui.ctx());
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        egui::CornerRadius::same(size::RADIUS_MD + 2),
+        egui::Stroke::new(2.0, t.accent),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// Keep the draft-to-drawing formatting with the rest of the deferred artwork.
@@ -424,7 +615,8 @@ pub(crate) fn select_accessory_view(ui: &mut Ui, lang: Lang, opened: u64, fields
     }
 }
 
-fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
+/// The drawing's state this frame, and whether its note should offer Retry.
+fn arrival(ui: &mut Ui, lang: Lang) -> (Status, bool) {
     let mut status = deferred::status_for(lang);
     // A panel opened again after a failed download tries again: the frames were not drawing it.
     let (seen, frame) = (Id::NULL.with("diagram-seen"), ui.ctx().cumulative_frame_nr());
@@ -435,11 +627,16 @@ fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
         status = deferred::status_for(lang);
         ui.ctx().request_repaint();
     }
+    let part_retry = ui.data(|d| d.get_temp::<u64>(part_retry_id())).is_some_and(|at| at + 1 >= frame);
+    (status, !part_retry)
+}
+
+fn ready(ui: &mut Ui, lang: Lang) -> Option<Status> {
+    let (status, offer) = arrival(ui, lang);
     if status == Status::Ready {
         return None;
     }
-    let part_retry = ui.data(|d| d.get_temp::<u64>(part_retry_id())).is_some_and(|at| at + 1 >= frame);
-    waiting(ui, lang, status, !part_retry);
+    waiting(ui, lang, status, offer);
     Some(status)
 }
 
@@ -888,6 +1085,100 @@ pub fn miter_quarter_words_for_joint(lang: Lang, scene: &Value, joint: &str) -> 
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// [`Layout`] is what Primary's loading note, its failure and the loaded renderer take.
+    #[test]
+    fn the_room_held_is_the_room_the_renderer_takes() {
+        let mut app = None;
+        let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let out = seen.clone();
+        let mut h = egui_kittest::Harness::new_ui(move |ui| {
+            let app = app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Default::default(), false));
+            ui.ctx().options_mut(|o| o.warn_on_id_clash = false);
+            out.borrow_mut().clear();
+            for lang in Lang::ALL {
+                for (width, room) in [(180.0, 0.0), (180.0, 900.0), (249.0, 0.0), (249.0, 190.0), (249.0, 900.0), (571.0, 900.0)] {
+                    for (frame, open) in [(false, false), (false, true), (true, false), (true, true)] {
+                        let slots: Vec<Slot> = crate::app::PRIMARY
+                            .iter()
+                            .map(|f| Slot {
+                                letter: f.letter.chars().next().unwrap(),
+                                name: f.label(lang),
+                                key: f.key,
+                                field: Id::NULL.with(f.key),
+                                framed: crate::engine::REFERENCE_FIELDS.contains(&f.key),
+                                enabled: true,
+                                focused: false,
+                                hovered: false,
+                            })
+                            .collect();
+                        let spec = Spec {
+                            id: "primary",
+                            height: 150.0,
+                            aspect: 0.55,
+                            min_height: None,
+                            chips: false,
+                            badges_below: false,
+                            room,
+                            frame,
+                            context: None,
+                            tube_ends: None,
+                            tube_hosts: [""; 2],
+                            open,
+                            state: "",
+                        };
+                        let at = format!("{} {width} wide, room {room}, frame {frame}, open {open}", lang.code());
+                        ui.push_id(at.clone(), |ui| {
+                            ui.set_width(width);
+                            let held = primary_layout(ui, lang, &spec, &slots).taken(ui, open);
+                            for status in [Status::Loading, Status::Failed, Status::Ready] {
+                                deferred::TEXTS.set(status);
+                                ui.push_id(format!("{status:?}"), |ui| {
+                                    let top = ui.cursor().top();
+                                    show_primary(ui, app.engine.svg_options(), lang, &spec, &slots);
+                                    let took = ui.cursor().top() - top;
+                                    if (took - held).abs() > 0.5 {
+                                        out.borrow_mut().push(format!("{at}, {status:?}: held {held}, takes {took}"));
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }
+            }
+        });
+        h.run_steps(3);
+        assert!(seen.borrow().is_empty(), "{} cases:\n{}", seen.borrow().len(), seen.borrow().join("\n"));
+    }
+
+    /// A note longer than its box is cut off there, in the narrowest panel.
+    #[test]
+    fn an_overlong_note_is_painted_inside_its_box() {
+        let placed = std::rc::Rc::new(std::cell::Cell::new(Rect::NOTHING));
+        let out = placed.clone();
+        // The app installs the fonts.
+        let mut app = None;
+        let mut h = egui_kittest::Harness::new_ui(move |ui| {
+            app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Default::default(), false));
+            ui.set_width(180.0);
+            let (rect, _) = ui.allocate_exact_size(vec2(180.0, 64.0), Sense::hover());
+            out.set(rect);
+            note_box(ui, rect, egui::Margin::symmetric(NOTE_MARGIN, 0), &mut |ui| {
+                ui.label("overlong ".repeat(200));
+            });
+        });
+        h.run_steps(2);
+        let rect = placed.get();
+        let clips: Vec<Rect> = h
+            .output()
+            .shapes
+            .iter()
+            .filter(|s| matches!(&s.shape, egui::Shape::Text(text) if text.galley.text().contains("overlong")))
+            .map(|s| s.clip_rect)
+            .collect();
+        assert!(!clips.is_empty(), "the note was not painted");
+        assert!(clips.iter().all(|c| rect.expand(0.5).contains_rect(*c)), "{clips:?} outside {rect:?}");
+    }
 
     #[test]
     fn fixed_tubes_have_no_diagram_to_load() {

@@ -1421,6 +1421,21 @@ fn a_change_starts_from_the_stored_library() {
     let _ = fs::remove_dir_all(dir);
 }
 
+/// Frames until the parked save has run. A lock just let go can still read as held for a
+/// moment (a process forked meanwhile keeps its handle until it execs): a frame that finds
+/// it so rightly leaves the save parked.
+fn run_parked(a: &mut BikeCraftApp, ctx: &egui::Context) {
+    use bikecraft_egui::forms::componenti::deferred;
+    for _ in 0..200 {
+        deferred::frame(a, ctx);
+        if !deferred::parked(a) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("the parked save never ran");
+}
+
 /// Review round 2, #5 and #25: a save waits while another program holds the
 /// lock and runs once it is free; a lock that cannot be taken, or a library
 /// that cannot be read, writes nothing and keeps the editor, Download draft
@@ -1443,10 +1458,13 @@ fn a_save_waits_for_the_lock_and_never_writes_unheld() {
     let ctx = egui::Context::default();
     deferred::frame(&mut a, &ctx);
     assert!(deferred::parked(&a), "still waiting");
+    // The storage itself, not the app's copy of the library.
+    let raw = || Files(dir.clone()).get(KEY).unwrap();
+    assert_eq!(raw(), None, "the locked frame wrote nothing");
     drop(other);
-    deferred::frame(&mut a, &ctx);
-    assert!(!deferred::parked(&a));
+    run_parked(&mut a, &ctx);
     assert_eq!(error(&a), None);
+    assert!(raw().is_some_and(|text| text.contains("\"Acme\"")), "written once the lock was free");
     assert_eq!(only(&a, "draft")["record"]["maker"], "Acme");
     // A folder where the lock file goes: the lock cannot be taken.
     let lock = dir.join("bikecraft_parts_v1.lock");
@@ -1468,8 +1486,12 @@ fn a_save_waits_for_the_lock_and_never_writes_unheld() {
     a.dismiss_panel();
     a.answer_pending(Some(true));
     assert!(a.panel().is_some() && deferred::parked(&a), "the waiting save keeps its window");
-    drop(other);
+    let before = raw();
     deferred::frame(&mut a, &ctx);
+    assert_eq!(raw(), before, "the locked frame wrote nothing");
+    drop(other);
+    run_parked(&mut a, &ctx);
+    assert!(raw().is_some_and(|text| text.contains("\"Acme Three\"")), "written once the lock was free");
     assert_eq!(only(&a, "draft")["record"]["maker"], "Acme Three");
     let _ = fs::remove_dir_all(&dir);
     // A library that cannot be read when the save reads it again.

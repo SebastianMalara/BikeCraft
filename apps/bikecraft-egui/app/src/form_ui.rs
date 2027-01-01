@@ -1389,7 +1389,8 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
             hovered: false,
         })
         .collect();
-    let room = if widgets::drawing_column(ui).is_some() { UNFOLDED } else { left - rows - 6.0 };
+    let column = widgets::drawing_column(ui).is_some();
+    let room = if column { UNFOLDED } else { left - rows - 6.0 };
     let open_key = "diagram_open";
     let spec = Spec {
         id: "primary",
@@ -1406,14 +1407,21 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
         state: "",
     };
+    // In its own column the drawing moves no field; above them it holds its place while loading.
+    let show = if column { diagram::show } else { diagram::show_primary };
     let drawn = ui.cursor().top();
     let mut shown = None;
-    widgets::beside_fields(ui, &mut |ui| shown = Some(diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots)));
+    widgets::beside_fields(ui, &mut |ui| shown = Some(show(ui, app.engine.svg_options(), lang, &spec, &slots)));
     let Some(shown) = shown else { return };
     if let Some(open) = shown.toggled {
         app.settings.flags.insert(open_key.to_owned(), open);
+        // Hidden by the pointer too, the focus goes to the strip's Show, not to nothing.
+        if !open {
+            ui.memory_mut(|m| m.request_focus(diagram::toggle_id()));
+        }
     }
     let took = ui.cursor().top() - drawn;
+    // A closed strip: the panel stays as tall as with the drawing, loaded or not.
     let extra = if shown.stand_in { (DIAGRAM_HEIGHT + CAPTION_SPACE - took).max(0.0) } else { 0.0 };
     ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), extra));
     // A letter's click asks for its field. The request lasts until that row is in view (a row
@@ -3695,7 +3703,7 @@ pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, sv
     if !title.is_empty() {
         ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
     }
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height.max(24.0)), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height.max(diagram::PICTURE_MIN)), Sense::hover());
     let p = ui.painter();
     p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let inner = rect.shrink(4.0);
@@ -3718,7 +3726,7 @@ pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, sv
     };
     // In its own column a low window needs this room for the text under the drawing.
     if widgets::drawing_column(ui).is_none() {
-        ui.add_space(6.0);
+        ui.add_space(diagram::PICTURE_GAP);
     }
     placed
 }
