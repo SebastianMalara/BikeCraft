@@ -885,7 +885,8 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         // Too little room for the drawing next to all the fields (a short window): a strip
         // with a toggle, so the fields are not pushed out of view, and the letters as chips
         // under it. Opened, the drawing keeps its size and the body scrolls.
-        if super::diagram::toggle(ui, lang.t(if spec.open { "diagram.hide" } else { "diagram.show" }), spec.open).clicked() {
+        let id = if id == "primary" { super::diagram::toggle_id() } else { ui.next_auto_id() };
+        if super::diagram::toggle_as(ui, id, lang.t(if spec.open { "diagram.hide" } else { "diagram.show" }), spec.open).clicked() {
             toggled = Some(!spec.open);
         }
         if !spec.open {
@@ -1041,8 +1042,9 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let dim = theme::tokens(ui.ctx()).text;
     let (rect, _) = ui.allocate_exact_size(vec2(width, layout.caption), Sense::hover());
     let datum = caption(lang, spec, lit.map(|i| &slots[i]));
-    let caption_id = ui
-        .new_child(egui::UiBuilder::new().max_rect(rect))
+    let mut under = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    under.shrink_clip_rect(rect);
+    let caption_id = under
         .add(egui::Label::new(egui::RichText::new(datum.as_ref()).size(size::FONT_SMALL).color(dim)))
         .id;
     if derailleur || accessory || tubes_sc2 || guide || study || frame {

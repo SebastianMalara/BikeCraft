@@ -123,42 +123,89 @@ pub(super) fn primary_layout(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -
     Layout::new(ui, spec, slots.len(), caption, spec.chips || width < CHIPS_BELOW, columns)
 }
 
+/// Primary's Hide and Show: one id while the drawing is loading, failed or there, so a press
+/// across the arrival counts and the keyboard stays on it.
+pub(super) fn toggle_id() -> Id {
+    Id::NULL.with("primary-diagram-toggle")
+}
+
+/// A note's box `margin` inside `rect`, painting nothing outside it whatever its length.
+/// Returns what it took.
+fn note_box(ui: &mut Ui, rect: Rect, margin: egui::Margin, add: impl FnOnce(&mut Ui)) -> Rect {
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+    child.shrink_clip_rect(rect);
+    framed(&mut child, margin, add);
+    child.min_rect()
+}
+
 /// Primary's drawing among its fields: [`show`], except that until it has loaded, a box of
-/// exactly the room it will take holds the note and Retry. An open strip can be closed
-/// meanwhile; a closed one is short enough to be the box alone.
+/// exactly the room it will take holds the note. Retry comes first there, where a short
+/// card needs the least scrolling to it. An open strip can be closed meanwhile; a closed
+/// one's box is its Show.
 pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (status, offer) = arrival(ui, lang);
     if status == Status::Ready {
         return panel_diagram::show(ui, options, lang, spec, slots);
     }
     let layout = primary_layout(ui, lang, spec, slots);
+    let t = theme::tokens(ui.ctx());
     let sp = ui.spacing().item_spacing.y;
     let closed = layout.strip && !spec.open;
+    let failed = status == Status::Failed;
+    let offer = failed && offer;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), layout.taken(ui, spec.open) - sp), Sense::hover());
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let mut toggled = None;
-    if layout.strip && !closed && toggle(&mut inside, lang.t("diagram.hide"), true).clicked() {
-        toggled = Some(false);
-    }
-    // The box is the whole of the place, so it does not read as a hole. A closed strip's is low:
-    // no margin above and below, for a note of two lines and Retry.
-    let margin = egui::Margin::symmetric(NOTE_MARGIN, if closed { 0 } else { NOTE_MARGIN });
-    let height = rect.bottom() - inside.cursor().top() - margin.sum().y - 2.0;
-    framed(&mut inside, margin, |ui| {
-        ui.set_min_height(height);
-        // The low box centres its note, clear of the border; a tall one keeps it at the top,
-        // where Retry stays in view on a short card.
-        if closed {
-            let text = lang.t(if status == Status::Failed { "diagram.failed" } else { "diagram.loading" });
-            let retry = if status == Status::Failed && offer { sp + size::CONTROL_HEIGHT } else { 0.0 };
-            ui.add_space(((height - small_height(ui, text) - retry) / 2.0).max(0.0));
+    // Registered before the note, so that its Retry is on top.
+    let show = closed.then(|| {
+        let control = inside.interact(rect, toggle_id(), Sense::click());
+        control.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("diagram.show")));
+        inside.ctx().accesskit_node_builder(control.id, |n| n.set_expanded(false));
+        if control.clicked() {
+            toggled = Some(true);
         }
-        note(ui, lang, status, offer);
+        control
     });
+    if layout.strip && !closed {
+        if offer {
+            inside.vertical_centered(|ui| retry(ui, lang));
+        }
+        if toggle_as(&mut inside, toggle_id(), lang.t("diagram.hide"), true).clicked() {
+            toggled = Some(false);
+        }
+    }
+    // The box is the whole of what is left, so it does not read as a hole. A closed strip's is
+    // low: no margin above and below, for Retry and a note of two lines.
+    let margin = egui::Margin::symmetric(NOTE_MARGIN, if closed { 0 } else { NOTE_MARGIN });
+    let left = Rect::from_min_max(inside.cursor().min, rect.max);
+    let height = left.height() - margin.sum().y - 2.0;
+    let boxed = offer && (closed || !layout.strip);
+    let took = note_box(&mut inside, left, margin, |ui| {
+        ui.set_min_height(height);
+        // The low box centres its note, clear of the border; a tall one keeps it at the top.
+        if closed {
+            let text = lang.t(if failed { "diagram.failed" } else { "diagram.loading" });
+            let button = if boxed { sp + size::CONTROL_HEIGHT } else { 0.0 };
+            ui.add_space(((height - small_height(ui, text) - button) / 2.0).max(0.0));
+        }
+        if boxed {
+            retry(ui, lang);
+        }
+        note(ui, lang, status, false);
+    });
+    if let Some(control) = show {
+        let at = Rect::from_center_size(pos2(rect.left() + 18.0, rect.top() + 14.0), vec2(16.0, 16.0));
+        icons::paint(ui, at, "chevron-right", t.text);
+        if control.has_focus() {
+            focus_ring(ui, rect);
+        }
+        if control.hovered() {
+            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+        }
+    }
     debug_assert!(
-        (inside.min_rect().bottom() - rect.bottom()).abs() <= 0.5,
-        "the note's box {:?} is not the drawing's place {rect:?}, strip {} open {}",
-        inside.min_rect(),
+        (took.bottom() - rect.bottom()).abs() <= 0.5,
+        "the note's box {took:?} is not the drawing's place {rect:?}, strip {} open {}",
         layout.strip,
         spec.open
     );
@@ -486,12 +533,16 @@ fn note(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Re
     if !(failed && offer) {
         return None;
     }
+    Some(retry(ui, lang))
+}
+
+fn retry(ui: &mut Ui, lang: Lang) -> egui::Response {
     let response = widgets::button(ui, lang.t("diagram.retry"), widgets::Kind::Quiet, true);
     if response.clicked() {
         deferred::retry_module();
         ui.ctx().request_repaint();
     }
-    Some(response)
+    response
 }
 
 /// [`note`], framed where the drawing will be.
@@ -504,8 +555,13 @@ pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> O
 /// The strip's button: full width, bordered, with a chevron that points down while it is
 /// open, and its state for a screen reader.
 pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
+    toggle_as(ui, ui.next_auto_id(), label, open)
+}
+
+pub(super) fn toggle_as(ui: &mut Ui, id: Id, label: &str, open: bool) -> egui::Response {
     let t = theme::tokens(ui.ctx());
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOGGLE_HEIGHT), Sense::click());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), TOGGLE_HEIGHT), Sense::hover());
+    let resp = ui.interact(rect, id, Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
     let fill = if resp.hovered() { t.hover } else { t.field };
@@ -525,17 +581,22 @@ pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(label.to_owned(), theme::font_medium(size::FONT_BUTTON), t.text);
     ui.painter().galley(pos2(rect.left() + 34.0, rect.center().y - galley.size().y / 2.0), galley, t.text);
     if resp.has_focus() {
-        ui.painter().rect_stroke(
-            rect.expand(2.0),
-            egui::CornerRadius::same(size::RADIUS_MD + 2),
-            egui::Stroke::new(2.0, t.accent),
-            egui::StrokeKind::Inside,
-        );
+        focus_ring(ui, rect);
     }
     if resp.hovered() {
         ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
     }
     resp
+}
+
+fn focus_ring(ui: &Ui, rect: Rect) {
+    let t = theme::tokens(ui.ctx());
+    ui.painter().rect_stroke(
+        rect.expand(2.0),
+        egui::CornerRadius::same(size::RADIUS_MD + 2),
+        egui::Stroke::new(2.0, t.accent),
+        egui::StrokeKind::Inside,
+    );
 }
 
 /// Keep the draft-to-drawing formatting with the rest of the deferred artwork.
@@ -1088,6 +1149,35 @@ mod tests {
         });
         h.run_steps(3);
         assert!(seen.borrow().is_empty(), "{} cases:\n{}", seen.borrow().len(), seen.borrow().join("\n"));
+    }
+
+    /// A note longer than its box is cut off there, in the narrowest panel.
+    #[test]
+    fn an_overlong_note_is_painted_inside_its_box() {
+        let placed = std::rc::Rc::new(std::cell::Cell::new(Rect::NOTHING));
+        let out = placed.clone();
+        // The app installs the fonts.
+        let mut app = None;
+        let mut h = egui_kittest::Harness::new_ui(move |ui| {
+            app.get_or_insert_with(|| BikeCraftApp::new(ui.ctx(), Default::default(), false));
+            ui.set_width(180.0);
+            let (rect, _) = ui.allocate_exact_size(vec2(180.0, 64.0), Sense::hover());
+            out.set(rect);
+            note_box(ui, rect, egui::Margin::symmetric(NOTE_MARGIN, 0), |ui| {
+                ui.label("overlong ".repeat(200));
+            });
+        });
+        h.run_steps(2);
+        let rect = placed.get();
+        let clips: Vec<Rect> = h
+            .output()
+            .shapes
+            .iter()
+            .filter(|s| matches!(&s.shape, egui::Shape::Text(text) if text.galley.text().contains("overlong")))
+            .map(|s| s.clip_rect)
+            .collect();
+        assert!(!clips.is_empty(), "the note was not painted");
+        assert!(clips.iter().all(|c| rect.expand(0.5).contains_rect(*c)), "{clips:?} outside {rect:?}");
     }
 
     #[test]
