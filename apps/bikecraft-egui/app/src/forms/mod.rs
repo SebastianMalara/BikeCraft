@@ -31,7 +31,10 @@ pub use diagram::{miter_angle_deg, miter_quarter_words, miter_quarter_words_for_
 pub mod features;
 pub(crate) mod record_names;
 pub mod giunzioni;
-pub mod ispezione;
+#[path = "ispezione.rs"]
+pub mod lazy_ispezione;
+pub use lazy_ispezione as ispezione;
+pub(crate) mod ispezione_door;
 mod panel_diagram;
 pub mod studi;
 pub mod telaio;

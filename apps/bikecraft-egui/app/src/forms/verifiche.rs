@@ -27,10 +27,10 @@ pub const PANELS: &[Panel] = &[
     Panel {
         cmd: "inspection",
         frame_lock: false,
-        build: super::ispezione::build,
-        apply: super::ispezione::save,
+        build: super::ispezione_door::build,
+        apply: super::ispezione_door::save,
         instant: no_instant,
-        action: super::ispezione::action,
+        action: super::ispezione_door::action,
     },
 ];
 

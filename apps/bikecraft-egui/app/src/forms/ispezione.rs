@@ -68,6 +68,7 @@ fn design_now(ctx: &Ctx) -> Value {
     cached(ctx, "inspection", "frame.workshop", json!({})).map(|r| r["inspection"]["design"].clone()).unwrap_or_default()
 }
 
+#[inline(never)]
 pub fn build(ctx: &Ctx) -> Form {
     let mut form = Form { window: true, diagram: Some("check_inspection"), ..Form::default() };
     let document = &ctx.app.doc().document;
@@ -178,6 +179,7 @@ fn impossible_message(lang: crate::i18n::Lang, id: &str, label: &str) -> String 
     lang.f(key, &[("field", label)])
 }
 
+#[inline(never)]
 pub fn save(d: &Draft) -> Outcome {
     let document = d.doc();
     let mut records = records(document);
@@ -240,6 +242,7 @@ pub fn save(d: &Draft) -> Outcome {
     with_records(d.app, records)
 }
 
+#[inline(never)]
 pub fn action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key != "remove" {
         return Ok(None);
