@@ -146,6 +146,13 @@ pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang,
     let height = rect.bottom() - inside.cursor().top() - margin.sum().y - 2.0;
     framed(&mut inside, margin, |ui| {
         ui.set_min_height(height);
+        // The low box centres its note, clear of the border; a tall one keeps it at the top,
+        // where Retry stays in view on a short card.
+        if closed {
+            let text = lang.t(if status == Status::Failed { "diagram.failed" } else { "diagram.loading" });
+            let retry = if status == Status::Failed && offer { sp + size::CONTROL_HEIGHT } else { 0.0 };
+            ui.add_space(((height - small_height(ui, text) - retry) / 2.0).max(0.0));
+        }
         note(ui, lang, status, offer);
     });
     debug_assert!(
