@@ -123,9 +123,9 @@ pub(super) fn primary_layout(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -
     Layout::new(ui, spec, slots.len(), caption, spec.chips || width < CHIPS_BELOW, columns)
 }
 
-/// Primary's drawing among its fields: [`show`], except that until it has loaded, its note and
-/// Retry stand inside exactly the room it will take. An open strip can be closed meanwhile; a
-/// closed one is short enough to be the note alone.
+/// Primary's drawing among its fields: [`show`], except that until it has loaded, a box of
+/// exactly the room it will take holds the note and Retry. An open strip can be closed
+/// meanwhile; a closed one is short enough to be the box alone.
 pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &Spec, slots: &[Slot]) -> Shown {
     let (status, offer) = arrival(ui, lang);
     if status == Status::Ready {
@@ -137,18 +137,24 @@ pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang,
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), layout.taken(ui, spec.open) - sp), Sense::hover());
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     let mut toggled = None;
-    if closed {
-        inside.vertical_centered(|ui| note(ui, lang, status, offer));
-    } else {
-        if layout.strip && toggle(&mut inside, lang.t("diagram.hide"), true).clicked() {
-            toggled = Some(false);
-        }
-        framed(&mut inside, |ui| {
-            ui.set_min_height(layout.picture - 2.0 * NOTE_MARGIN);
-            note(ui, lang, status, offer);
-        });
+    if layout.strip && !closed && toggle(&mut inside, lang.t("diagram.hide"), true).clicked() {
+        toggled = Some(false);
     }
-    debug_assert!(inside.min_rect().bottom() <= rect.bottom() + 0.5, "the note is taller than the drawing's place: {:?} in {rect:?}, strip {} open {}", inside.min_rect(), layout.strip, spec.open);
+    // The box is the whole of the place, so it does not read as a hole. A closed strip's is low:
+    // no margin above and below, for a note of two lines and Retry.
+    let margin = egui::Margin::symmetric(NOTE_MARGIN, if closed { 0 } else { NOTE_MARGIN });
+    let height = rect.bottom() - inside.cursor().top() - margin.sum().y - 2.0;
+    framed(&mut inside, margin, |ui| {
+        ui.set_min_height(height);
+        note(ui, lang, status, offer);
+    });
+    debug_assert!(
+        (inside.min_rect().bottom() - rect.bottom()).abs() <= 0.5,
+        "the note's box {:?} is not the drawing's place {rect:?}, strip {} open {}",
+        inside.min_rect(),
+        layout.strip,
+        spec.open
+    );
     Shown { lit: None, clicked: None, caption: Id::NULL, focused_caption: None, toggled, stand_in: closed }
 }
 
@@ -442,15 +448,15 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
     deferred::module_here() && panel_diagram::cockpit::return_to_pending_wheel_side(app)
 }
 
-const NOTE_MARGIN: f32 = 8.0;
+const NOTE_MARGIN: i8 = 8;
 
-fn framed(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+fn framed(ui: &mut Ui, margin: egui::Margin, add: impl FnOnce(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
     egui::Frame::new()
         .fill(t.drawing.bg)
         .stroke(egui::Stroke::new(1.0, t.border))
         .corner_radius(egui::CornerRadius::same(size::RADIUS_MD))
-        .inner_margin(NOTE_MARGIN)
+        .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.vertical_centered(add);
@@ -484,7 +490,7 @@ fn note(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Re
 /// [`note`], framed where the drawing will be.
 pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
     let mut retry = None;
-    framed(ui, |ui| retry = note(ui, lang, status, offer));
+    framed(ui, egui::Margin::same(NOTE_MARGIN), |ui| retry = note(ui, lang, status, offer));
     retry
 }
 
