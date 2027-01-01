@@ -131,7 +131,7 @@ pub(super) fn toggle_id() -> Id {
 
 /// A note's box `margin` inside `rect`, painting nothing outside it whatever its length.
 /// Returns what it took.
-fn note_box(ui: &mut Ui, rect: Rect, margin: egui::Margin, add: impl FnOnce(&mut Ui)) -> Rect {
+fn note_box(ui: &mut Ui, rect: Rect, margin: egui::Margin, add: &mut dyn FnMut(&mut Ui)) -> Rect {
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     child.shrink_clip_rect(rect);
     framed(&mut child, margin, add);
@@ -160,7 +160,6 @@ pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang,
     let show = closed.then(|| {
         let control = inside.interact(rect, toggle_id(), Sense::click());
         control.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lang.t("diagram.show")));
-        inside.ctx().accesskit_node_builder(control.id, |n| n.set_expanded(false));
         if control.clicked() {
             toggled = Some(true);
         }
@@ -168,9 +167,9 @@ pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang,
     });
     if layout.strip && !closed {
         if offer {
-            inside.vertical_centered(|ui| retry(ui, lang));
+            retry(&mut inside, lang);
         }
-        if toggle_as(&mut inside, toggle_id(), lang.t("diagram.hide"), true).clicked() {
+        if toggle_as(&mut inside, Some(toggle_id()), lang.t("diagram.hide"), true).clicked() {
             toggled = Some(false);
         }
     }
@@ -180,7 +179,7 @@ pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang,
     let left = Rect::from_min_max(inside.cursor().min, rect.max);
     let height = left.height() - margin.sum().y - 2.0;
     let boxed = offer && (closed || !layout.strip);
-    let took = note_box(&mut inside, left, margin, |ui| {
+    let took = note_box(&mut inside, left, margin, &mut |ui| {
         ui.set_min_height(height);
         // The low box centres its note, clear of the border; a tall one keeps it at the top.
         if closed {
@@ -198,9 +197,6 @@ pub(crate) fn show_primary(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang,
         icons::paint(ui, at, "chevron-right", t.text);
         if control.has_focus() {
             focus_ring(ui, rect);
-        }
-        if control.hovered() {
-            ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
         }
     }
     debug_assert!(
@@ -504,7 +500,7 @@ pub(crate) fn return_to_pending_wheel_side(app: &mut BikeCraftApp) -> bool {
 
 const NOTE_MARGIN: i8 = 8;
 
-fn framed(ui: &mut Ui, margin: egui::Margin, add: impl FnOnce(&mut Ui)) {
+fn framed(ui: &mut Ui, margin: egui::Margin, add: &mut dyn FnMut(&mut Ui)) {
     let t = theme::tokens(ui.ctx());
     egui::Frame::new()
         .fill(t.drawing.bg)
@@ -513,7 +509,7 @@ fn framed(ui: &mut Ui, margin: egui::Margin, add: impl FnOnce(&mut Ui)) {
         .inner_margin(margin)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.vertical_centered(add);
+            ui.vertical_centered(|ui| add(ui));
         });
 }
 
@@ -548,20 +544,24 @@ fn retry(ui: &mut Ui, lang: Lang) -> egui::Response {
 /// [`note`], framed where the drawing will be.
 pub(crate) fn waiting(ui: &mut Ui, lang: Lang, status: Status, offer: bool) -> Option<egui::Response> {
     let mut retry = None;
-    framed(ui, egui::Margin::same(NOTE_MARGIN), |ui| retry = note(ui, lang, status, offer));
+    framed(ui, egui::Margin::same(NOTE_MARGIN), &mut |ui| retry = note(ui, lang, status, offer));
     retry
 }
 
 /// The strip's button: full width, bordered, with a chevron that points down while it is
 /// open, and its state for a screen reader.
 pub(crate) fn toggle(ui: &mut Ui, label: &str, open: bool) -> egui::Response {
-    toggle_as(ui, ui.next_auto_id(), label, open)
+    toggle_as(ui, None, label, open)
 }
 
-pub(super) fn toggle_as(ui: &mut Ui, id: Id, label: &str, open: bool) -> egui::Response {
+/// [`toggle`], under `id` where one is given.
+pub(super) fn toggle_as(ui: &mut Ui, id: Option<Id>, label: &str, open: bool) -> egui::Response {
     let t = theme::tokens(ui.ctx());
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), TOGGLE_HEIGHT), Sense::hover());
-    let resp = ui.interact(rect, id, Sense::click());
+    let sense = if id.is_some() { Sense::hover() } else { Sense::click() };
+    let (rect, mut resp) = ui.allocate_exact_size(vec2(ui.available_width(), TOGGLE_HEIGHT), sense);
+    if let Some(id) = id {
+        resp = ui.interact(rect, id, Sense::click());
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
     ui.ctx().accesskit_node_builder(resp.id, |n| n.set_expanded(open));
     let fill = if resp.hovered() { t.hover } else { t.field };
@@ -1163,7 +1163,7 @@ mod tests {
             ui.set_width(180.0);
             let (rect, _) = ui.allocate_exact_size(vec2(180.0, 64.0), Sense::hover());
             out.set(rect);
-            note_box(ui, rect, egui::Margin::symmetric(NOTE_MARGIN, 0), |ui| {
+            note_box(ui, rect, egui::Margin::symmetric(NOTE_MARGIN, 0), &mut |ui| {
                 ui.label("overlong ".repeat(200));
             });
         });
