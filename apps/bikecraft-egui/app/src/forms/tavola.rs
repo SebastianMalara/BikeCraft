@@ -3,7 +3,7 @@
 //! Deferred to the shared late module on the web (dt3-slim3); the door is
 //! [`super::tavola_door`].
 
-use super::{Behaviour, Ctx, Field, Form, Kind, Outcome, TreeGroup, TreeRow, Unit};
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, TreeGroup, TreeRow, Unit};
 use crate::app::BikeCraftApp;
 use crate::sheet::{self, Options, View, MAX_PAGES, VIEWS};
 
@@ -12,6 +12,41 @@ pub(crate) fn canvas_command(c: &Ctx) -> Form {
     // The canvas consumes the command as soon as it is active. The window flag
     // keeps the transient command from reserving space during the first Fit.
     Form { window: true, notes: vec![c.t("sheet.help")], ..Form::default() }
+}
+
+#[inline(never)]
+pub(crate) fn no_apply(_: &Draft) -> Outcome {
+    Ok(None)
+}
+
+#[inline(never)]
+pub(crate) fn apply_settings(d: &Draft) -> Outcome {
+    let mut options = Options::for_app(d.app);
+    for (field, value) in &d.edits {
+        let text = || value.as_str().unwrap_or_default().to_owned();
+        match field.key.as_str() {
+            "paper" => options.paper = text(),
+            "orientation" => options.orientation = text(),
+            "units" => options.units = text(),
+            "title" => options.title = text(),
+            "subtitle" => options.subtitle = text(),
+            "language" => options.language = text(),
+            "font" => options.font = text(),
+            "grid" => options.grid = value.as_bool().unwrap_or(false),
+            "scale" => {
+                options.scale = if value.is_null() {
+                    None
+                } else {
+                    let scale = value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=200.0).contains(n));
+                    Some(scale.ok_or_else(|| d.field_error("scale", d.app.lang().t("sheet.invalidScale").into()))? as u16)
+                };
+            }
+            _ => {}
+        }
+    }
+    sheet::apply_options(d.app, options)?;
+    d.app.doc().sheet.refresh_draft.set(true);
+    Ok(None)
 }
 
 fn choices(c: &Ctx, values: &[(&str, &str)]) -> Vec<(String, String)> {

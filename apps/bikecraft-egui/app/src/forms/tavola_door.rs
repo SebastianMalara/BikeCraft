@@ -1,17 +1,15 @@
 //! Guard the Disegno sheet panels (paper, title block, multi-sheet, view
 //! commands) until the shared deferred web module is ready. The panels' build,
-//! action and tree functions live in [`super::lazy_tavola`]; this door waits for
-//! [`deferred::module_status`], shows the loading text and recovers with Try
-//! again after a failed download, as the workshop panels do. The apply
-//! functions stay here: they only touch the sheet options, which are startup
-//! state. Natively everything is linked and the door is always ready.
+//! apply, action and tree functions live in [`super::lazy_tavola`]; this door
+//! waits for [`deferred::module_status`], shows the loading text and recovers
+//! with Try again after a failed download, as the workshop panels do. Natively
+//! everything is linked and the door is always ready.
 
 use super::{
     componenti::deferred::{self, Status},
     lazy_tavola, no_action, no_instant, Ctx, Draft, Form, Outcome, Panel, TreeGroup,
 };
 use crate::app::BikeCraftApp;
-use crate::sheet::{self, Options};
 
 pub(crate) const PANELS: &[Panel] = &[
     Panel { cmd: "paper", frame_lock: false, build: paper, apply: apply_settings, instant: no_instant, action: no_action },
@@ -28,37 +26,22 @@ const fn command(cmd: &'static str) -> Panel {
     Panel { cmd, frame_lock: false, build: canvas_command, apply: no_apply, instant: no_instant, action: no_action }
 }
 
-fn no_apply(_: &Draft) -> Outcome {
-    Ok(None)
+#[inline(never)]
+fn no_apply(d: &Draft) -> Outcome {
+    if deferred::module_here() {
+        lazy_tavola::no_apply(d)
+    } else {
+        Ok(None)
+    }
 }
 
+#[inline(never)]
 fn apply_settings(d: &Draft) -> Outcome {
-    let mut options = Options::for_app(d.app);
-    for (field, value) in &d.edits {
-        let text = || value.as_str().unwrap_or_default().to_owned();
-        match field.key.as_str() {
-            "paper" => options.paper = text(),
-            "orientation" => options.orientation = text(),
-            "units" => options.units = text(),
-            "title" => options.title = text(),
-            "subtitle" => options.subtitle = text(),
-            "language" => options.language = text(),
-            "font" => options.font = text(),
-            "grid" => options.grid = value.as_bool().unwrap_or(false),
-            "scale" => {
-                options.scale = if value.is_null() {
-                    None
-                } else {
-                    let scale = value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=200.0).contains(n));
-                    Some(scale.ok_or_else(|| d.field_error("scale", d.app.lang().t("sheet.invalidScale").into()))? as u16)
-                };
-            }
-            _ => {}
-        }
+    if deferred::module_here() {
+        lazy_tavola::apply_settings(d)
+    } else {
+        Ok(None)
     }
-    sheet::apply_options(d.app, options)?;
-    d.app.doc().sheet.refresh_draft.set(true);
-    Ok(None)
 }
 
 fn waiting(c: &Ctx, status: Status) -> Form {
