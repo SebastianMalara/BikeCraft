@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use bikecraft_ui_kit::theme::{self, size};
 use egui::{pos2, vec2, Id, Pos2, Rect, Sense, Ui};
 
-use super::diagram::{CHIP_ROW, CHIPS_BELOW, MIN_LETTERS, MIN_NARROW, Shown, Slot, Spec};
+use super::diagram::{CHIP_ROW, CHIP_STEP, CHIPS_BELOW, Layout, MIN_LETTERS, MIN_NARROW, Shown, Slot, Spec};
 use crate::form_ui::{badge_with, form_svg};
 use crate::i18n::Lang;
 
@@ -693,6 +693,9 @@ fn caption(lang: Lang, spec: &Spec, slot: Option<&Slot>) -> Cow<'static, str> {
             None => Cow::Borrowed(base),
         };
     }
+    if spec.id == "primary" {
+        return Cow::Owned(super::diagram::primary_caption(lang, spec, slot));
+    }
     let datum = slot.map_or_else(
         || lang.t("letter_hint"),
         |slot| {
@@ -727,13 +730,6 @@ fn caption_height(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot]) -> f32 {
     let (font, width, dim) = (theme::font(size::FONT_SMALL), ui.available_width(), theme::tokens(ui.ctx()).text_dim);
     let height = |s: &str| ui.painter().layout(s.to_owned(), font.clone(), dim, width).size().y;
     slots.iter().map(|s| height(&caption(lang, spec, Some(s)))).fold(height(&caption(lang, spec, None)), f32::max)
-}
-
-/// What the caption and the chip row take under a drawing at the current width, spacing
-/// included.
-fn below(ui: &Ui, lang: Lang, spec: &Spec, slots: &[Slot], chips: bool, columns: usize) -> f32 {
-    let sp = ui.spacing().item_spacing.y;
-    caption_height(ui, lang, spec, slots) + sp + 4.0 + if chips { CHIP_ROW * slots.len().div_ceil(columns) as f32 + sp } else { 0.0 }
 }
 
 /// One letter per slot at `place`'s spot (inside its bounds): the slot whose letter the
@@ -774,7 +770,7 @@ fn letters(
 
 /// How many 24 pt letter targets fit, with their spacing.
 fn chips_per_row(ui: &Ui) -> usize {
-    ((ui.available_width() / 30.0) as usize).max(1)
+    ((ui.available_width() / CHIP_STEP) as usize).max(1)
 }
 
 /// Letter targets under the drawing, wrapping when the form has more than one row can hold.
@@ -790,7 +786,7 @@ fn chip_row(
     let height = CHIP_ROW * slots.len().div_ceil(columns) as f32;
     let row = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover()).0;
     letters(ui, state, slots, lit, false, disabled_as_label, tab, |i| {
-        Some((row, row.min + vec2(14.0 + (i % columns) as f32 * 30.0, (0.5 + (i / columns) as f32) * CHIP_ROW)))
+        Some((row, row.min + vec2(14.0 + (i % columns) as f32 * CHIP_STEP, (0.5 + (i / columns) as f32) * CHIP_ROW)))
     })
 }
 
@@ -856,9 +852,13 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
     let chips = !on_drawing && (spec.badges_below || driving || spec.chips || width < CHIPS_BELOW || posture)
         || frame && !id.starts_with("special_") && (id == "frame_vents" || width < 300.0 || slots.len() > 8)
         || matches!(id, "motor" | "motor-outer" | "motor-rack" | "motor-none") && badges_overlap(ui, lang, id, width, spec, slots);
-    let floor = spec.min_height.unwrap_or(if chips { MIN_NARROW } else { MIN_LETTERS });
-    let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
-    let below = below(ui, lang, spec, slots, chips, columns);
+    let layout = if id == "primary" {
+        super::diagram::primary_layout(ui, lang, spec, slots)
+    } else {
+        let columns = if id == "tube_sections" { chips_per_row(ui).min(6) } else { chips_per_row(ui) };
+        Layout::new(ui, spec, slots.len(), caption_height(ui, lang, spec, slots), chips, columns)
+    };
+    let Layout { chips, columns, below, .. } = layout;
     let state = if driving || beam || matches!(id, "stay_bend" | "stay_bend-seat") {
         ui.make_persistent_id(("diagram", id))
     } else {
@@ -881,7 +881,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         })
     });
     let mut toggled = None;
-    if spec.room < below + floor {
+    if layout.strip {
         // Too little room for the drawing next to all the fields (a short window): a strip
         // with a toggle, so the fields are not pushed out of view, and the letters as chips
         // under it. Opened, the drawing keeps its size and the body scrolls.
@@ -913,7 +913,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
             return Shown { lit: None, clicked, caption: Id::NULL, focused_caption, toggled, stand_in: true };
         }
     }
-    let mut height = (spec.room - below).max(floor).min(spec.height).min(width * spec.aspect);
+    let mut height = layout.picture;
     if let Some(column) = column_height(ui, below) {
         height = height.min(column);
     }
@@ -1039,7 +1039,7 @@ pub(crate) fn show(ui: &mut Ui, options: &usvg::Options<'_>, lang: Lang, spec: &
         })
     };
     let dim = theme::tokens(ui.ctx()).text;
-    let (rect, _) = ui.allocate_exact_size(vec2(width, caption_height(ui, lang, spec, slots)), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(width, layout.caption), Sense::hover());
     let datum = caption(lang, spec, lit.map(|i| &slots[i]));
     let caption_id = ui
         .new_child(egui::UiBuilder::new().max_rect(rect))

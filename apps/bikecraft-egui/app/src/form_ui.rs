@@ -1407,22 +1407,18 @@ fn primary_form(app: &mut BikeCraftApp, ui: &mut Ui, wide: bool, body_h: f32) {
         open: app.settings.flags.get(open_key).copied().unwrap_or_default(),
         state: "",
     };
-    // The drawing arrives late: its place is held from the first frame, so no field moves.
-    let held = (!column).then(|| diagram::hold(ui, lang, &spec, &slots));
+    // In its own column the drawing moves no field; above them it holds its place while loading.
+    let show = if column { diagram::show } else { diagram::show_primary };
     let drawn = ui.cursor().top();
     let mut shown = None;
-    widgets::beside_fields(ui, &mut |ui| shown = Some(diagram::show(ui, app.engine.svg_options(), lang, &spec, &slots)));
+    widgets::beside_fields(ui, &mut |ui| shown = Some(show(ui, app.engine.svg_options(), lang, &spec, &slots)));
     let Some(shown) = shown else { return };
     if let Some(open) = shown.toggled {
         app.settings.flags.insert(open_key.to_owned(), open);
     }
-    if let Some((height, _)) = held {
-        ui.add_space((height - (ui.cursor().top() - drawn)).max(0.0));
-    }
     let took = ui.cursor().top() - drawn;
     // A closed strip: the panel stays as tall as with the drawing, loaded or not.
-    let stand_in = held.map_or(shown.stand_in, |(_, strip)| strip);
-    let extra = if stand_in { (DIAGRAM_HEIGHT + CAPTION_SPACE - took).max(0.0) } else { 0.0 };
+    let extra = if shown.stand_in { (DIAGRAM_HEIGHT + CAPTION_SPACE - took).max(0.0) } else { 0.0 };
     ui.data_mut(|d| d.insert_temp(Id::NULL.with("panel-extra"), extra));
     // A letter's click asks for its field. The request lasts until that row is in view (a row
     // scrolled out cannot take focus yet), and ends when another field took the focus meanwhile.
@@ -3703,7 +3699,7 @@ pub(crate) fn form_svg(ui: &mut Ui, options: &usvg::Options<'_>, title: &str, sv
     if !title.is_empty() {
         ui.label(egui::RichText::new(title).size(size::FONT_SMALL).color(t.text_dim));
     }
-    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height.max(24.0)), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), height.max(diagram::PICTURE_MIN)), Sense::hover());
     let p = ui.painter();
     p.rect(rect, CornerRadius::same(size::RADIUS_MD), t.drawing.bg, Stroke::new(1.0, t.border), StrokeKind::Inside);
     let inner = rect.shrink(4.0);
