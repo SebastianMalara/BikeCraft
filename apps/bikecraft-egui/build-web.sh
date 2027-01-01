@@ -149,6 +149,10 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
     echo "build-web.sh: guarded ispezione build is missing from the deferred module (called past forms::ispezione_door, or inlined into a startup caller?)" >&2
     exit 1
   fi
+  if ! grep -q 'lazy_tavola::paper' "$out/parts.txt"; then
+    echo "build-web.sh: guarded tavola paper is missing from the deferred module (called past forms::tavola_door, or inlined into a startup caller?)" >&2
+    exit 1
+  fi
   for entry in build action control legend; do
     if ! grep -q "::my_parts_slider::${entry}$" "$out/parts.txt"; then
       echo "build-web.sh: slider $entry missing from the deferred module (inlined into startup?)" >&2
