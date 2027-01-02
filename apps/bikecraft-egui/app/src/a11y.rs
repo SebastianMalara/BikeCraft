@@ -53,10 +53,8 @@ pub(crate) struct Announcements {
     milestone: Option<usize>,
     /// Since when a general refusal has been waiting for its rule's own sentence.
     held: Option<f64>,
-    /// Each waiting panel's state and the line it last said, so the line can
-    /// leave the region when the panel does.
-    deferred: Vec<(Id, bool, String)>,
-    deferred_seen: Vec<(Id, bool)>,
+    deferred: Vec<(Id, bool)>,
+    deferred_seen: Vec<Id>,
     pub toast: bool,
 }
 
@@ -80,11 +78,12 @@ impl Announcements {
 
     /// Announce only when a visible deferred view changes state.
     pub fn deferred(&mut self, id: Id, failed: bool, message: &str) -> bool {
-        self.deferred_seen.push((id, failed));
-        if self.deferred.iter().rev().find(|e| e.0 == id).is_some_and(|e| e.1 == failed) {
+        self.deferred_seen.push(id);
+        if self.deferred.contains(&(id, failed)) {
             return false;
         }
-        self.deferred.push((id, failed, message.to_owned()));
+        self.deferred.retain(|entry| entry.0 != id);
+        self.deferred.push((id, failed));
         if failed {
             self.alert(message);
         } else {
@@ -117,22 +116,7 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
     let lang = app.lang();
     let mut live = std::mem::take(&mut app.announcements);
     let panel = app.panel();
-    // A wait line belongs to the panel that said it: drop the panels that
-    // rendered no wait line this frame and take their lines back out of the
-    // regions, unless another message has since replaced them. Clearing writes
-    // nothing, so it is not announced.
-    let mut i = 0;
-    while i < live.deferred.len() {
-        if live.deferred_seen.contains(&(live.deferred[i].0, live.deferred[i].1)) {
-            i += 1;
-            continue;
-        }
-        let e = live.deferred.remove(i);
-        let region = if e.1 { &mut live.alert } else { &mut live.status };
-        if region.trim_end_matches('\u{200b}') == e.2.as_str() {
-            region.clear();
-        }
-    }
+    live.deferred.retain(|entry| live.deferred_seen.contains(&entry.0));
     live.deferred_seen.clear();
     let (error, status) = if let Some(w) = &app.templates {
         (w.error.as_ref().or(w.save_error.as_ref()), Some(&w.status))
@@ -233,7 +217,6 @@ pub fn update(app: &mut BikeCraftApp, ctx: &Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::settings::Settings;
 
     #[test]
     fn deferred_status_announces_transitions_once_and_retries() {
@@ -248,103 +231,5 @@ mod tests {
         assert!(live.deferred(id, false, "Loading"));
         assert!(live.deferred(id, true, "Failed"));
         assert_ne!(live.alert, "Failed");
-    }
-
-    /// A frame: what the panel rendered, then the frame's own update.
-    fn frame(app: &mut BikeCraftApp, id: Id, failed: bool, message: &str) {
-        app.announcements.deferred(id, failed, message);
-        update(app, &egui::Context::default());
-    }
-
-    fn app() -> BikeCraftApp {
-        BikeCraftApp::new(&egui::Context::default(), Settings::default(), false)
-    }
-
-    #[test]
-    fn a_ready_panel_takes_its_wait_line_out_of_the_region() {
-        let mut app = app();
-        let id = Id::unique("deferred-test");
-        frame(&mut app, id, false, "Loading");
-        assert_eq!(app.announcements.status, "Loading");
-        // The panel is ready: it renders no wait line, and the frame ends.
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.status, "", "the region keeps a status that is no longer true");
-    }
-
-    #[test]
-    fn a_closed_panel_takes_its_wait_line_out_of_the_region() {
-        let mut app = app();
-        let id = Id::unique("deferred-test");
-        frame(&mut app, id, false, "Loading");
-        // The panel closes while still loading: no wait line is rendered.
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.status, "", "the region keeps a status that is no longer true");
-    }
-
-    #[test]
-    fn a_failed_panel_replaces_its_loading_line_and_keeps_the_failure_while_shown() {
-        let mut app = app();
-        let id = Id::unique("deferred-test");
-        frame(&mut app, id, false, "Loading");
-        frame(&mut app, id, true, "Failed");
-        assert_eq!(app.announcements.status, "", "the loading line stays after the failure");
-        assert_eq!(app.announcements.alert, "Failed");
-        // Still failed: the alert stays while the panel shows it.
-        frame(&mut app, id, true, "Failed");
-        assert_eq!(app.announcements.alert, "Failed");
-        // The panel closes: the failure leaves too.
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.alert, "", "the region keeps a failure that is no longer on screen");
-    }
-
-    #[test]
-    fn a_retried_panel_says_loading_again_and_drops_the_failure() {
-        let mut app = app();
-        let id = Id::unique("deferred-test");
-        frame(&mut app, id, true, "Failed");
-        frame(&mut app, id, false, "Loading");
-        assert_eq!(app.announcements.alert, "", "the failure stays after the retry");
-        assert_eq!(app.announcements.status, "Loading");
-    }
-
-    #[test]
-    fn a_reworded_wait_line_still_leaves_when_the_panel_does() {
-        let mut app = app();
-        let id = Id::unique("deferred-test");
-        frame(&mut app, id, false, "Loading");
-        // A language change: the same state in new words.
-        app.announcements.deferred(id, false, "Caricamento");
-        update(&mut app, &egui::Context::default());
-        // The panel still owns its line: closing clears the region.
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.status, "");
-    }
-
-    #[test]
-    fn an_unrelated_message_is_not_discarded_when_the_panel_leaves() {
-        let mut app = app();
-        let id = Id::unique("deferred-test");
-        frame(&mut app, id, false, "Loading");
-        // A toast says its own word while the panel still waits.
-        app.announcements.status("Saved");
-        frame(&mut app, id, false, "Loading");
-        assert_eq!(app.announcements.status, "Saved", "the panel overwrote the toast's word");
-        // The panel closes: the toast's word stays, it belongs to no panel.
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.status, "Saved");
-    }
-
-    #[test]
-    fn two_panels_one_after_the_other_each_take_their_own_line() {
-        let mut app = app();
-        let a = Id::unique("deferred-a");
-        let b = Id::unique("deferred-b");
-        frame(&mut app, a, false, "Loading A");
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.status, "", "the first panel's line stays");
-        frame(&mut app, b, false, "Loading B");
-        assert_eq!(app.announcements.status, "Loading B");
-        update(&mut app, &egui::Context::default());
-        assert_eq!(app.announcements.status, "", "the second panel's line stays");
     }
 }

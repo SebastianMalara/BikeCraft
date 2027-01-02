@@ -19,6 +19,8 @@ const status = region("status", "polite");
 const alert = region("alert", "assertive");
 const nodes = new Map();
 const elements = new Map();
+// Ms a spoken line stays in its region; what is true stands in the mirrored tree (react-aria: 7 s).
+const said = new Map(), timers = new Map(), EXPIRY = 10000;
 const domId = id => "studio-" + id;
 
 function attr(el, key, value) {
@@ -28,24 +30,6 @@ function attr(el, key, value) {
 
 function text(el, value) {
   if (el.textContent !== value) el.textContent = value;
-}
-
-// The line each node last wrote into a region, so a node that leaves the tree
-// or stops being a live region takes its line back out; a line another node
-// has since written is left alone. Clearing says nothing new.
-const written = new Map();
-
-function write(el, n) {
-  const label = n.label || "";
-  const previous = written.get(n.id);
-  if (previous && previous.el !== el) retract(n.id, previous);
-  text(el, label);
-  written.set(n.id, { el, label });
-}
-
-function retract(id, w) {
-  if (w.el.textContent === w.label) text(w.el, "");
-  written.delete(id);
 }
 
 export function connect(action) {
@@ -139,9 +123,16 @@ export function update(delta) {
   if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   for (const n of changes) {
     nodes.set(n.id, n);
-    if (n.role === "status") write(status, n);
-    if (n.role === "alert") write(alert, n);
-    if (n.role !== "status" && n.role !== "alert" && written.has(n.id)) retract(n.id, written.get(n.id));
+    if (n.role !== "status" && n.role !== "alert") continue;
+    const el = n.role === "status" ? status : alert, label = n.label || "";
+    // A node speaks only when its label changed: a node resent after scrolling or
+    // resizing keeps its label and stays silent once the region has emptied.
+    if (label === said.get(n.id)) continue;
+    said.set(n.id, label);
+    if (!label) continue;
+    text(el, label);
+    clearTimeout(timers.get(el));
+    timers.set(el, setTimeout(() => text(el, ""), EXPIRY));
   }
 
   // egui sends a complete root with child lists. Keep background data for
@@ -157,12 +148,7 @@ export function update(delta) {
     n.children.forEach(visit);
   }
   visit(root);
-  for (const id of nodes.keys()) {
-    if (alive.has(id)) continue;
-    nodes.delete(id);
-    const w = written.get(id);
-    if (w) retract(id, w);
-  }
+  for (const id of nodes.keys()) if (!alive.has(id)) { nodes.delete(id); said.delete(id); }
 
   const shown = new Set();
   const bounds = canvas.getBoundingClientRect();
