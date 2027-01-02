@@ -230,11 +230,15 @@ mod tests {
         assert!(render_svg("<svg", &options(), 10, 10, theme::PAPER).is_err());
     }
 
-    /// No drawing text may lose its font. The app's table holds one face, and usvg
-    /// drops a text whose family it cannot answer (it tries the named families,
-    /// then the generic ones, then serif last) without a word. Probe the families
-    /// the drawings name, every family the sample side view names, and one name no
-    /// table could hold.
+    /// No drawing text may lose its font through the app's table. Coverage: the
+    /// family names the drawings write as attributes (probed directly, plus one
+    /// name no table could hold), every family the sample side view names, and
+    /// two real labels parsed with their original markup — the top view's BB
+    /// label and one cable schedule row — which must yield nonempty outlines.
+    /// Not covered: CSS style attributes, tspan mixes, font weights, and the
+    /// DOM-built export SVGs. usvg drops a text whose family the table cannot
+    /// answer (it tries the named families, then the generic ones, then serif
+    /// last) without a word.
     #[test]
     fn no_drawing_text_loses_its_font() {
         let engine = crate::engine::Engine::new().unwrap();
@@ -272,6 +276,63 @@ mod tests {
                 assert!(keeps_text(family), "side view family {family:?} drops its text");
             }
         }
+
+        // One real label with its original markup must yield nonempty outlines:
+        // the element as the drawing wrote it, plus the font-family it inherits.
+        fn outlines_nonempty(source: &str, node: usvg::roxmltree::Node, options: &usvg::Options) -> bool {
+            let inherited = node.ancestors().find_map(|a| a.attribute("font-family")).unwrap_or("DejaVu Sans");
+            let markup = &source[node.range()];
+            let mini = format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g font-family="{inherited}">{markup}</g></svg>"#
+            );
+            let Ok(tree) = usvg::Tree::from_str(&mini, options) else { return false };
+            fn has_ink(group: &usvg::Group) -> bool {
+                group.children().iter().any(|node| match node {
+                    usvg::Node::Path(p) => !p.data().verbs().is_empty(),
+                    usvg::Node::Group(g) => has_ink(g),
+                    usvg::Node::Text(t) => has_ink(t.flattened()),
+                    _ => false,
+                })
+            }
+            has_ink(tree.root())
+        }
+        fn text_of(node: &usvg::roxmltree::Node) -> String {
+            node.descendants().filter(|c| c.is_text()).filter_map(|c| c.text()).collect()
+        }
+
+        // The top view's BB label.
+        let top = bikecraft_presentation::preview_in_language(&doc, "top", engine.resources(), Some(&serde_json::json!("en")), None).unwrap();
+        let top_svg = top["svg"].as_str().unwrap();
+        let top_xml = usvg::roxmltree::Document::parse(top_svg).unwrap();
+        let bb = top_xml
+            .descendants()
+            .find(|n| n.has_tag_name("text") && text_of(n).trim_start().starts_with("BB "))
+            .expect("top view BB label");
+        assert!(outlines_nonempty(top_svg, bb, options), "top view BB label gives no outlines: {:?}", text_of(&bb));
+
+        // One cable schedule row: a document with cables, first cell of the schedule.
+        let mut cables = bikecraft_core::assembly::promote_document(&doc).unwrap();
+        cables["cables"] = serde_json::json!({"guides":[
+            {"id":"g1","tube":"down_tube","kind":"port","length_mm":9,"width_mm":6,"channels":1,
+             "stand_off_mm":0,"fitting":"grommet",
+             "placement":{"reference":"start","offset_mm":200.,"around":"angle","angle_deg":-90.}},
+            {"id":"g2","tube":"top_tube","kind":"guide","length_mm":12,"width_mm":5,"channels":1,
+             "stand_off_mm":1,"fitting":"cable",
+             "placement":{"reference":"start","offset_mm":120.,"around":"angle","angle_deg":0.}}
+        ],"routes":[{"id":"r1","purpose":"other","diameter_mm":4.,"bend_radius_mm":25.,
+            "routing":"external","waypoints":[[440.,80.,570.],[480.,57.,505.],{"guide":"g2"}]}]});
+        let drawn = bikecraft_presentation::preview_in_language(&cables, "side", engine.resources(), Some(&serde_json::json!("en")), None).unwrap();
+        let drawn_svg = drawn["svg"].as_str().unwrap();
+        let drawn_xml = usvg::roxmltree::Document::parse(drawn_svg).unwrap();
+        let schedule = drawn_xml
+            .descendants()
+            .find(|n| n.attribute("data-cable-schedule") == Some("true"))
+            .expect("cable schedule group");
+        let row = schedule
+            .descendants()
+            .find(|n| n.has_tag_name("text") && !text_of(n).trim().is_empty())
+            .expect("cable schedule row");
+        assert!(outlines_nonempty(drawn_svg, row, options), "cable schedule row gives no outlines: {:?}", text_of(&row));
     }
 
     #[test]
