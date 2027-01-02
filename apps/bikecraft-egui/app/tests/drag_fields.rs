@@ -1520,3 +1520,108 @@ fn round_2_caliper_and_cable_routing_edges() {
         assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", key))), "cold {id}");
     }
 }
+
+#[test]
+fn round_3_stale_cable_selector_after_remove_and_undo() {
+    let engine = Engine::new().expect("engine");
+    let two_guides = engine
+        .operation(
+            "assembly.cables",
+            json!({
+                "document": example("gravel-seating"),
+                "changes": {
+                    "guides": [
+                        {"id": "g0", "tube": "down_tube", "reference": "start", "distance_mm": 90.0},
+                        {"id": "g1", "tube": "down_tube", "reference": "start", "distance_mm": 190.0}
+                    ],
+                    "routes": []
+                }
+            }),
+        )
+        .expect("two guides");
+
+    let mut h = harness(vec2(1440.0, 900.0));
+    h.step();
+
+    // 1. Explicit g0 removed with g1 left: clean tap on g1, dirty draft on g1, and Apply + new dirty draft on g1.
+    load_doc(&mut h, two_guides.clone(), "stale-after-remove", false);
+    app(&mut h).open_command("routing");
+    app(&mut h).form_select("item", "g:g0".into());
+    settle(&mut h);
+    app(&mut h).form_action("remove_item");
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().sel.get("item").map(String::as_str), Some("g:g0"), "precondition: stale sel g:g0");
+    let d_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "g.distance_mm").expect("g.distance_mm");
+    // 1a. Dirty draft right after remove_item (stale sel g:g0, displayed g:g1).
+    app(&mut h).panel_mut().unwrap().draft[d_idx] = "205".into();
+    let g1_pos = handle_at(&h, "component/guide:g1/distance_mm");
+    click(&mut h, g1_pos);
+    assert_eq!(app(&mut h).pending_cmd, None, "remove-dirty: must not prompt on displayed g1");
+    assert_eq!(app(&mut h).panel().unwrap().draft[d_idx], "205", "remove-dirty: must keep g1 draft");
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "g.distance_mm"))), "remove-dirty: focus");
+
+    // 1b. After Apply on g1 + new dirty draft on g1 (stale sel still g:g0).
+    assert!(app(&mut h).apply_panel(), "apply g1: {:?}", app(&mut h).panel().unwrap().error);
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"][0]["distance_mm"], 205.0);
+    let d_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "g.distance_mm").expect("g.distance_mm");
+    app(&mut h).panel_mut().unwrap().draft[d_idx] = "215".into();
+    let g1_pos = handle_at(&h, "component/guide:g1/distance_mm");
+    click(&mut h, g1_pos);
+    assert_eq!(app(&mut h).pending_cmd, None, "apply-dirty: must not prompt on displayed g1");
+    assert_eq!(app(&mut h).panel().unwrap().draft[d_idx], "215", "apply-dirty: must keep g1 draft");
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "g.distance_mm"))), "apply-dirty: focus");
+
+    // 2. After undo of an added guide (stale sel points to undone guida-1, displayed g:g0).
+    load_doc(&mut h, two_guides, "stale-after-undo-add", false);
+    app(&mut h).open_command("routing");
+    settle(&mut h);
+    app(&mut h).form_action("add_guide");
+    settle(&mut h);
+    assert!(app(&mut h).apply_panel(), "commit add_guide: {:?}", app(&mut h).panel().unwrap().error);
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().sel.get("item").map(String::as_str), Some("g:guida-1"), "precondition: sel g:guida-1");
+    let ctx = h.ctx.clone();
+    app(&mut h).run_command("undo", &ctx);
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().history.current(), 0, "precondition: undo reverted add_guide");
+    assert_eq!(app(&mut h).panel().unwrap().sel.get("item").map(String::as_str), Some("g:guida-1"), "precondition: stale sel after undo");
+    let d_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "g.distance_mm").expect("g.distance_mm");
+    app(&mut h).panel_mut().unwrap().draft[d_idx] = "99".into();
+    let g0_pos = handle_at(&h, "component/guide:g0/distance_mm");
+    click(&mut h, g0_pos);
+    assert_eq!(app(&mut h).pending_cmd, None, "undo-add: must not prompt on displayed g0");
+    assert_eq!(app(&mut h).panel().unwrap().draft[d_idx], "99", "undo-add: must keep g0 draft");
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "g.distance_mm"))), "undo-add: focus");
+
+    // 3. Other panels unchanged: brakes side, wheels side, headset spacer, and tube panel switch prompt.
+    let fixture_doc = |name: &str| fixtures(&engine).into_iter().find(|f| f.name == name).expect(name).doc;
+    for (fixture, cmd, handle, key, dirty) in [
+        ("bridge-caliper", "brakes", "component/brake:front/rotor_diameter_mm", "rotor_diameter_mm", "180"),
+        ("mounted", "wheels", "component/wheel.front/rim_bsd_mm", "rim_bsd_mm", "584"),
+        ("mounted", "headset", "component/stem/spacer_stack_mm", "spacer_stack_mm", "30"),
+    ] {
+        load_doc(&mut h, fixture_doc(fixture), fixture, false);
+        app(&mut h).open_command(cmd);
+        app(&mut h).doc_mut().views = [None; 2];
+        settle(&mut h);
+        let idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == key).expect(key);
+        app(&mut h).panel_mut().unwrap().draft[idx] = dirty.into();
+        let pos = handle_at(&h, handle);
+        click(&mut h, pos);
+        assert_eq!(app(&mut h).pending_cmd, None, "{cmd}: same panel must not prompt");
+        assert_eq!(app(&mut h).panel().unwrap().draft[idx], dirty, "{cmd}: must keep dirty draft");
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", key))), "{cmd}: focus");
+    }
+    load_doc(&mut h, fixture_doc("mounted"), "tube-switch-prompt", false);
+    app(&mut h).open_command("profile");
+    app(&mut h).form_select("member", "top_tube".into());
+    app(&mut h).doc_mut().views = [None; 2];
+    settle(&mut h);
+    let idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "roll_deg").expect("roll_deg");
+    app(&mut h).panel_mut().unwrap().draft[idx] = "15".into();
+    assert!(app(&mut h).panel_holds(), "precondition: dirty profile holds");
+    let pos = handle_at(&h, "component/stem/spacer_stack_mm");
+    click(&mut h, pos);
+    assert_eq!(app(&mut h).pending_cmd, Some("headset"), "dirty profile -> stem spacer must prompt");
+}
