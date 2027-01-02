@@ -137,19 +137,19 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # call comes from a guarded door or another moved function.
   sh tools/parts-doors-test.sh
   awk -f tools/parts-doors.awk "$graph" >> "$out/parts.txt"
-  if ! grep -q lazy_compare "$out/parts.txt" || ! grep -q 'lazy_drive::window' "$out/parts.txt"; then
+  if ! grep -q 'lazy_compare::' "$out/parts.txt" || ! grep -q 'lazy_drive::window$' "$out/parts.txt"; then
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
-  if ! grep -q 'lazy_member_mass::report' "$out/parts.txt"; then
+  if ! grep -q 'lazy_member_mass::report$' "$out/parts.txt"; then
     echo "build-web.sh: guarded member_mass report is missing from the deferred module" >&2
     exit 1
   fi
-  if ! grep -q 'lazy_ispezione::build' "$out/parts.txt"; then
+  if ! grep -q 'lazy_ispezione::build$' "$out/parts.txt"; then
     echo "build-web.sh: guarded ispezione build is missing from the deferred module (called past forms::ispezione_door, or inlined into a startup caller?)" >&2
     exit 1
   fi
-  if ! grep -q 'lazy_tavola::paper' "$out/parts.txt"; then
+  if ! grep -q 'lazy_tavola::paper$' "$out/parts.txt"; then
     echo "build-web.sh: guarded tavola paper is missing from the deferred module (called past forms::tavola_door, or inlined into a startup caller?)" >&2
     exit 1
   fi
