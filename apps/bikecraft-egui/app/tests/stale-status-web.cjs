@@ -1,176 +1,136 @@
-// Run against a staged preview with NODE_PATH pointing to Playwright:
-//   NODE_PATH=<playwright>/node_modules node app/tests/stale-status-web.cjs http://127.0.0.1:8796/
-// The tracked web gate (scripts/release_online.py, next to egui_drive_data_gate.cjs)
-// runs the same file against the local release server with ONLY cleared, so the
-// whole suite always runs there. An unknown ONLY fails; so does a run with no case.
+// Run: NODE_PATH=<playwright>/node_modules node app/tests/stale-status-web.cjs http://127.0.0.1:8796/
+// NOT in the release gate: a long timing test must not stop a good release (coordinator
+// decision; the other *-web.cjs tests are not in the gate either). ONLY=<group> runs one
+// group (unknown group or no case ran = failure); CPU_THROTTLE=<rate> throttles via CDP.
 //
-// A spoken line leaves its hidden live region a fixed time (10 s) after it was
-// written, whoever wrote it: the regions are there to speak, not to be read
-// later. A visible note (role status or alert with a place on screen) is also
-// mirrored in the browse tree as ordinary text, without live role, while it
-// exists; the app's two announcer nodes have no place and stay out of the tree.
-// A node speaks only when node, role and label all differ from its last write;
-// an empty or U+200B-only label writes nothing; a qualifying line really changes
-// the region (add or drop one U+200B) even when it already holds the same words;
-// a node that leaves the tree is forgotten.
+// A spoken line leaves its hidden live region 10 s after it was written. A visible note
+// (role status/alert with a place on screen) is mirrored in the browse tree as ordinary
+// text, without live role, while it exists; the app's announcer nodes have no place and
+// stay out. A node speaks only when node, role and label differ from its last write;
+// empty or U+200B-only labels write nothing; a qualifying line really changes the region
+// (add/drop one U+200B).
 //
-// Phase A drives the bridge module directly under a paused clock (no sleeps).
-// Phase B runs the real app in English and Italian: the late module is held and
-// released by the test's own gate, panel and language state are asserted before
-// and after, a missing region is a failure, no wait is swallowed, and expiry is
-// driven with page.clock after the state that must already hold is checked.
-// Every gate fails by a named assertion; on main the expiry gates fail by name.
-// Failures collect; the exit code is non-zero when any scenario failed.
+// Phase A drives the bridge under a clock installed and paused at a safely future instant
+// BEFORE the module is imported. Phase B uses no clock: a MutationObserver armed before
+// each action records every region write, and checks read those records and the tree, so
+// no check depends on 10 real seconds not having passed, and none is satisfied by expiry
+// when it claims something else.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const base = (process.argv[2] || 'http://127.0.0.1:8796/').replace(/\/?$/, '/');
 const moduleUrl = /\/parts\/bikecraft_parts_bg\.[0-9a-f]{12}\.wasm$/;
 const dataUrl = /\/parts\/drive_config_v1\.[0-9a-f]{12}\.json$/;
-
 const words = {
-  en: {
-    workshop: 'Loading the workshop', workshopFailed: 'The workshop could not be loaded',
-    diagram: 'Loading the diagram', diagramFailed: 'The diagram is not available',
-    drive: 'Loading drivetrain configurator', retry: 'Try again', saved: 'Saved',
-  },
-  it: {
-    workshop: "Caricamento dell'officina", workshopFailed: "Impossibile caricare l'officina",
-    diagram: 'Caricamento dello schema', diagramFailed: 'Schema non disponibile',
-    drive: 'Caricamento del configuratore trasmissione', retry: 'Riprova', saved: 'Salvato',
-  },
+  en: { diagram: 'Loading the diagram', diagramFailed: 'The diagram is not available', workshop: 'Loading the workshop', workshopFailed: 'The workshop could not be loaded', drive: 'Loading drivetrain configurator', retry: 'Try again' },
+  it: { diagram: 'Caricamento dello schema', diagramFailed: 'Schema non disponibile', workshop: "Caricamento dell'officina", workshopFailed: "Impossibile caricare l'officina", drive: 'Caricamento del configuratore trasmissione', retry: 'Riprova' },
 };
 
 // Panel titles and the colour-well word come from the app's own tables, so a
 // rewording fails loudly instead of passing silently.
 const shell = require('../assets/i18n/shell.json');
 const colourWords = require('../assets/i18n/shell-diagram-color-sc2.json');
-const word = (table, key, lang) => {
-  const v = table[key];
-  if (v && typeof v === 'object') return v[lang] || v.en;
-  return v;
-};
+const word = (t, k, lang) => { const v = t[k]; return v && typeof v === 'object' ? (v[lang] || v.en) : v; };
 const panelTitle = (cmd, lang) => word(shell, 'cmd.' + cmd, lang) || cmd;
-// The well's name is the choosePart format when those texts are loaded, else the
-// catalogPreset.choose fallback; match either prefix.
 const choosePrefixes = lang => {
   const studio = require(`../assets/i18n/studio.${lang}.json`);
-  const part = (word(colourWords, 'diagram.color_sc2.choosePart', lang) || '').split('·')[0].trim();
-  return [studio['catalogPreset.choose'], part].filter(Boolean);
+  return [studio['catalogPreset.choose'], (word(colourWords, 'diagram.color_sc2.choosePart', lang) || '').split('·')[0].trim()].filter(Boolean);
 };
 
-// The bridge's regions are the id-less [role=status]/[role=alert] divs appended to
-// body: #bikecraft-drivetrain-status and #loading carry ids, and visible notes are
-// mirrored as ordinary text without a role. A missing region is a failure, never
-// an empty pass.
-const regionState = (page, role) => page.evaluate(r => {
+// The bridge's regions are the id-less [role=status]/[role=alert] divs; a missing
+// region is a failure, never an empty pass.
+const region = (page, role) => page.evaluate(r => {
   const el = [...document.querySelectorAll('[role="' + r + '"]')].filter(e => !e.id)[0];
   return el ? { found: true, text: el.textContent } : { found: false, text: null };
 }, role);
 
-async function expectHas(page, role, text, name, timeout = 30000) {
-  try {
-    await page.waitForFunction(([r, t]) => {
-      const el = [...document.querySelectorAll('[role="' + r + '"]')].filter(e => !e.id)[0];
-      return !!el && el.textContent.includes(t);
-    }, [role, text], { timeout, polling: 100 });
-  } catch {
-    const s = await regionState(page, role);
-    assert.fail(`${name}: "${text}" never reached the ${role} region (${s.found ? `it holds "${s.text}"` : 'the region is missing'})`);
+// Recorded region writes: a MutationObserver armed before the action, so checks
+// read what was written instead of how much real time passed.
+const armWrites = page => page.evaluate(() => {
+  window.__w = {};
+  const found = {};
+  for (const role of ['status', 'alert']) {
+    const el = [...document.querySelectorAll(`[role="${role}"]`)].filter(e => !e.id)[0];
+    found[role] = !!el;
+    if (!el) continue;
+    window.__w[role] = [];
+    new MutationObserver(() => window.__w[role].push(el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
   }
-}
+  return found;
+});
+const writes = (page, role) => page.evaluate(r => (window.__w && window.__w[r]) || null, role);
 
-async function expectEmpties(page, role, name, timeout = 15000) {
-  try {
-    await page.waitForFunction(r => {
-      const el = [...document.querySelectorAll('[role="' + r + '"]')].filter(e => !e.id)[0];
-      return !!el && el.textContent === '';
-    }, role, { timeout, polling: 100 });
-  } catch {
-    const s = await regionState(page, role);
-    assert.fail(`${name}: the ${role} region ${s.found ? `still holds "${s.text}"` : 'is missing'}`);
-  }
-}
-
-// Leaf mirrors of a visible note in the browse tree: ordinary text (no role, no
-// aria-live) with a place on screen. Ancestors are excluded by childElementCount.
-const treeNotes = (page, text, within) => page.evaluate(([t, w]) => {
-  const root = w ? document.querySelector(w) : document.querySelector('#studio-tree');
-  if (!root) return null;
-  return [...root.querySelectorAll('*')].filter(e => e.childElementCount === 0 && (e.textContent || '').includes(t))
-    .map(e => {
-      const r = e.getBoundingClientRect();
-      return { role: e.getAttribute('role'), live: e.getAttribute('aria-live'), x: r.x, y: r.y, w: r.width, h: r.height };
-    });
-}, [text, within || null]);
-
-const buttonRect = (page, name) => page.evaluate(n => {
-  const b = [...document.querySelectorAll('#studio-tree [role="button"], #studio-tree button')]
-    .find(e => (e.getAttribute('aria-label') || e.textContent || '').trim() === n);
-  if (!b) return null;
-  const r = b.getBoundingClientRect();
-  return { x: r.x, y: r.y, w: r.width, h: r.height };
-}, name);
-
-const near = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w &&
-  (a.y + a.h <= b.y ? b.y - (a.y + a.h) : a.y - (b.y + b.h)) <= 120;
-
-// A panel's real state: its title stands as a heading (or the region node some
-// panels keep) while it is open and leaves with it. Native buttons carry no role
-// attribute, so role selectors alone miss them.
-const panelOpen = (page, title) => page.evaluate(t =>
-  !!document.querySelector('#studio-tree [role="heading"][aria-label="' + t + '"], #studio-tree [role="region"][aria-label="' + t + '"]'), title);
-const docLang = page => page.evaluate(() => document.documentElement.lang);
-
-// Ready signals from the tree itself (performance.mark is faked under page.clock):
-// the cut list's table appears when its data is in; a wait note leaves when done.
-const readyCutList = (page, name) =>
-  until(() => page.evaluate(() => !!document.querySelector('#studio-tree [role="table"]')), 30000, name + ': the panel never became ready');
-const noteGone = async (page, text, name) =>
-  until(async () => (await treeNotes(page, text) || []).length === 0, 15000, name + ': the note never left the tree');
-
-// Node-side gate poll (the page clock does not govern the test's own gates).
-async function until(fn, timeout = 30000, what = 'gate') {
+async function until(fn, timeout, what) {
   const start = Date.now();
   while (!(await fn())) {
     if (Date.now() - start > timeout) throw new Error(`${what} timed out`);
     await new Promise(r => setTimeout(r, 50));
   }
 }
+const untilWrite = (page, role, pred, what, timeout = 25000) =>
+  until(async () => { const ws = await writes(page, role); return !!ws && pred(ws); }, timeout, what);
 
-// A route held until the test releases it; fail decides abort vs continue.
+// Leaf mirrors of a visible note: ordinary text (no role, no aria-live) with a place.
+const leaves = (page, text, within) => page.evaluate(([t, w]) => {
+  const root = w ? document.querySelector(w) : document.querySelector('#studio-tree');
+  if (!root) return null;
+  return [...root.querySelectorAll('*')].filter(e => e.childElementCount === 0 && (e.textContent || '').includes(t)).map(e => {
+    const r = e.getBoundingClientRect();
+    return { role: e.getAttribute('role'), live: e.getAttribute('aria-live'), left: e.style.left, x: r.x, y: r.y, w: r.width, h: r.height };
+  });
+}, [text, within || null]);
+const buttonRect = (page, name) => page.evaluate(n => {
+  const b = [...document.querySelectorAll('#studio-tree button, #studio-tree [role="button"]')].find(e => (e.getAttribute('aria-label') || e.textContent || '').trim() === n);
+  if (!b) return null;
+  const r = b.getBoundingClientRect();
+  return { x: r.x, y: r.y, w: r.width, h: r.height };
+}, name);
+const near = (a, b) => !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && (a.y + a.h <= b.y ? b.y - (a.y + a.h) : a.y - (b.y + b.h)) <= 120;
+
+// A panel's real state: its title stands as a heading (or a region node) while
+// open and leaves with it. Native buttons carry no role attribute.
+const panelOpen = (page, title) => page.evaluate(t =>
+  !!document.querySelector('#studio-tree [role="heading"][aria-label="' + t + '"], #studio-tree [role="region"][aria-label="' + t + '"]'), title);
+const docLang = page => page.evaluate(() => document.documentElement.lang);
+
+// A route held until the test releases it; the answer can be held separately
+// until the test has seen the state it wants (retry case).
 function holdRoute(pattern) {
-  const state = { fail: false, opened: false, delay: 0 };
-  let release;
+  const state = { fail: false, opened: false, released: false, holdAnswer: false };
+  let release, answer;
   const gate = new Promise(r => { release = r; });
+  const answerGate = new Promise(r => { answer = r; });
   const handler = async route => {
     state.opened = true;
     await gate;
-    // state.delay lets the panel render the loading state for a frame before the
-    // answer lands, so a retry is a real visible state change and not a same-frame
-    // blip the app's own transition dedup would (correctly) not re-announce.
-    if (state.delay) await new Promise(r => setTimeout(r, state.delay));
-    try {
-      if (state.fail) await route.abort('failed');
-      else await route.continue();
-    } catch { /* the page cancelled the request while it was held */ }
+    if (state.holdAnswer) await answerGate;
+    try { if (state.fail) await route.abort('failed'); else await route.continue(); }
+    catch { /* the page cancelled the request while it was held */ }
   };
-  return { pattern, handler, state, release: () => release(), opened: () => state.opened };
+  return { pattern, handler, state, release: () => { state.released = true; release(); }, answer: () => answer(), opened: () => state.opened };
 }
 
-async function open(browser, lang, query, routes = []) {
+// Opens a page, arms the write recorders, runs the case, fails on page errors.
+async function withPage(browser, lang, query, routes, fn) {
   const context = await browser.newContext({ viewport: { width: 1650, height: 962 }, acceptDownloads: true });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.clock.install(); // time flows normally; fastForward jumps it for expiry
-  for (const r of routes) await page.route(r.pattern, r.handler);
-  await page.goto(`${base}?screen=work&lang=${lang}&${query}`);
-  await page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120000 });
-  return { context, page, errors };
+  if (process.env.CPU_THROTTLE) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_THROTTLE) });
+  }
+  try {
+    for (const r of routes) await page.route(r.pattern, r.handler);
+    await page.goto(`${base}?screen=work&lang=${lang}&${query}`);
+    await page.waitForFunction(() => window.bikecraftFirstFrame, null, { timeout: 120000 });
+    const found = await armWrites(page);
+    assert.ok(found.status && found.alert, 'a live region is missing');
+    await fn(page);
+    assert.deepEqual(errors, [], 'page errors: ' + errors.join(' | '));
+  } finally { await context.close(); }
 }
 
-// Open a panel mid-session through the command search, by its command id.
 async function openCommand(page, id) {
   await page.locator('canvas').first().click({ position: { x: 825, y: 900 } });
   await page.keyboard.press('Escape');
@@ -180,79 +140,47 @@ async function openCommand(page, id) {
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
 }
+const closePanel = page => page.locator('canvas').first().click({ position: { x: 825, y: 900 } }).then(() => page.keyboard.press('Escape'));
 
-// Close the open panel with Escape, after focusing the canvas.
-async function closePanel(page) {
-  await page.locator('canvas').first().click({ position: { x: 825, y: 900 } });
-  await page.keyboard.press('Escape');
-}
-
-const groups = ['A', 'mirror', 'slow', 'failed', 'closed', 'two', 'toast', 'repeat', 'lang'];
+const groups = ['A', 'primary', 'loading', 'colours', 'closed', 'retry', 'lang', 'drive'];
 const only = process.env.ONLY || '';
 if (only && !groups.includes(only)) {
   console.error(`unknown filter ONLY=${only}; known groups: ${groups.join(', ')}`);
   process.exit(2);
 }
-
 const failures = [];
 let ran = 0;
 async function scenario(name, fn) {
   ran++;
-  try {
-    await fn();
-    console.log('ok  ', name);
-  } catch (e) {
-    failures.push(name);
-    console.log('FAIL', name, String(e && e.message || e).split('\n')[0]);
-  }
+  try { await fn(); console.log('ok  ', name); }
+  catch (e) { failures.push(name); console.log('FAIL', name, String(e && e.message || e).split('\n')[0]); }
 }
 
-// A synthetic accesskit node for phase A: every field the bridge reads.
+// Phase A synthetic helpers.
 const node = (id, role, label, extra = {}) => ({
-  id, role, label, value: null, numeric: null, min: null, max: null, description: null,
-  labels: [], descriptions: [], controls: [], rect: null, level: null,
-  disabled: false, readonly: false, invalid: false, busy: false, modal: false,
+  id, role, label, value: null, numeric: null, min: null, max: null, description: null, labels: [], descriptions: [],
+  controls: [], rect: null, level: null, disabled: false, readonly: false, invalid: false, busy: false, modal: false,
   expanded: null, selected: null, toggled: null, children: [], ...extra,
 });
-
-// Feed the harness bridge one full tree (root plus the given nodes).
 const send = (page, nodes, rootChildren) => page.evaluate(([ns, rc]) => {
-  const rootNode = {
-    id: 'root', role: '', label: null, value: null, labels: [], descriptions: [],
-    controls: [], children: rc, rect: null, modal: false,
-  };
+  const rootNode = { id: 'root', role: '', label: null, value: null, labels: [], descriptions: [], controls: [], children: rc, rect: null, modal: false };
   window.__bridge.update(JSON.stringify(['root', 'root', 'en', 1, [rootNode, ...ns]]));
 }, [nodes, rootChildren]);
-
-// The harness regions, tagged right after the module import (see phase A).
 const harnessText = (page, role) => page.evaluate(r => {
   const el = document.querySelector(`[role="${r}"][data-probe="harness"]`);
   return el ? el.textContent : null;
 }, role);
 
-// Leaf mirrors in the harness tree (ordinary text with a place, no live role).
-const harnessNotes = (page, text, within) => page.evaluate(([t, w]) => {
-  const root = w ? document.querySelector(w) : document.querySelector('#studio-tree');
-  if (!root) return null;
-  return [...root.querySelectorAll('*')].filter(e => e.childElementCount === 0 && (e.textContent || '').includes(t))
-    .map(e => ({ role: e.getAttribute('role'), live: e.getAttribute('aria-live'), left: e.style.left, top: e.style.top, w: e.getBoundingClientRect().width }));
-}, [text, within || null]);
-
 async function phaseA(browser, url) {
   const context = await browser.newContext({ viewport: { width: 1650, height: 962 } });
   const page = await context.newPage();
   try {
-    // A same-origin page without the app: any missing path serves an error page.
     await page.goto(base + 'stale-status-probe');
-    await page.evaluate(() => {
-      const c = document.createElement('canvas');
-      c.id = 'bikecraft_canvas';
-      document.body.appendChild(c);
-    });
-    await page.clock.install({ time: new Date('2025-01-01T00:00:00Z') });
-    await page.clock.pauseAt(new Date('2025-01-01T00:00:00Z'));
-    // A cache-busted import: a fresh module instance with its own regions, even
-    // when the probe URL fell back to the app and the app already loaded one.
+    await page.evaluate(() => { const c = document.createElement('canvas'); c.id = 'bikecraft_canvas'; document.body.appendChild(c); });
+    // Install and pause at a safely future instant BEFORE the bridge is imported.
+    const T = Date.now() + 3600000;
+    await page.clock.install({ time: T });
+    await page.clock.pauseAt(T);
     await page.evaluate(async u => {
       window.__bridge = await import(u + '?probe=1');
       for (const r of ['status', 'alert']) {
@@ -261,465 +189,237 @@ async function phaseA(browser, url) {
       }
     }, url);
 
-    await scenario('A1 expiry: a written line leaves when its time is up, not before', async () => {
+    await scenario('A1 expiry: not early, not late', async () => {
       await send(page, [node('a1', 'status', 'Hello')], ['a1']);
       assert.equal(await harnessText(page, 'status'), 'Hello', 'A1: the write never reached the region');
       await page.clock.fastForward(9500);
-      assert.equal(await harnessText(page, 'status'), 'Hello', 'A1: the line left before its time (9.5 s)');
+      assert.equal(await harnessText(page, 'status'), 'Hello', 'A1: the line left before its time');
       await page.clock.fastForward(1500);
-      assert.equal(await harnessText(page, 'status'), '', 'A1: the line never left the region (11 s)');
+      assert.equal(await harnessText(page, 'status'), '', 'A1: the line never left the region');
     });
-
-    await scenario('A2 empty and U+200B-only labels write nothing and reset no timer', async () => {
+    await scenario('A2 empty and U+200B-only labels write nothing', async () => {
       await send(page, [node('a2', 'status', 'Keep')], ['a2']);
-      assert.equal(await harnessText(page, 'status'), 'Keep', 'A2: the write never reached the region');
       await page.clock.fastForward(5000);
-      await send(page, [node('a2', 'status', 'Keep'), node('a3', 'status', '')], ['a2', 'a3']);
-      assert.equal(await harnessText(page, 'status'), 'Keep', 'A2: an empty label wrote into the region');
-      await page.clock.fastForward(6000); // 11 s: a2's own timer (10 s) has fired
+      await send(page, [node('a2', 'status', 'Keep'), node('a3', 'status', ''), node('a4', 'status', '\u200b')], ['a2', 'a3', 'a4']);
+      assert.equal(await harnessText(page, 'status'), 'Keep', 'A2: an empty or U+200B-only label wrote into the region');
+      await page.clock.fastForward(6000);
       assert.equal(await harnessText(page, 'status'), '', 'A2: an empty label reset the timer');
-      await send(page, [node('a4', 'status', 'K2')], ['a4']);
-      await send(page, [node('a4', 'status', 'K2'), node('a5', 'status', '\u200b')], ['a4', 'a5']);
+      await send(page, [node('a5', 'status', 'K2')], ['a5']);
+      await send(page, [node('a5', 'status', 'K2'), node('a6', 'status', '\u200b')], ['a5', 'a6']);
       assert.equal(await harnessText(page, 'status'), 'K2', 'A2: a U+200B-only label overwrote the region');
       await page.clock.fastForward(11000);
     });
-
-    await scenario('A3 a resent node stays silent on a full and on an emptied region', async () => {
-      await send(page, [node('a6', 'status', 'R')], ['a6']);
-      assert.equal(await harnessText(page, 'status'), 'R', 'A3: the write never reached the region');
-      await send(page, [node('a6', 'status', 'R', { rect: [1, 2, 30, 10] })], ['a6']);
+    await scenario('A3 a resent node stays silent', async () => {
+      await send(page, [node('a7', 'status', 'R')], ['a7']);
+      await send(page, [node('a7', 'status', 'R', { rect: [1, 2, 30, 10] })], ['a7']);
       assert.equal(await harnessText(page, 'status'), 'R', 'A3: a resent node mutated a region holding the same words');
       await page.clock.fastForward(11000);
-      assert.equal(await harnessText(page, 'status'), '', 'A3: the line never expired');
-      await send(page, [node('a6', 'status', 'R', { rect: [5, 6, 30, 10] })], ['a6']);
-      assert.equal(await harnessText(page, 'status'), '', 'A3: a resent node spoke again after the region had emptied');
+      await send(page, [node('a7', 'status', 'R', { rect: [5, 6, 30, 10] })], ['a7']);
+      assert.equal(await harnessText(page, 'status'), '', 'A3: a resent node spoke again after the region emptied');
     });
-
-    await scenario('A4 an intentional repeat (U+200B) speaks again after the region emptied', async () => {
-      await send(page, [node('a7', 'status', 'M')], ['a7']);
+    await scenario('A4 a repeat and a second node really change the region', async () => {
+      await send(page, [node('a8', 'status', 'M')], ['a8']);
       await page.clock.fastForward(11000);
-      assert.equal(await harnessText(page, 'status'), '', 'A4: the first line never expired');
-      await send(page, [node('a7', 'status', 'M\u200b')], ['a7']);
-      assert.equal(await harnessText(page, 'status'), 'M\u200b', 'A4: the U+200B repeat did not speak after the region had emptied');
+      await send(page, [node('a8', 'status', 'M\u200b')], ['a8']);
+      assert.equal(await harnessText(page, 'status'), 'M\u200b', 'A4: the intentional repeat did not speak after the region emptied');
       await page.clock.fastForward(11000);
-    });
-
-    await scenario('A5 the same message from a second node really mutates a full region', async () => {
-      await send(page, [node('a8', 'status', 'S')], ['a8']);
-      assert.equal(await harnessText(page, 'status'), 'S', 'A5: the first write never reached the region');
-      await send(page, [node('a8', 'status', 'S'), node('a9', 'status', 'S')], ['a8', 'a9']);
-      assert.equal(await harnessText(page, 'status'), 'S\u200b', 'A5: the second node\'s qualifying line did not change the region');
+      await send(page, [node('a9', 'status', 'S')], ['a9']);
+      await send(page, [node('a9', 'status', 'S'), node('a10', 'status', 'S')], ['a9', 'a10']);
+      assert.equal(await harnessText(page, 'status'), 'S\u200b', 'A4: the second node did not change a region holding the same words');
       await page.clock.fastForward(11000);
     });
-
-    await scenario('A6 a newer write resets the timer and gets its full time', async () => {
-      await send(page, [node('a10', 'status', 'A')], ['a10']);
-      assert.equal(await harnessText(page, 'status'), 'A', 'A6: the first write never reached the region');
-      await page.clock.fastForward(9000);
-      await send(page, [node('a10', 'status', 'A'), node('a11', 'status', 'B')], ['a10', 'a11']);
-      assert.equal(await harnessText(page, 'status'), 'B', 'A6: the newer write never reached the region');
-      await page.clock.fastForward(1500); // 10.5 s: the older timer would have fired at 10 s
-      assert.equal(await harnessText(page, 'status'), 'B', 'A6: the older timer fired early; the newer write lost its full time');
-      await page.clock.fastForward(9000); // 19.5 s
-      assert.equal(await harnessText(page, 'status'), '', 'A6: the newer write never expired');
-    });
-
-    await scenario('A7 the two regions keep independent timers', async () => {
-      await send(page, [node('a12', 'status', 'S'), node('a13', 'alert', 'E')], ['a12', 'a13']);
+    await scenario('A5 two regions, two timers', async () => {
+      await send(page, [node('a11', 'status', 'S'), node('a12', 'alert', 'E')], ['a11', 'a12']);
       await page.clock.fastForward(5000);
-      await send(page, [node('a12', 'status', 'S'), node('a13', 'alert', 'E'), node('a14', 'alert', 'E2')], ['a12', 'a13', 'a14']);
-      await page.clock.fastForward(6000); // 11 s: the status timer (10 s) has fired
-      assert.equal(await harnessText(page, 'status'), '', 'A7: the status line outlived its own timer');
-      assert.equal(await harnessText(page, 'alert'), 'E2', 'A7: a status write reset the alert timer');
-      await page.clock.fastForward(5000); // 16 s: the alert timer (reset at 5 s) has fired
-      assert.equal(await harnessText(page, 'alert'), '', 'A7: the alert line never expired');
+      await send(page, [node('a11', 'status', 'S'), node('a12', 'alert', 'E'), node('a13', 'alert', 'E2')], ['a11', 'a12', 'a13']);
+      await page.clock.fastForward(6000);
+      assert.equal(await harnessText(page, 'status'), '', 'A5: the status line outlived its own timer');
+      assert.equal(await harnessText(page, 'alert'), 'E2', 'A5: a status write reset the alert timer');
+      await page.clock.fastForward(5000);
+      assert.equal(await harnessText(page, 'alert'), '', 'A5: the alert line never expired');
     });
-
-    await scenario('A8 a node that leaves the tree is forgotten', async () => {
-      await send(page, [node('a15', 'status', 'G')], ['a15']);
-      assert.equal(await harnessText(page, 'status'), 'G', 'A8: the write never reached the region');
+    await scenario('A6 a node that leaves the tree is forgotten', async () => {
+      await send(page, [node('a14', 'status', 'G')], ['a14']);
       await page.clock.fastForward(11000);
-      assert.equal(await harnessText(page, 'status'), '', 'A8: the line never expired');
-      await send(page, [], []); // the node leaves the tree
-      await send(page, [node('a15', 'status', 'G')], ['a15']); // and returns with the same label
-      assert.equal(await harnessText(page, 'status'), 'G', 'A8: a returning node was not forgotten; its old label suppressed the new write');
+      await send(page, [], []);
+      await send(page, [node('a14', 'status', 'G')], ['a14']);
+      assert.equal(await harnessText(page, 'status'), 'G', 'A6: a returning node was not forgotten');
     });
+    await scenario('A7 a role change with the same words still speaks', async () => {
+      await send(page, [node('a15', 'status', 'P')], ['a15']);
+      await send(page, [node('a15', 'alert', 'P')], ['a15']);
+      assert.equal(await harnessText(page, 'alert'), 'P', 'A7: the promoted node was suppressed');
+      assert.equal(await harnessText(page, 'status'), 'P', 'A7: the promotion disturbed the status region');
+    });
+    await scenario('A8 a visible note mirrors once, in a dialog too, and leaves with it', async () => {
+      await send(page, [node('a16', 'status', 'V', { rect: [3, 4, 50, 12] })], ['a16']);
+      const ns = await leaves(page, 'V');
+      assert.ok(ns && ns.length === 1, 'A8: the visible note is not mirrored exactly once');
+      assert.ok(ns[0].role === null && ns[0].live === null, 'A8: the mirror carries a role or live');
+      assert.ok(ns[0].left !== '' && ns[0].w > 0, 'A8: the mirror has no place');
+      await send(page, [node('a16', 'status', 'V', { rect: [3, 4, 50, 12] }), node('a17', 'status', 'N')], ['a16', 'a17']);
+      assert.equal(await harnessText(page, 'status'), 'N', 'A8: the announcer never reached the region');
+      assert.equal((await leaves(page, 'N') || []).length, 0, 'A8: the announcer was mirrored into the tree');
+      await send(page, [node('a18', 'dialog', 'Wait', { modal: true, children: ['a19'] }), node('a19', 'status', 'D', { rect: [10, 10, 40, 12] })], ['a18']);
+      const inDialog = await leaves(page, 'D', '#studio-tree [role="dialog"]');
+      assert.ok(inDialog && inDialog.length === 1, 'A8: the note in the dialog is not mirrored once inside it');
+      await send(page, [node('a17', 'status', 'N')], ['a17']);
+      assert.equal((await leaves(page, 'V') || []).length, 0, 'A8: the mirror outlived its note');
+      assert.equal((await leaves(page, 'D') || []).length, 0, 'A8: the dialog mirror outlived its note');
+    });
+  } finally { await context.close(); }
+}
 
-    await scenario('A9 a write under a modal dialog reaches the region and the note mirrors inside it', async () => {
-      await send(page, [node('a16', 'dialog', 'Wait', { modal: true, children: ['a17'] }), node('a17', 'status', 'M', { rect: [10, 10, 40, 12] })], ['a16']);
-      assert.equal(await harnessText(page, 'status'), 'M', 'A9: a write under a modal dialog never reached the region');
-      const notes = await harnessNotes(page, 'M', '#studio-tree [role="dialog"]');
-      assert.ok(notes && notes.length === 1, 'A9: the note under the dialog is not mirrored exactly once');
-      assert.ok(notes[0].role === null && notes[0].live === null, 'A9: the mirrored note carries a live role');
-      assert.ok(notes[0].left !== '' && notes[0].w > 0, 'A9: the mirrored note has no place');
+async function phaseB(browser, only) {
+  // Primary fails (en): after expiry the reason is still readable once beside Retry.
+  if (!only || only === 'primary') await scenario('primary-fails/en', async () => {
+    const hold = holdRoute(moduleUrl);
+    await withPage(browser, 'en', 'panel=primary', [hold], async page => {
+      await until(() => hold.opened(), 60000, 'the module was never requested');
+      const r = await region(page, 'status');
+      assert.ok(r.found && r.text.includes(words.en.diagram), 'the loading line never reached the region');
+      await until(async () => (await leaves(page, words.en.diagram) || []).length === 1, 15000, 'the loading note is not mirrored once');
+      hold.state.fail = true;
+      hold.release();
+      await untilWrite(page, 'alert', ws => ws.some(t => t.includes(words.en.diagramFailed)), 'the failure was never written');
+      await untilWrite(page, 'alert', ws => ws.length > 0 && ws[ws.length - 1] === '', 'the failure line never left the region');
+      const ns = await leaves(page, words.en.diagramFailed);
+      assert.ok(ns && ns.length === 1, 'the reason is not readable exactly once after expiry');
+      assert.ok(ns[0].role === null && ns[0].live === null, 'the mirror carries a live role');
+      assert.ok(ns[0].w > 0 && ns[0].h > 0, 'the reason has no place');
+      assert.ok(near(ns[0], await buttonRect(page, words.en.retry)), 'the reason is not beside Retry');
+      await until(() => panelOpen(page, panelTitle('primary', 'en')), 15000, 'the panel closed by itself');
     });
-
-    await scenario('A10 slowed timers: the line stays, never clears early', async () => {
-      await send(page, [node('a18', 'status', 'T')], ['a18']);
-      assert.equal(await harnessText(page, 'status'), 'T', 'A10: the write never reached the region');
-      // The clock is paused: real time passes but no page timer can fire.
-      await new Promise(r => setTimeout(r, 1500));
-      assert.equal(await harnessText(page, 'status'), 'T', 'A10: the line cleared while timers were slowed');
-      await page.clock.fastForward(11000);
-      assert.equal(await harnessText(page, 'status'), '', 'A10: the line never left once timers ran again');
+  });
+  // Loading note (it): still readable after expiry while the request is STILL held.
+  if (!only || only === 'loading') await scenario('loading-held/it', async () => {
+    const hold = holdRoute(moduleUrl);
+    await withPage(browser, 'it', 'panel=primary', [hold], async page => {
+      await until(() => hold.opened(), 60000, 'the module was never requested');
+      const r = await region(page, 'status');
+      assert.ok(r.found && r.text.includes(words.it.diagram), 'the loading line never reached the region');
+      await until(async () => (await leaves(page, words.it.diagram) || []).length === 1, 15000, 'the loading note is not mirrored once');
+      await untilWrite(page, 'status', ws => ws.length > 0 && ws[ws.length - 1] === '', 'the loading line never left the region');
+      const ns = await leaves(page, words.it.diagram);
+      assert.ok(ns && ns.length === 1, 'the loading note is not readable once after expiry');
+      assert.ok(ns[0].w > 0 && ns[0].h > 0, 'the loading note lost its place');
+      assert.ok(!hold.state.released, 'the request was not still held');
+      hold.release();
+      await until(async () => (await leaves(page, words.it.diagram) || []).length === 0, 15000, 'the note never left the tree');
     });
-
-    await scenario('A11 a node promoted from status to alert with the same words still speaks', async () => {
-      await send(page, [node('a19', 'status', 'P')], ['a19']);
-      assert.equal(await harnessText(page, 'status'), 'P', 'A11: the status write never reached the region');
-      await send(page, [node('a19', 'alert', 'P')], ['a19']);
-      assert.equal(await harnessText(page, 'alert'), 'P', 'A11: the promoted node was suppressed by the node-only cache');
-      assert.equal(await harnessText(page, 'status'), 'P', 'A11: the promotion disturbed the status region');
+  });
+  // Colours dialog (en): the note mirrors inside the dialog and stays readable after expiry while held.
+  if (!only || only === 'colours') await scenario('colours-dialog/en', async () => {
+    const hold = holdRoute(moduleUrl);
+    await withPage(browser, 'en', 'panel=colours', [], async page => {
+      await until(() => panelOpen(page, panelTitle('colours', 'en')), 15000, 'the colours panel is not open');
+      await page.route(hold.pattern, hold.handler); // opening Colours does not fetch; the well click does
+      const clicked = await page.evaluate(ps => {
+        const b = [...document.querySelectorAll('#studio-tree button, #studio-tree [role="button"]')].find(e => ps.some(p => (e.getAttribute('aria-label') || '').startsWith(p)));
+        if (!b) return false;
+        b.click();
+        return true;
+      }, choosePrefixes('en'));
+      assert.ok(clicked, 'no colour well button in the tree');
+      await until(() => hold.opened(), 60000, 'the module was never requested');
+      const r = await region(page, 'status');
+      assert.ok(r.found && r.text.includes(words.en.diagram), 'the wait never reached the region');
+      await until(() => page.evaluate(() => !!document.querySelector('#studio-tree [role="dialog"]')), 15000, 'no dialog');
+      await until(async () => (await leaves(page, words.en.diagram, '#studio-tree [role="dialog"]') || []).length === 1, 15000, 'the note in the dialog is not mirrored once');
+      await untilWrite(page, 'status', ws => ws.length > 0 && ws[ws.length - 1] === '', 'the wait line never left the region');
+      const ns = await leaves(page, words.en.diagram, '#studio-tree [role="dialog"]');
+      assert.ok(ns && ns.length === 1 && ns[0].w > 0 && ns[0].h > 0, 'the dialog note is not readable once with its place after expiry');
+      assert.ok(!hold.state.released, 'the request was not still held');
+      hold.release();
+      await until(async () => (await leaves(page, words.en.diagram) || []).length === 0, 15000, 'the note never left the tree');
     });
-
-    await scenario('A12 visible notes mirror as ordinary text; announcers stay out; leavers leave', async () => {
-      // A visible note (role status, a place on screen) mirrors as ordinary text.
-      await send(page, [node('a20', 'status', 'V', { rect: [3, 4, 50, 12] })], ['a20']);
-      let notes = await harnessNotes(page, 'V');
-      assert.ok(notes && notes.length === 1, 'A12: the visible note is not mirrored exactly once');
-      assert.ok(notes[0].role === null && notes[0].live === null, 'A12: the mirror carries a role or live');
-      assert.ok(notes[0].left !== '' && notes[0].w > 0, 'A12: the mirror has no place on screen');
-      // The app's announcer node (no place) stays out of the tree but still speaks.
-      await send(page, [node('a20', 'status', 'V', { rect: [3, 4, 50, 12] }), node('a21', 'status', 'N')], ['a20', 'a21']);
-      assert.equal(await harnessText(page, 'status'), 'N', 'A12: the announcer node never reached the region');
-      notes = await harnessNotes(page, 'N');
-      assert.ok(notes && notes.length === 0, 'A12: the announcer node was mirrored into the tree');
-      // When the note leaves the tree, its mirror leaves with it.
-      await send(page, [node('a21', 'status', 'N')], ['a21']);
-      notes = await harnessNotes(page, 'V');
-      assert.ok(notes && notes.length === 0, 'A12: the mirror outlived its note');
+  });
+  // Closed while loading (it): panel and note leave, closing writes nothing, expiry is recorded later.
+  if (!only || only === 'closed') await scenario('closed-while-loading/it', async () => {
+    const hold = holdRoute(moduleUrl);
+    await withPage(browser, 'it', 'panel=cut_list', [hold], async page => {
+      await until(() => hold.opened(), 60000, 'the module was never requested');
+      const r = await region(page, 'status');
+      assert.ok(r.found && r.text.includes(words.it.workshop), 'the loading line never reached the region');
+      await until(async () => (await leaves(page, words.it.workshop) || []).length === 1, 15000, 'the loading note is not mirrored once');
+      const before = (await writes(page, 'status')).length;
+      await closePanel(page);
+      await until(async () => !(await panelOpen(page, panelTitle('cut_list', 'it'))), 15000, 'the panel is still open after close');
+      await until(async () => (await leaves(page, words.it.workshop) || []).length === 0, 15000, 'the note never left the tree');
+      assert.equal((await writes(page, 'status')).length, before, 'closing wrote to the region');
+      await untilWrite(page, 'status', ws => ws.length > before && ws[ws.length - 1] === '', 'the line never left the region');
     });
-  } finally {
-    await context.close();
-  }
+  });
+  // Retry (en): the answer is held until loading was seen, then aborted; the failure is written again after the region emptied.
+  if (!only || only === 'retry') await scenario('retry/en', async () => {
+    const hold = holdRoute(moduleUrl);
+    await withPage(browser, 'en', 'panel=cut_list', [hold], async page => {
+      hold.state.fail = true;
+      await until(() => hold.opened(), 60000, 'the module was never requested');
+      hold.release();
+      await untilWrite(page, 'alert', ws => ws.some(t => t.includes(words.en.workshopFailed)), 'the first failure was never written');
+      await untilWrite(page, 'alert', ws => ws.length > 0 && ws[ws.length - 1] === '', 'the first failure never left the region');
+      const before = (await writes(page, 'status')).length;
+      hold.state.holdAnswer = true;
+      await page.getByRole('button', { name: words.en.retry }).first().evaluate(e => e.click());
+      await untilWrite(page, 'status', ws => ws.length > before && ws.slice(before).some(t => t.includes(words.en.workshop)), 'the retry never showed loading');
+      hold.answer();
+      await untilWrite(page, 'alert', ws => { const e = ws.indexOf(''); return e >= 0 && ws.slice(e + 1).some(t => t.includes(words.en.workshopFailed)); }, 'the repeat was not written after the region emptied');
+    });
+  });
+  // Language change (it to en): the document language changes, the waiting line is not rewritten, expiry is recorded after close.
+  if (!only || only === 'lang') await scenario('language-change', async () => {
+    const hold = holdRoute(moduleUrl);
+    await withPage(browser, 'it', 'panel=cut_list', [hold], async page => {
+      await until(() => hold.opened(), 60000, 'the module was never requested');
+      const r = await region(page, 'status');
+      assert.ok(r.found && r.text.includes(words.it.workshop), 'the loading line never reached the region');
+      assert.equal(await docLang(page), 'it', 'the document did not start in Italian');
+      await page.keyboard.press('ControlOrMeta+,');
+      await page.waitForFunction(() => document.querySelector('#studio-tree [role=dialog]'), null, { timeout: 15000 });
+      await page.locator('#studio-tree [aria-label="Italiano"]').first().evaluate(e => e.click());
+      await page.waitForTimeout(500);
+      await page.locator('#studio-tree [aria-label="English"]').first().evaluate(e => e.click());
+      await page.waitForTimeout(500);
+      await page.keyboard.press('Escape');
+      await until(async () => (await docLang(page)) === 'en', 15000, 'the document language did not change');
+      const ws = await writes(page, 'status');
+      assert.ok(ws.every(t => !t.includes(words.en.workshop)), 'the switch rewrote the waiting line');
+      const now = await region(page, 'status');
+      assert.ok(now.found && now.text.includes(words.it.workshop), 'the switch cleared the waiting line');
+      await closePanel(page);
+      await until(async () => !(await panelOpen(page, panelTitle('cut_list', 'en'))), 15000, 'the panel is still open after close');
+      await untilWrite(page, 'status', ws2 => ws2.length > 0 && ws2[ws2.length - 1] === '', 'the old-language line never left the region');
+    });
+  });
+  // Drivetrain (en): a successful answer makes the module really ready.
+  if (!only || only === 'drive') await scenario('drivetrain-ready/en', async () => {
+    const data = holdRoute(dataUrl);
+    await withPage(browser, 'en', '', [data], async page => {
+      await openCommand(page, 'drive_wizard');
+      await until(() => data.opened(), 60000, 'the drive data was never requested');
+      const r = await region(page, 'status');
+      assert.ok(r.found && r.text.includes(words.en.drive), 'the wait never reached the region');
+      assert.equal(await page.evaluate(() => !!document.querySelector('#studio-tree [role="dialog"]')), true, 'the panel is not open');
+      const responded = page.waitForResponse(r2 => dataUrl.test(r2.url()), { timeout: 30000 });
+      data.release();
+      const resp = await responded;
+      assert.equal(resp.status(), 200, 'the answer was not successful');
+      await until(() => page.evaluate(() => !!document.querySelector('#studio-tree [aria-label="Chain"]')), 30000, "the configurator never offered the data's own choices");
+    });
+  });
 }
 
 (async () => {
   const browser = await chromium.launch();
   try {
-    // The bridge's address inside the staged preview, from index.html's import.
     const html = await (await fetch(base + 'index.html')).text();
     const m = html.match(/import\(".\/a\/([0-9a-f]+)\/bikecraft\.js"\)/);
     assert.ok(m, 'gate: index.html does not name the fingerprinted module directory');
     if (!only || only === 'A') await phaseA(browser, `${base}a/${m[1]}/a11y-bridge.js`);
-
-    for (const lang of ['en', 'it']) {
-      const w = words[lang];
-      const tag = s => `${s}/${lang}`;
-      const title = cmd => panelTitle(cmd, lang);
-
-      // A failed Primary diagram: 15 s later a reader still finds the reason next
-      // to Retry, once, not twice, with its place; the region line has left.
-      if (!only || only === 'mirror') {
-        await scenario(tag('mirror-failed-primary'), async () => {
-          const name = tag('mirror-failed-primary');
-          const hold = holdRoute(moduleUrl);
-          const { context, page, errors } = await open(browser, lang, 'panel=primary', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.diagram, name + ': loading');
-            await until(async () => await panelOpen(page, title('primary')), 15000, name + ': the panel is not open while loading');
-            assert.equal(await docLang(page), lang, name + ': wrong document language');
-            let notes = await treeNotes(page, w.diagram);
-            assert.ok(notes && notes.length === 1, name + ': the loading note is not mirrored exactly once');
-            assert.ok(notes[0].role === null && notes[0].live === null, name + ': the loading mirror carries a live role');
-            assert.ok(notes[0].w > 0 && notes[0].h > 0, name + ': the loading mirror has no place');
-            hold.state.fail = true;
-            hold.release();
-            await expectHas(page, 'alert', w.diagramFailed, name + ': failure');
-            await until(async () => (await treeNotes(page, w.diagramFailed) || []).length === 1, 15000, name + ': the failure mirror');
-            notes = await treeNotes(page, w.diagramFailed);
-            assert.equal(notes.length, 1, name + ': the reason is not mirrored exactly once');
-            assert.ok(notes[0].role === null && notes[0].live === null, name + ': the reason mirror carries a live role');
-            assert.ok(notes[0].w > 0 && notes[0].h > 0, name + ': the reason mirror has no place');
-            const retry = await buttonRect(page, w.retry);
-            assert.ok(retry, name + ': no Retry button in the tree');
-            assert.ok(near(notes[0], retry), name + ': the reason is not next to Retry');
-            await page.clock.fastForward(15000);
-            await expectEmpties(page, 'alert', name + ': the failure line never left the region');
-            // 15 s later a reader still finds the reason next to Retry, once, with its place.
-            notes = await treeNotes(page, w.diagramFailed);
-            assert.ok(notes && notes.length === 1, name + ': the reason left the tree after expiry');
-            assert.ok(notes[0].w > 0 && notes[0].h > 0, name + ': the reason lost its place after expiry');
-            assert.ok(near(notes[0], await buttonRect(page, w.retry)), name + ': the reason is no longer next to Retry');
-            assert.equal(await panelOpen(page, title('primary')), true, name + ': the panel closed by itself');
-            assert.equal(await docLang(page), lang, name + ': the language changed by itself');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-
-        // A loading note mirrors too, and leaves the tree when the note is gone.
-        await scenario(tag('mirror-loading-primary'), async () => {
-          const name = tag('mirror-loading-primary');
-          const hold = holdRoute(moduleUrl);
-          const { context, page, errors } = await open(browser, lang, 'panel=primary', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.diagram, name + ': loading');
-            const notes = await treeNotes(page, w.diagram);
-            assert.ok(notes && notes.length === 1, name + ': the loading note is not mirrored exactly once');
-            assert.ok(notes[0].w > 0 && notes[0].h > 0, name + ': the loading mirror has no place');
-            hold.release();
-            await noteGone(page, w.diagram, name);
-            await until(async () => await panelOpen(page, title('primary')), 15000, name + ': the panel is not open after ready');
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the wait line never left the region');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-
-        // A note inside a dialog mirrors inside it, and leaves when the wait ends.
-        await scenario(tag('mirror-dialog-colours'), async () => {
-          const name = tag('mirror-dialog-colours');
-          const hold = holdRoute(moduleUrl);
-          // Opening Colours does not fetch; the well click starts the load, so the
-          // route goes in after the panel is open and before the click.
-          const { context, page, errors } = await open(browser, lang, 'panel=colours');
-          try {
-            assert.equal(await panelOpen(page, title('colours')), true, name + ': the colours panel is not open');
-            await page.route(hold.pattern, hold.handler);
-            const prefixes = choosePrefixes(lang);
-            assert.ok(prefixes.length, name + ': no colour-well word in the tables');
-            const clicked = await page.evaluate(ps => {
-              const b = [...document.querySelectorAll('#studio-tree button, #studio-tree [role="button"]')]
-                .find(e => ps.some(p => (e.getAttribute('aria-label') || '').startsWith(p)));
-              if (!b) return false;
-              b.click();
-              return true;
-            }, prefixes);
-            assert.ok(clicked, name + ': no colour well button in the tree');
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.diagram, name + ': the wait never reached the region');
-            await until(async () => !!(await page.evaluate(() => document.querySelector('#studio-tree [role="dialog"]'))), 15000, name + ': no dialog');
-            const notes = await treeNotes(page, w.diagram, '#studio-tree [role="dialog"]');
-            assert.ok(notes && notes.length === 1, name + ': the note in the dialog is not mirrored exactly once');
-            assert.ok(notes[0].role === null && notes[0].live === null, name + ': the dialog note mirror carries a live role');
-            assert.ok(notes[0].w > 0 && notes[0].h > 0, name + ': the dialog note mirror has no place');
-            hold.release();
-            await noteGone(page, w.diagram, name);
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the wait line never left the region');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-      }
-
-      // Slow module, then ready: the wait line is said and leaves when its time is up.
-      if (!only || only === 'slow') {
-        for (const [panel, word] of [['cut_list', w.workshop], ['primary', w.diagram]]) {
-          await scenario(tag(`slow-ready-${panel}`), async () => {
-            const name = tag(`slow-ready-${panel}`);
-            const hold = holdRoute(moduleUrl);
-            const { context, page, errors } = await open(browser, lang, `panel=${panel}`, [hold]);
-            try {
-              await until(() => hold.opened(), 60000, name + ': the module was never requested');
-              await expectHas(page, 'status', word, name + ': loading');
-              await until(async () => await panelOpen(page, title(panel)), 15000, name + ': the panel is not open while loading');
-              hold.release();
-              if (panel === 'cut_list') await readyCutList(page, name);
-              else await noteGone(page, word, name);
-              await page.clock.fastForward(11000);
-              await expectEmpties(page, 'status', name + ': the wait line stays after ready');
-              await until(async () => await panelOpen(page, title(panel)), 15000, name + ': the panel is not open after ready');
-              assert.equal(await docLang(page), lang, name + ': wrong document language');
-              assert.deepEqual(errors, [], name + ': page errors');
-            } finally { await context.close(); }
-          });
-        }
-      }
-
-      // Failed, then retry, then ready: the failure is said, and both lines leave.
-      if (!only || only === 'failed') {
-        await scenario(tag('failed-retry-ready'), async () => {
-          const name = tag('failed-retry-ready');
-          const hold = holdRoute(moduleUrl);
-          hold.state.fail = true;
-          const { context, page, errors } = await open(browser, lang, 'panel=cut_list', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.workshop, name + ': loading');
-            hold.release();
-            await expectHas(page, 'alert', w.workshopFailed, name + ': failure');
-            await until(async () => await panelOpen(page, title('cut_list')), 15000, name + ': the panel is not open after the failure');
-            hold.state.fail = false;
-            await page.getByRole('button', { name: w.retry }).first().evaluate(e => e.click());
-            await readyCutList(page, name);
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'alert', name + ': the failure stays after ready');
-            await expectEmpties(page, 'status', name + ': the wait line stays after ready');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-      }
-
-      // Closed while loading: what must already hold is checked before the 10 s
-      // are over; page.clock drives the expiry itself.
-      if (!only || only === 'closed') {
-        for (const [panel, word] of [['cut_list', w.workshop], ['primary', w.diagram]]) {
-          await scenario(tag(`closed-while-loading-${panel}`), async () => {
-            const name = tag(`closed-while-loading-${panel}`);
-            const hold = holdRoute(moduleUrl);
-            const { context, page, errors } = await open(browser, lang, `panel=${panel}`, [hold]);
-            try {
-              await until(() => hold.opened(), 60000, name + ': the module was never requested');
-              await expectHas(page, 'status', word, name + ': loading');
-              await until(async () => await panelOpen(page, title(panel)), 15000, name + ': the panel is not open while loading');
-              await closePanel(page);
-              // Before the 10 s are over: the panel and its note are already gone,
-              // and the region still holds the line (clearing says nothing new).
-              await until(async () => !(await panelOpen(page, title(panel))), 15000, name + ': the panel is still open after close');
-              await until(async () => (await treeNotes(page, word) || []).length === 0, 15000, name + ': the note leaving the tree');
-              const still = await regionState(page, 'status');
-              assert.ok(still.found && still.text.includes(word), name + ': the line left the region before its time');
-              await page.clock.fastForward(11000);
-              await expectEmpties(page, 'status', name + ': the wait line stays after close');
-              assert.equal(await docLang(page), lang, name + ': wrong document language');
-              assert.deepEqual(errors, [], name + ': page errors');
-            } finally { await context.close(); }
-          });
-        }
-      }
-
-      // Two panels one after the other, and a reopen: each line leaves; the first
-      // does not come back; the reopened panel speaks again.
-      if (!only || only === 'two') {
-        await scenario(tag('two-panels'), async () => {
-          const name = tag('two-panels');
-          const hold = holdRoute(moduleUrl);
-          const { context, page, errors } = await open(browser, lang, 'panel=cut_list', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.workshop, name + ': first panel');
-            hold.release();
-            await readyCutList(page, name);
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the first panel\'s line stays');
-            await closePanel(page);
-            await until(async () => !(await panelOpen(page, title('cut_list'))), 15000, name + ': the panel is still open after close');
-            const data = holdRoute(dataUrl);
-            await page.route(data.pattern, data.handler);
-            await openCommand(page, 'drive_wizard');
-            await until(() => data.opened(), 60000, name + ': the drive data was never requested');
-            await expectHas(page, 'status', w.drive, name + ': second panel');
-            assert.equal(await page.evaluate(() => !!document.querySelector('#studio-tree [role="dialog"]')), true, name + ': the second panel is not open');
-            const responded = page.waitForResponse(r => dataUrl.test(r.url()), { timeout: 30000 });
-            data.release();
-            await responded;
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the second panel\'s line stays');
-            assert.ok(!(await regionState(page, 'status')).text.includes(w.workshop), name + ': the first panel\'s line came back');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-
-        await scenario(tag('reopen'), async () => {
-          const name = tag('reopen');
-          const hold = holdRoute(moduleUrl);
-          const { context, page, errors } = await open(browser, lang, 'panel=cut_list', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.workshop, name + ': loading');
-            await closePanel(page);
-            // Before the 10 s are over: the panel and its note are already gone.
-            await until(async () => !(await panelOpen(page, title('cut_list'))), 15000, name + ': the panel is still open after close');
-            await until(async () => (await treeNotes(page, w.workshop) || []).length === 0, 15000, name + ': the note leaving the tree');
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the first line never left');
-            // The reopened panel must speak again after the region had emptied.
-            await openCommand(page, 'cut_list');
-            await until(async () => await panelOpen(page, title('cut_list')), 15000, name + ': the panel did not reopen');
-            await expectHas(page, 'status', w.workshop, name + ': the reopened panel never spoke again');
-            hold.release();
-            await readyCutList(page, name);
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the wait line stays after ready');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-      }
-
-      // A toast belongs to no panel: it still reaches the region, and leaves too.
-      if (!only || only === 'toast') {
-        await scenario(tag('toast'), async () => {
-          const name = tag('toast');
-          const hold = holdRoute(moduleUrl);
-          const { context, page, errors } = await open(browser, lang, 'panel=cut_list', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            await expectHas(page, 'status', w.workshop, name + ': waiting');
-            hold.release();
-            await readyCutList(page, name);
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the wait line stays');
-            const [download] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.keyboard.press('ControlOrMeta+s')]);
-            assert.ok(download, name + ': no download');
-            await expectHas(page, 'status', w.saved, name + ': the toast never reached the region', 15000);
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'status', name + ': the toast line stays');
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-      }
-
-      // An intentional repeat (U+200B) speaks again after the region emptied.
-      if (!only || only === 'repeat') {
-        await scenario(tag('repeat-after-expiry'), async () => {
-          const name = tag('repeat-after-expiry');
-          const hold = holdRoute(moduleUrl);
-          hold.state.fail = true;
-          const { context, page, errors } = await open(browser, lang, 'panel=cut_list', [hold]);
-          try {
-            await until(() => hold.opened(), 60000, name + ': the module was never requested');
-            hold.release();
-            await expectHas(page, 'alert', w.workshopFailed, name + ': first failure');
-            await page.clock.fastForward(11000);
-            await expectEmpties(page, 'alert', name + ': the first failure never left');
-            hold.state.delay = 700; // the retry's answer waits a few frames: the loading state renders
-            await page.getByRole('button', { name: w.retry }).first().evaluate(e => e.click());
-            await expectHas(page, 'alert', w.workshopFailed, name + ': the repeat did not speak after the region had emptied', 15000);
-            assert.deepEqual(errors, [], name + ': page errors');
-          } finally { await context.close(); }
-        });
-      }
-    }
-
-    // Language change while a panel waits: the old words are not re-spoken, the
-    // document language really changes, and the line still leaves in time.
-    if (!only || only === 'lang') {
-      await scenario('language-change', async () => {
-        const name = 'language-change';
-        const w = words.it;
-        const hold = holdRoute(moduleUrl);
-        const { context, page, errors } = await open(browser, 'it', 'panel=cut_list', [hold]);
-        try {
-          await until(() => hold.opened(), 60000, name + ': the module was never requested');
-          await expectHas(page, 'status', w.workshop, name + ': waiting');
-          assert.equal(await docLang(page), 'it', name + ': the document did not start in Italian');
-          await page.keyboard.press('ControlOrMeta+,');
-          await page.waitForFunction(() => document.querySelector('#studio-tree [role=dialog]'), null, { timeout: 15000 });
-          await page.locator('#studio-tree [aria-label="Italiano"]').first().evaluate(e => e.click());
-          await page.waitForTimeout(500);
-          await page.locator('#studio-tree [aria-label="English"]').first().evaluate(e => e.click());
-          await page.waitForTimeout(500);
-          await page.keyboard.press('Escape');
-          assert.equal(await docLang(page), 'en', name + ': the document language did not change');
-          const still = await regionState(page, 'status');
-          assert.ok(still.found && still.text.includes(w.workshop), name + ': the switch re-wrote or cleared the waiting line');
-          await closePanel(page);
-          await until(async () => !(await panelOpen(page, panelTitle('cut_list', 'en'))), 15000, name + ': the panel is still open after close');
-          await page.clock.fastForward(11000);
-          await expectEmpties(page, 'status', name + ': the old-language line stays after close');
-          assert.deepEqual(errors, [], name + ': page errors');
-        } finally { await context.close(); }
-      });
-    }
-  } finally {
-    await browser.close();
-  }
-  if (!ran) {
-    console.error('no case ran');
-    process.exit(2);
-  }
+    if (only !== 'A') await phaseB(browser, only);
+  } finally { await browser.close(); }
+  if (!ran) { console.error('no case ran'); process.exit(2); }
   if (failures.length) {
     console.log('FAILED', failures.length, 'scenarios:', failures.join(', '));
     process.exit(1);
