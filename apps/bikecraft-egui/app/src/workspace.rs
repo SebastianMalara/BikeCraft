@@ -1006,6 +1006,15 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
         return;
     }
     set_component_selectors(app, waiting.selectors.clone());
+    if !waiting.selectors.is_empty() && !shows_selectors(app, &waiting.selectors) {
+        if let Some(p) = app.panel_mut() {
+            for (k, _) in &waiting.selectors {
+                p.sel.remove(*k);
+            }
+        }
+        app.reset_draft();
+        return;
+    }
     if !waiting.key.is_empty() {
         focus_field(app, &waiting.key);
     }
@@ -1033,8 +1042,16 @@ fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
     }
 }
 
+fn shows_selectors(app: &BikeCraftApp, selectors: &[(&'static str, String)]) -> bool {
+    app.panel().is_some_and(|p| {
+        selectors.iter().all(|(k, v)| {
+            p.draft_keys.iter().position(|d| d == *k).and_then(|i| p.draft_base.get(i)).or_else(|| p.sel.get(*k)) == Some(v)
+        })
+    })
+}
+
 /// Open the panel of the component `id`, on the field `key` when it has one.
-// Kept out of line on wasm: 4,220,071 B Brotli with vs 4,220,284 B without (saves 213 B).
+// Kept out of line on wasm: saved 213 B when measured at 7ef3603d5.
 #[cfg_attr(target_family = "wasm", inline(never))]
 fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &str) {
     let Some((mut cmd, mut selectors)) = component_panel(id) else { return };
@@ -1050,12 +1067,7 @@ fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &s
         }
         _ => {}
     }
-    let same = app.panel().is_some_and(|p| {
-        p.cmd == cmd
-            && selectors.iter().all(|(k, v)| {
-                p.draft_keys.iter().position(|d| d == *k).and_then(|i| p.draft_base.get(i)).or_else(|| p.sel.get(*k)) == Some(v)
-            })
-    });
+    let same = app.panel().is_some_and(|p| p.cmd == cmd) && shows_selectors(app, &selectors);
     if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);

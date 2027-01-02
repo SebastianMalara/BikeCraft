@@ -1625,3 +1625,93 @@ fn round_3_stale_cable_selector_after_remove_and_undo() {
     click(&mut h, pos);
     assert_eq!(app(&mut h).pending_cmd, Some("headset"), "dirty profile -> stem spacer must prompt");
 }
+
+#[test]
+fn round_4_discard_staged_guide_skips_focus_and_stale_selector() {
+    let engine = Engine::new().expect("engine");
+    let two_guides = engine
+        .operation(
+            "assembly.cables",
+            json!({
+                "document": example("gravel-seating"),
+                "changes": {
+                    "guides": [
+                        {"id": "g0", "tube": "down_tube", "reference": "start", "distance_mm": 90.0},
+                        {"id": "g1", "tube": "down_tube", "reference": "start", "distance_mm": 190.0}
+                    ],
+                    "routes": []
+                }
+            }),
+        )
+        .expect("two guides");
+
+    let mut h = harness(vec2(1440.0, 900.0));
+    h.step();
+
+    let stage_and_tap_new = |h: &mut Harness<'static, State>, name: &str| {
+        load_doc(h, two_guides.clone(), name, false);
+        app(h).open_command("routing");
+        settle(h);
+        app(h).form_action("add_guide");
+        settle(h);
+        app(h).form_select("item", "g:g0".into());
+        app(h).doc_mut().views = [None; 2];
+        settle(h);
+        assert!(app(h).panel_holds(), "{name}: staged guide must hold panel");
+        assert_eq!(app(h).doc().document["cables"]["guides"].as_array().map(Vec::len), Some(3), "{name}: guida-1 staged");
+        assert_eq!(app(h).panel().unwrap().sel.get("item").map(String::as_str), Some("g:g0"), "{name}: g0 selected");
+        let pos = handle_at(h, "component/guide:guida-1/distance_mm");
+        click(h, pos);
+        assert_eq!(app(h).pending_cmd, Some("routing"), "{name}: tapping staged guida-1 while g0 selected must prompt");
+    };
+
+    // 1. Discard: staged guida-1 is gone; panel stays open on g0 without focus or stale selector.
+    stage_and_tap_new(&mut h, "r4-discard");
+    app(&mut h).answer_pending(Some(false));
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"].as_array().map(Vec::len), Some(2), "discard: guida-1 removed");
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("routing"), "discard: panel stays open");
+    assert_eq!(
+        app(&mut h).panel().unwrap().sel.get("item").map(String::as_str),
+        None,
+        "discard: must not leave stale g:guida-1 selector"
+    );
+    assert_eq!(app(&mut h).panel().unwrap().focus, None, "discard: must not queue focus on surviving g0");
+    assert_ne!(
+        h.ctx.memory(|m| m.focused()),
+        Some(Id::NULL.with(("form-field", "g.distance_mm"))),
+        "discard: must not focus surviving g0 distance_mm"
+    );
+
+    // 2. Apply: staged guida-1 is saved, selected, and its distance_mm gets focus.
+    stage_and_tap_new(&mut h, "r4-apply");
+    app(&mut h).answer_pending(Some(true));
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"].as_array().map(Vec::len), Some(3), "apply: guida-1 saved");
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("routing"), "apply: panel stays open");
+    assert_eq!(
+        app(&mut h).panel().unwrap().sel.get("item").map(String::as_str),
+        Some("g:guida-1"),
+        "apply: guida-1 selected"
+    );
+    assert_eq!(app(&mut h).form().unwrap().field("g.distance_mm").unwrap().value, "130", "apply: shows guida-1 value");
+    assert_eq!(
+        h.ctx.memory(|m| m.focused()),
+        Some(Id::NULL.with(("form-field", "g.distance_mm"))),
+        "apply: focuses guida-1 distance_mm"
+    );
+
+    // 3. Cancel (stay in the panel): staged guida-1 stays staged, panel stays on g0.
+    stage_and_tap_new(&mut h, "r4-cancel");
+    app(&mut h).answer_pending(None);
+    settle(&mut h);
+    assert!(app(&mut h).panel_holds(), "cancel: staged guida-1 remains pending");
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"].as_array().map(Vec::len), Some(3), "cancel: guida-1 still staged");
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("routing"), "cancel: panel stays open");
+    assert_eq!(
+        app(&mut h).panel().unwrap().sel.get("item").map(String::as_str),
+        Some("g:g0"),
+        "cancel: keeps g0 selected"
+    );
+    assert_eq!(app(&mut h).form().unwrap().field("g.distance_mm").unwrap().value, "90", "cancel: keeps g0 value");
+}
