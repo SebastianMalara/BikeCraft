@@ -1034,6 +1034,7 @@ fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
 }
 
 /// Open the panel of the component `id`, on the field `key` when it has one.
+// Kept out of line on wasm to stay within the +400 B startup Brotli budget (measured in proof-r2).
 #[cfg_attr(target_family = "wasm", inline(never))]
 fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &str) {
     let Some((mut cmd, mut selectors)) = component_panel(id) else { return };
@@ -1049,7 +1050,12 @@ fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &s
         }
         _ => {}
     }
-    let same = app.panel().is_some_and(|p| p.cmd == cmd && selectors.iter().all(|(k, v)| p.sel.get(*k) == Some(v)));
+    let same = app.panel().is_some_and(|p| {
+        p.cmd == cmd
+            && selectors.iter().all(|(k, v)| {
+                p.sel.get(*k).or_else(|| p.draft_keys.iter().position(|d| d == *k).and_then(|i| p.draft_base.get(i))) == Some(v)
+            })
+    });
     if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);

@@ -131,7 +131,24 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("cables", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("cables", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("cables", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
-    // bridge-caliper
+    // bridge-caliper (attached rear caliper drops dead mount_radius_mm; broken bridge keeps it)
+    ("bridge-caliper-missing-hole", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
+    ("bridge-caliper-missing-hole", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
+    ("bridge-caliper-missing-hole", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
+    ("bridge-caliper-missing-hole", "stay:chain_left:start", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:chain_left:end", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:chain_drive:start", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:chain_drive:end", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:seat_left:start", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:seat_left:end", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:seat_drive:start", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "stay:seat_drive:end", Gap::OpensNothing, "step 6 (3.2)"),
+    ("bridge-caliper-missing-hole", "bridge:seat_bridge:start", Gap::OpensNothing, "step 7 (3.3)"),
+    ("bridge-caliper-missing-hole", "bridge:seat_bridge:end", Gap::OpensNothing, "step 7 (3.3)"),
+    ("bridge-caliper-missing-hole", "bend:seat_bridge:0", Gap::OpensNothing, "step 7 (3.3)"),
+    ("bridge-caliper-missing-hole", "component/brake:rear/mount_radius_mm", Gap::NoField("brakes"), "follow-up (broken bridge fallback)"),
+    ("bridge-caliper-missing-hole", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
+    ("bridge-caliper-missing-hole", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("bridge-caliper", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("bridge-caliper", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("bridge-caliper", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
@@ -309,6 +326,19 @@ fn fixtures(engine: &Engine) -> Vec<Fixture> {
         )
         .expect("cables");
 
+    let mut rt_missing_hole = rear_triangle_base();
+    rt_missing_hole["bridges"] = json!({
+        "seat_bridge": {"from_dropout_mm": 320.0, "diameter_mm": 16.0, "wall_mm": 1.5, "rise_mm": 8.0}
+    });
+    let mut missing_hole_base = gravel_seating.clone();
+    missing_hole_base["frame"]["geometry"]["rear_triangle"] = rt_missing_hole;
+    let bridge_caliper_missing_hole = engine
+        .operation(
+            "assembly.brakes",
+            json!({"document": missing_hole_base, "changes": {"front": {}, "rear": {"kind": "rim", "bridge_mount": {"bridge": "seat_bridge", "body_side": "positive"}}}}),
+        )
+        .expect("bridge_caliper_missing_hole");
+
     let mut rt_bridge = rear_triangle_base();
     rt_bridge["bridges"] = json!({
         "seat_bridge": {"axle_to_hole_face_xz_mm": 330.0, "diameter_mm": 16.0, "wall_mm": 1.5, "rise_mm": 8.0, "brake_hole_diameter_mm": 6.0}
@@ -417,6 +447,18 @@ fn fixtures(engine: &Engine) -> Vec<Fixture> {
         fixture(2, "seat-tube-override", seat_override, &["bend:seat_tube:0"]),
         fixture(2, "seat-bend", seat_bend, &["bend:seat_tube:0"]),
         fixture(2, "cables", cables, &["component/guide:g1/distance_mm", "component/route:r1/diameter_mm"]),
+        fixture(
+            2,
+            "bridge-caliper-missing-hole",
+            bridge_caliper_missing_hole,
+            &[
+                "bridge:seat_bridge:start",
+                "bridge:seat_bridge:end",
+                "bend:seat_bridge:0",
+                "component/brake:front/rotor_diameter_mm",
+                "component/brake:rear/mount_radius_mm",
+            ],
+        ),
         fixture(
             2,
             "bridge-caliper",
@@ -1192,13 +1234,18 @@ fn step_2_routing_selects_item_prompts_and_writes_nothing() {
             app(&mut h).form_select("view", start_view.into());
             app(&mut h).form_select("item", start_item.into());
             settle(&mut h);
-            let pos = handle_at(&h, id);
-            // At 390x844 the open modal window can cover the handle: close first on the narrow sheet.
-            if touch && app(&mut h).probe.window.is_some_and(|w| w.contains(pos)) {
-                app(&mut h).close_panel();
-                settle(&mut h);
+            let mut pos = handle_at(&h, id);
+            // At 390x844 pan the canvas so the handle sits clear of the open Routing window (never close it).
+            if touch {
+                if let Some(w) = app(&mut h).probe.window.filter(|w| w.contains(pos)) {
+                    if let Some(view) = app(&mut h).doc_mut().views[0].as_mut() {
+                        view.pan(vec2(0.0, w.bottom() - pos.y + 40.0));
+                        settle(&mut h);
+                        pos = handle_at(&h, id);
+                    }
+                }
+                assert!(app(&mut h).probe.window.is_some(), "{size:?} {id}: routing window must stay open");
             }
-            let pos = handle_at(&h, id);
             if touch {
                 touch_tap(&mut h, pos);
             } else {
@@ -1279,26 +1326,197 @@ fn step_2_routing_selects_item_prompts_and_writes_nothing() {
         assert_eq!(app(&mut h).doc().history.current(), step, "{fixture}::{id}: prompt undo step");
     }
 
-    // Bridge-mounted rim brake hides mount_radius_mm; free rim brake keeps it.
+    // Bridge-mounted rim brake drops mount_radius_mm only when attached; missing hole and free keep it.
+    let has_radius_node = |a: &BikeCraftApp| {
+        a.doc().drawing.component_nodes.iter().any(|n| n.id == "component/brake:rear/mount_radius_mm")
+    };
     load_doc(&mut h, fixture_doc("bridge-caliper"), "bridge-caliper", false);
-    assert!(
-        !app(&mut h).doc().drawing.scene["editable_parts"]["brake:rear"]["primary"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|row| row["key"] == "mount_radius_mm"),
-        "bridge-mounted rim brake must not expose mount_radius_mm"
-    );
+    assert_eq!(app(&mut h).doc().drawing.scene["brakes"]["sides"]["rear"]["bridge_mount"]["status"], "attached");
+    assert!(!has_radius_node(app(&mut h)), "attached bridge rim brake must not emit mount_radius_mm node");
+    assert!(!canvas_handles(&h).iter().any(|(id, _)| id == "component/brake:rear/mount_radius_mm"));
+
+    load_doc(&mut h, fixture_doc("bridge-caliper-missing-hole"), "bridge-caliper-missing-hole", false);
+    assert_eq!(app(&mut h).doc().drawing.scene["brakes"]["sides"]["rear"]["bridge_mount"]["status"], "missing_hole");
+    assert!(has_radius_node(app(&mut h)), "missing_hole bridge rim brake must keep mount_radius_mm node");
+    assert!(canvas_handles(&h).iter().any(|(id, _)| id == "component/brake:rear/mount_radius_mm"));
+
     let free_rim = engine
         .operation("assembly.brakes", json!({"document": example("gravel-seating"), "changes": {"rear": {"kind": "rim"}}}))
         .expect("free rim");
     load_doc(&mut h, free_rim, "free-rim", false);
-    assert!(
-        app(&mut h).doc().drawing.scene["editable_parts"]["brake:rear"]["primary"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|row| row["key"] == "mount_radius_mm"),
-        "free rim brake must still expose mount_radius_mm"
-    );
+    assert!(has_radius_node(app(&mut h)), "free rim brake must keep mount_radius_mm node");
+    assert!(canvas_handles(&h).iter().any(|(id, _)| id == "component/brake:rear/mount_radius_mm"));
+}
+
+#[test]
+fn round_2_caliper_and_cable_routing_edges() {
+    let engine = Engine::new().expect("engine");
+    let fixture_doc = |name: &str| fixtures(&engine).into_iter().find(|f| f.name == name).expect(name).doc;
+
+    let two_cables = engine
+        .operation(
+            "assembly.cables",
+            json!({
+                "document": example("gravel-seating"),
+                "changes": {
+                    "guides": [
+                        {"id": "g0", "tube": "down_tube", "reference": "start", "distance_mm": 90.0},
+                        {"id": "g1", "tube": "down_tube", "reference": "start", "distance_mm": 190.0}
+                    ],
+                    "routes": [
+                        {"id": "r0", "waypoints": [[0.0, -50.0, 100.0], [220.0, -20.0, 220.0]], "diameter_mm": 4.0, "bend_radius_mm": 40.0},
+                        {"id": "r1", "waypoints": [[20.0, 50.0, 120.0], [260.0, 20.0, 260.0]], "diameter_mm": 5.0, "bend_radius_mm": 40.0}
+                    ]
+                }
+            }),
+        )
+        .expect("two cables");
+    let sole_route = engine
+        .operation(
+            "assembly.cables",
+            json!({
+                "document": example("gravel-seating"),
+                "changes": {
+                    "guides": [],
+                    "routes": [
+                        {"id": "r1", "waypoints": [[20.0, 50.0, 120.0], [260.0, 20.0, 260.0]], "diameter_mm": 5.0, "bend_radius_mm": 40.0}
+                    ]
+                }
+            }),
+        )
+        .expect("sole route");
+
+    let mut h = harness(vec2(1440.0, 900.0));
+    h.step();
+
+    // 1. Same cable item with implicit selectors (empty p.sel) and dirty draft: no prompt, draft kept, focus moved.
+    for (doc, label, id, key, dirty) in [
+        (two_cables.clone(), "implicit-first-guide", "component/guide:g0/distance_mm", "g.distance_mm", "111"),
+        (sole_route.clone(), "implicit-sole-route", "component/route:r1/diameter_mm", "r.diameter_mm", "6"),
+    ] {
+        load_doc(&mut h, doc, label, false);
+        let before = app(&mut h).doc().document.clone();
+        let step = app(&mut h).doc().history.current();
+        app(&mut h).open_command("routing");
+        settle(&mut h);
+        let idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == key).expect(key);
+        app(&mut h).panel_mut().unwrap().draft[idx] = dirty.into();
+        let pos = handle_at(&h, id);
+        click(&mut h, pos);
+        assert_eq!(app(&mut h).pending_cmd, None, "{label}: must not prompt on same implicit item");
+        assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("routing"), "{label}: panel changed");
+        assert_eq!(app(&mut h).panel().unwrap().draft[idx], dirty, "{label}: lost dirty draft");
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", key))), "{label}: wrong focus");
+        assert_eq!(app(&mut h).doc().document, before, "{label}: wrote doc");
+        assert_eq!(app(&mut h).doc().history.current(), step, "{label}: undo step");
+    }
+
+    // 2. Switching cable items with Cancel, Discard, and Apply.
+    load_doc(&mut h, two_cables.clone(), "switch-cables", false);
+    let step0 = app(&mut h).doc().history.current();
+    app(&mut h).open_command("routing");
+    settle(&mut h);
+    let d_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "g.distance_mm").expect("g.distance_mm");
+    app(&mut h).panel_mut().unwrap().draft[d_idx] = "115".into();
+    let g1 = handle_at(&h, "component/guide:g1/distance_mm");
+    click(&mut h, g1);
+    assert_eq!(app(&mut h).pending_cmd, Some("routing"), "switch g0->g1 must prompt");
+    app(&mut h).answer_pending(None);
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().draft[d_idx], "115", "cancel must keep g0 draft");
+    let g1_retry = handle_at(&h, "component/guide:g1/distance_mm");
+    click(&mut h, g1_retry);
+    app(&mut h).answer_pending(Some(false));
+    settle(&mut h);
+    assert_eq!(app(&mut h).panel().unwrap().sel.get("item").map(String::as_str), Some("g:g1"), "discard -> g:g1");
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"][0]["distance_mm"], 90.0, "discard must not edit g0");
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "g.distance_mm"))), "discard focus");
+    let d_idx = app(&mut h).form().unwrap().fields.iter().position(|f| f.key == "g.distance_mm").expect("g.distance_mm");
+    app(&mut h).panel_mut().unwrap().draft[d_idx] = "195".into();
+    let g0 = handle_at(&h, "component/guide:g0/distance_mm");
+    click(&mut h, g0);
+    assert_eq!(app(&mut h).pending_cmd, Some("routing"), "switch g1->g0 must prompt");
+    app(&mut h).answer_pending(Some(true));
+    settle(&mut h);
+    assert_eq!(app(&mut h).doc().document["cables"]["guides"][1]["distance_mm"], 195.0, "apply must commit g1");
+    assert!(app(&mut h).doc().history.current() > step0, "apply must record one undo step");
+    assert_eq!(app(&mut h).panel().unwrap().sel.get("item").map(String::as_str), Some("g:g0"), "apply -> g:g0");
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "g.distance_mm"))), "apply focus");
+
+    // 3. Folded panel expands and focuses target field.
+    load_doc(&mut h, fixture_doc("mounted"), "folded-mounted", false);
+    app(&mut h).open_command("seatpost");
+    let mut prefs = app(&mut h).prefs();
+    prefs.params_collapsed = true;
+    app(&mut h).set_prefs(prefs);
+    settle(&mut h);
+    assert!(app(&mut h).prefs().params_collapsed, "precondition: folded");
+    let pos = handle_at(&h, "component/saddle/exposed_length_mm");
+    click(&mut h, pos);
+    assert!(!app(&mut h).prefs().params_collapsed, "tap must unfold panel");
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "exposed_length_mm"))));
+
+    // 4. Phone (390x844) with Routing window staying open (panned clear of window, never closed).
+    let mut ph = harness(vec2(390.0, 844.0));
+    ph.step();
+    load_doc(&mut ph, two_cables, "phone-routing-open", false);
+    app(&mut ph).open_command("routing");
+    app(&mut ph).form_select("view", "boss".into());
+    app(&mut ph).form_select("item", "g:g0".into());
+    settle(&mut ph);
+    let win = app(&mut ph).probe.window.expect("routing window open");
+    let mut g1_pos = handle_at(&ph, "component/guide:g1/distance_mm");
+    if win.contains(g1_pos) {
+        if let Some(view) = app(&mut ph).doc_mut().views[0].as_mut() {
+            view.pan(vec2(0.0, win.bottom() - g1_pos.y + 40.0));
+            settle(&mut ph);
+            g1_pos = handle_at(&ph, "component/guide:g1/distance_mm");
+        }
+    }
+    assert!(app(&mut ph).probe.window.is_some(), "routing window must stay open before tap");
+    assert!(!app(&mut ph).probe.window.unwrap().contains(g1_pos), "g1 handle must be uncovered below open window: {g1_pos:?}");
+    touch_tap(&mut ph, g1_pos);
+    let rp = app(&mut ph).panel().expect("routing panel");
+    assert_eq!(rp.sel.get("view").map(String::as_str), Some("lines"));
+    assert_eq!(rp.sel.get("item").map(String::as_str), Some("g:g1"));
+    assert_eq!(ph.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "g.distance_mm"))));
+
+    // 5. Locked frame: step-through opens topology (disabled field visible); long-john study stays editable.
+    let mut st_locked = fixture_doc("step-through");
+    st_locked["constraints"] = json!({"frame_locked": true});
+    load_doc(&mut h, st_locked, "st-locked", false);
+    let st_pos = handle_at(&h, "top_head_joint");
+    click(&mut h, st_pos);
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("topology"));
+    let st_field = app(&mut h).form().unwrap().field("st.head").expect("st.head").clone();
+    assert!(!st_field.enabled, "locked frame disables st.head");
+
+    let mut lj_locked = fixture_doc("long-john");
+    lj_locked["constraints"] = json!({"frame_locked": true});
+    load_doc(&mut h, lj_locked, "lj-locked", false);
+    let lj_pos = handle_at(&h, "component/fork/fork_length_mm");
+    click(&mut h, lj_pos);
+    assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("long_john"));
+    assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", "fork_length_mm"))));
+    assert!(app(&mut h).form().unwrap().field("fork_length_mm").expect("fork_length_mm").enabled);
+
+    // 6. Cold Long John study (no saved study): seeded from special_frame configuration.
+    let lj_cold = engine
+        .operation("project.special_frame.apply", json!({"family": "long_john", "variant": "diamond", "configuration": {"front_offset_x_mm": 720.0}}))
+        .expect("lj-cold");
+    assert!(lj_cold.get("studies").is_none_or(|s| s["long_john"].is_null()));
+    load_doc(&mut h, lj_cold, "lj-cold", false);
+    for (id, key) in [
+        ("component/fork/fork_length_mm", "fork_length_mm"),
+        ("component/fork/fork_offset_mm", "fork_offset_mm"),
+        ("component/wheel.front/front_tire_radius_mm", "front_tire_radius_mm"),
+    ] {
+        app(&mut h).close_panel();
+        app(&mut h).doc_mut().views = [None; 2];
+        settle(&mut h);
+        let pos = handle_at(&h, id);
+        click(&mut h, pos);
+        assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("long_john"), "cold {id}");
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", key))), "cold {id}");
+    }
 }
