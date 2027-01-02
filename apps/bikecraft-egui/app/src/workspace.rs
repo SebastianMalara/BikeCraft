@@ -647,8 +647,8 @@ fn node_tap(node: &Node) -> Option<Tap> {
             ["seat_stay_drop"] => ("seatstays", Vec::new(), key.to_owned()),
             ["longtail", field] => ("longtail", Vec::new(), field.to_owned()),
             ["rear_triangle", "dropouts", field] => ("rear_triangle", Vec::new(), field.to_owned()),
-            ["topology", "step_through", "head_offset_mm"] => ("special", Vec::new(), "st.head".to_owned()),
-            ["topology", "step_through", "seat_offset_mm"] => ("special", Vec::new(), "st.seat".to_owned()),
+            ["topology", "step_through", "head_offset_mm"] => ("topology", Vec::new(), "st.head".to_owned()),
+            ["topology", "step_through", "seat_offset_mm"] => ("topology", Vec::new(), "st.seat".to_owned()),
             // An extra tube's end node is "extra:<tube>:<end>".
             ["topology", "extra_tubes", _, end, "fraction"] => ("add_tube", member(node.id.split(':').nth(1)?), format!("{end}_fraction")),
             ["tube_overrides", tube, "bends", i, leaf] => ("profile", member(tube), format!("b{i}.{leaf}")),
@@ -672,16 +672,9 @@ fn node_tap(node: &Node) -> Option<Tap> {
     })
 }
 
-/// Whether a tap opens a panel with no field for the handle: a tube's, or a component's whose
-/// number is edited elsewhere (the saddle reports the post's length, the stem its spacers).
+/// Whether a tap opens a panel with no field for the handle: only a tube's fallback for a finger.
 fn no_number(tap: &Tap) -> bool {
-    match tap {
-        Tap::Tube(_) => true,
-        Tap::Component(id, key) => {
-            matches!((id.split(':').next(), key.as_str()), (Some("saddle"), "exposed_length_mm") | (Some("stem"), "spacer_stack_mm"))
-        }
-        _ => false,
-    }
+    matches!(tap, Tap::Tube(_))
 }
 
 fn open_tap(app: &mut BikeCraftApp, ctx: &egui::Context, tap: Tap) {
@@ -1013,6 +1006,15 @@ fn apply_pending_component(app: &mut BikeCraftApp, ctx: &egui::Context) {
         return;
     }
     set_component_selectors(app, waiting.selectors.clone());
+    if !waiting.selectors.is_empty() && !shows_selectors(app, &waiting.selectors) {
+        if let Some(p) = app.panel_mut() {
+            for (k, _) in &waiting.selectors {
+                p.sel.remove(*k);
+            }
+        }
+        app.reset_draft();
+        return;
+    }
     if !waiting.key.is_empty() {
         focus_field(app, &waiting.key);
     }
@@ -1040,24 +1042,46 @@ fn set_component_selectors(app: &mut BikeCraftApp, selectors: Selectors) {
     }
 }
 
+fn shows_selectors(app: &BikeCraftApp, selectors: &[(&'static str, String)]) -> bool {
+    app.panel().is_some_and(|p| {
+        selectors.iter().all(|(k, v)| {
+            p.draft_keys.iter().position(|d| d == *k).and_then(|i| p.draft_base.get(i)).or_else(|| p.sel.get(*k)) == Some(v)
+        })
+    })
+}
+
 /// Open the panel of the component `id`, on the field `key` when it has one.
+// Kept out of line on wasm: saved 213 B when measured at 7ef3603d5.
+#[cfg_attr(target_family = "wasm", inline(never))]
 fn open_component(app: &mut BikeCraftApp, ctx: &egui::Context, id: &str, key: &str) {
-    let Some((cmd, selectors)) = component_panel(id) else { return };
-    let same = app.panel().is_some_and(|p| p.cmd == cmd && selectors.iter().all(|(k, v)| p.sel.get(*k) == Some(v)));
+    let Some((mut cmd, mut selectors)) = component_panel(id) else { return };
+    let mut field = key;
+    match (cmd, key) {
+        ("saddle", "exposed_length_mm") => cmd = "seatpost",
+        ("stem", "spacer_stack_mm") => cmd = "headset",
+        ("routing", "distance_mm") => field = "g.distance_mm",
+        ("routing", "diameter_mm") => field = "r.diameter_mm",
+        _ if (id == "fork" || id == "wheel.front") && app.doc().document["special_frame"]["family"] == "long_john" => {
+            cmd = "long_john";
+            selectors.clear();
+        }
+        _ => {}
+    }
+    let same = app.panel().is_some_and(|p| p.cmd == cmd) && shows_selectors(app, &selectors);
     if !same && app.panel_holds() {
         app.pending_reading = None;
         app.pending_cmd = Some(cmd);
-        wait_for(app, ctx, None, cmd, selectors, key.to_owned());
+        wait_for(app, ctx, None, cmd, selectors, field.to_owned());
     } else {
         app.open_command(cmd);
         if !same {
             set_component_selectors(app, selectors.clone());
         }
         if let Some(opened) = app.panel().filter(|p| p.cmd == cmd).map(|p| p.opened) {
-            focus_field(app, key);
+            focus_field(app, field);
             // Its row may not be in the panel yet: ask again once the module is here.
             if module_loading(app) {
-                wait_for(app, ctx, Some(opened), cmd, selectors, key.to_owned());
+                wait_for(app, ctx, Some(opened), cmd, selectors, field.to_owned());
             }
         }
     }
@@ -2593,12 +2617,12 @@ mod title_tests {
 mod tap_tests {
     use super::*;
 
-    /// No example project draws the saddle's or the stem's own handle, so the rule is held here.
+    /// Every routed component handle has a field; only a tube's fallback is drawn small.
     #[test]
     fn only_handles_without_a_number_are_drawn_small() {
         let part = |id: &str, key: &str| no_number(&Tap::Component(id.into(), key.into()));
         assert!(no_number(&Tap::Tube("top_tube".into())));
-        assert!(part("saddle", "exposed_length_mm") && part("stem", "spacer_stack_mm"));
+        assert!(!part("saddle", "exposed_length_mm") && !part("stem", "spacer_stack_mm"));
         assert!(!part("post", "exposed_length_mm") && !part("headset", "spacer_stack_mm"));
         assert!(!part("saddle", "saddle_fore_aft_mm") && !no_number(&Tap::Reading("top_tube")));
     }

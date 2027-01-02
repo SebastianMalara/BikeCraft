@@ -342,7 +342,9 @@ fn anchor(r: &Value, view: &str, id: &str, key: &str) -> Option<Point> {
                         2,
                         doc["brakes"][end][key].as_f64()? / 2.,
                     ),
-                    "mount_radius_mm" if side => point(&b["mount_center_mm"])?,
+                    "mount_radius_mm" if side && b["bridge_mount"]["status"] != "attached" => {
+                        point(&b["mount_center_mm"])?
+                    }
                     _ => return None,
                 }
             } else if let Some(end) = id.strip_prefix("fender:") {
