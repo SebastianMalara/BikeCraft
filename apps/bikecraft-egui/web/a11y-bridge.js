@@ -30,6 +30,24 @@ function text(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
 
+// The line each node last wrote into a region, so a node that leaves the tree
+// or stops being a live region takes its line back out; a line another node
+// has since written is left alone. Clearing says nothing new.
+const written = new Map();
+
+function write(el, n) {
+  const label = n.label || "";
+  const previous = written.get(n.id);
+  if (previous && previous.el !== el) retract(n.id, previous);
+  text(el, label);
+  written.set(n.id, { el, label });
+}
+
+function retract(id, w) {
+  if (w.el.textContent === w.label) text(w.el, "");
+  written.delete(id);
+}
+
 export function connect(action) {
   canvas.setAttribute("role", "group");
   canvas.setAttribute("aria-label", "BikeCraft Studio");
@@ -121,8 +139,9 @@ export function update(delta) {
   if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   for (const n of changes) {
     nodes.set(n.id, n);
-    if (n.role === "status") text(status, n.label || "");
-    if (n.role === "alert") text(alert, n.label || "");
+    if (n.role === "status") write(status, n);
+    if (n.role === "alert") write(alert, n);
+    if (n.role !== "status" && n.role !== "alert" && written.has(n.id)) retract(n.id, written.get(n.id));
   }
 
   // egui sends a complete root with child lists. Keep background data for
@@ -138,7 +157,12 @@ export function update(delta) {
     n.children.forEach(visit);
   }
   visit(root);
-  for (const id of nodes.keys()) if (!alive.has(id)) nodes.delete(id);
+  for (const id of nodes.keys()) {
+    if (alive.has(id)) continue;
+    nodes.delete(id);
+    const w = written.get(id);
+    if (w) retract(id, w);
+  }
 
   const shown = new Set();
   const bounds = canvas.getBoundingClientRect();
