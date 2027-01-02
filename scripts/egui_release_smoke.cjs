@@ -385,17 +385,16 @@ async function exercise(page) {
     // (export_job.rs fetch_fonts), and the staged index.html has no prefetch.
     const exportRequests = [];
     const exportModuleResponses = [];
-    let pdfPressed = false;
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
         const pathname = new URL(request.url()).pathname;
-        if (/export-worker\.js|\/export\//.test(pathname)) exportRequests.push(pathname);
+        if (/export-worker\.js|\/export\//.test(pathname)) exportRequests.push(request);
     });
     page.on('response', response => {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
         const pathname = new URL(response.url()).pathname;
         assets.push(pathname);
-        if (pathname.endsWith('/export/bikecraft_export_bg.wasm')) exportModuleResponses.push(pdfPressed);
+        if (pathname.endsWith('/export/bikecraft_export_bg.wasm')) exportModuleResponses.push(pathname);
     });
     await ready(page, { goto: true, label: 'load' });
     // The revision of the build really served, written into the run's log; the
@@ -498,13 +497,38 @@ async function exercise(page) {
     const pdfPhase = await phase(page, 'pdf', PDF_MS, async mark => {
         mark('no export-worker or export-module request before the press');
         assert.equal(exportRequests.length, 0,
-            `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
+            `the pdf phase: export requested before the press (saw ${exportRequests.map(r => r.url()).join(', ') || 'none'})`);
+        await page.evaluate(() => {
+            window.__pdfPressTime = null;
+            window.addEventListener('pointerdown', e => { window.__pdfPressTime = e.timeStamp; }, { capture: true, once: true });
+        });
         const downloaded = page.waitForEvent('download', { timeout: 0 });
         downloaded.catch(() => {}); // observed: a deadline during the click must not crash the process
         await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true);
-        pdfPressed = true;
         mark(`the download from the "${PDF_NAME}" control`);
         const file = await downloaded;
+        mark('the export requests to finish');
+        await Promise.all(exportRequests.map(r => r.response().then(res => res?.finished(), () => {})));
+        const timing = await page.evaluate(() => {
+            const all = performance.getEntriesByType('resource');
+            return {
+                total: all.length,
+                press: window.__pdfPressTime,
+                entries: all.map(e => ({ path: new URL(e.name).pathname, startTime: e.startTime }))
+                    .filter(e => /export-worker\.js|\/export\//.test(e.path)),
+            };
+        });
+        assert.ok(timing.total < 250, `resource timing buffer full (${timing.total} >= 250)`);
+        assert.ok(timing.press !== null, 'the pdf phase: pointerdown was not recorded');
+        const workerEntries = timing.entries.filter(e => /export-worker\.js/.test(e.path));
+        const workerReqs = exportRequests.filter(r => /export-worker\.js/.test(r.url()));
+        assert.ok(workerEntries.length >= workerReqs.length && workerEntries.length > 0,
+            `the pdf phase: export-worker entries (${workerEntries.length}) < requests (${workerReqs.length})`);
+        for (const e of timing.entries) {
+            assert.ok(e.startTime >= timing.press,
+                `export requested before the press (${e.path} ${Math.round(timing.press - e.startTime)} ms early)`);
+        }
+        console.log(`Studio: PDF press ${Math.round(timing.press)}, first export request ${Math.round(Math.min(...timing.entries.map(e => e.startTime)))}`);
         mark('the PDF file on disk');
         const pdfPath = await file.path();
         mark('reading the PDF');
@@ -513,8 +537,8 @@ async function exercise(page) {
     const pdf = pdfPhase.value;
     console.log(`Studio: PDF download ${pdfPhase.ms} ms`);
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-    assert.ok(exportModuleResponses.some(afterPress => afterPress),
-        'the pdf phase: the export module response did not come after the press');
+    assert.ok(exportModuleResponses.length > 0,
+        'the pdf phase: no export module response came');
     await shot(page, '06-first-export');
     assert.deepEqual(errors, []);
     console.log(`Studio: edited, saved, reopened and downloaded first PDF (${pdf.length} bytes)`);
