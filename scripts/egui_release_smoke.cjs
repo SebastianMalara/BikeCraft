@@ -132,7 +132,7 @@ async function ready(page, options = {}) {
 // overlay painted on the canvas, so visibility here proves nothing about
 // hit-testing: the step's result (the evidence each caller waits for) is what
 // catches a covered control. The 75 ms press-to-release delay is unchanged.
-async function clickNamed(page, mark, role, name, label, exact = false, beforePress) {
+async function clickNamed(page, mark, role, name, label, exact = false) {
     mark(`the "${label}" control`);
     const locator = page.locator('#studio-tree').getByRole(role, exact ? { name, exact: true } : { name });
     await locator.waitFor({ timeout: 0 });
@@ -148,17 +148,7 @@ async function clickNamed(page, mark, role, name, label, exact = false, beforePr
             `(${JSON.stringify(first)} then ${JSON.stringify(second)})`);
     }
     mark(`clicking the "${label}" control`);
-    const x = second.x + second.width / 2, y = second.y + second.height / 2;
-    if (beforePress) {
-        await page.mouse.move(x, y);
-        await page.waitForTimeout(250); // hover reactions come a frame later and their request event later still
-        beforePress();
-        await page.mouse.down();
-        await new Promise(r => setTimeout(r, 75));
-        await page.mouse.up();
-    } else {
-        await page.mouse.click(x, y, { delay: 75 });
-    }
+    await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2, { delay: 75 });
 }
 
 // Download through the named button: the download event is the evidence that
@@ -395,7 +385,6 @@ async function exercise(page) {
     // (export_job.rs fetch_fonts), and the staged index.html has no prefetch.
     const exportRequests = [];
     const exportModuleResponses = [];
-    let pdfPressed = false;
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
         const pathname = new URL(request.url()).pathname;
@@ -405,7 +394,7 @@ async function exercise(page) {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
         const pathname = new URL(response.url()).pathname;
         assets.push(pathname);
-        if (pathname.endsWith('/export/bikecraft_export_bg.wasm')) exportModuleResponses.push(pdfPressed);
+        if (pathname.endsWith('/export/bikecraft_export_bg.wasm')) exportModuleResponses.push(pathname);
     });
     await ready(page, { goto: true, label: 'load' });
     // The revision of the build really served, written into the run's log; the
@@ -506,16 +495,35 @@ async function exercise(page) {
     await command(page, 'pdf', { role: 'button', name: PDF_NAME, exact: true, label: `the "${PDF_NAME}" button` });
     await shot(page, '05-pdf-panel');
     const pdfPhase = await phase(page, 'pdf', PDF_MS, async mark => {
+        mark('no export-worker or export-module request before the press');
+        assert.equal(exportRequests.length, 0,
+            `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
+        await page.evaluate(() => {
+            window.__pdfPressTime = null;
+            window.addEventListener('pointerdown', e => { window.__pdfPressTime = e.timeStamp; }, { capture: true, once: true });
+        });
         const downloaded = page.waitForEvent('download', { timeout: 0 });
         downloaded.catch(() => {}); // observed: a deadline during the click must not crash the process
-        await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true, () => {
-            mark('no export-worker or export-module request before the press');
-            assert.equal(exportRequests.length, 0,
-                `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
-            pdfPressed = true;
-        });
+        await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true);
         mark(`the download from the "${PDF_NAME}" control`);
         const file = await downloaded;
+        const timing = await page.evaluate(() => {
+            const all = performance.getEntriesByType('resource');
+            return {
+                total: all.length,
+                press: window.__pdfPressTime,
+                entries: all.map(e => ({ path: new URL(e.name).pathname, startTime: e.startTime }))
+                    .filter(e => /export-worker\.js|\/export\//.test(e.path)),
+            };
+        });
+        assert.ok(timing.total < 250, `resource timing buffer full (${timing.total} >= 250)`);
+        assert.ok(timing.press !== null, 'the pdf phase: pointerdown was not recorded');
+        assert.ok(timing.entries.some(e => /export-worker\.js/.test(e.path)),
+            'the pdf phase: no export-worker.js resource entry');
+        for (const e of timing.entries) {
+            assert.ok(e.startTime >= timing.press,
+                `export requested before the press (${e.path} ${Math.round(timing.press - e.startTime)} ms early)`);
+        }
         mark('the PDF file on disk');
         const pdfPath = await file.path();
         mark('reading the PDF');
@@ -524,8 +532,8 @@ async function exercise(page) {
     const pdf = pdfPhase.value;
     console.log(`Studio: PDF download ${pdfPhase.ms} ms`);
     assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-    assert.ok(exportModuleResponses.some(afterPress => afterPress),
-        'the pdf phase: the export module response did not come after the press');
+    assert.ok(exportModuleResponses.length > 0,
+        'the pdf phase: no export module response came');
     await shot(page, '06-first-export');
     assert.deepEqual(errors, []);
     console.log(`Studio: edited, saved, reopened and downloaded first PDF (${pdf.length} bytes)`);
