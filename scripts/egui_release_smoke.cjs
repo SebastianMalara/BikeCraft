@@ -388,7 +388,7 @@ async function exercise(page) {
     page.on('pageerror', error => errors.push(error.message));
     page.on('request', request => {
         const pathname = new URL(request.url()).pathname;
-        if (/export-worker\.js|\/export\//.test(pathname)) exportRequests.push(pathname);
+        if (/export-worker\.js|\/export\//.test(pathname)) exportRequests.push(request);
     });
     page.on('response', response => {
         if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
@@ -497,7 +497,7 @@ async function exercise(page) {
     const pdfPhase = await phase(page, 'pdf', PDF_MS, async mark => {
         mark('no export-worker or export-module request before the press');
         assert.equal(exportRequests.length, 0,
-            `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
+            `the pdf phase: export requested before the press (saw ${exportRequests.map(r => r.url()).join(', ') || 'none'})`);
         await page.evaluate(() => {
             window.__pdfPressTime = null;
             window.addEventListener('pointerdown', e => { window.__pdfPressTime = e.timeStamp; }, { capture: true, once: true });
@@ -507,6 +507,8 @@ async function exercise(page) {
         await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true);
         mark(`the download from the "${PDF_NAME}" control`);
         const file = await downloaded;
+        mark('the export requests to finish');
+        await Promise.all(exportRequests.map(r => r.response().then(res => res?.finished(), () => {})));
         const timing = await page.evaluate(() => {
             const all = performance.getEntriesByType('resource');
             return {
@@ -518,12 +520,15 @@ async function exercise(page) {
         });
         assert.ok(timing.total < 250, `resource timing buffer full (${timing.total} >= 250)`);
         assert.ok(timing.press !== null, 'the pdf phase: pointerdown was not recorded');
-        assert.ok(timing.entries.some(e => /export-worker\.js/.test(e.path)),
-            'the pdf phase: no export-worker.js resource entry');
+        const workerEntries = timing.entries.filter(e => /export-worker\.js/.test(e.path));
+        const workerReqs = exportRequests.filter(r => /export-worker\.js/.test(r.url()));
+        assert.ok(workerEntries.length >= workerReqs.length && workerEntries.length > 0,
+            `the pdf phase: export-worker entries (${workerEntries.length}) < requests (${workerReqs.length})`);
         for (const e of timing.entries) {
             assert.ok(e.startTime >= timing.press,
                 `export requested before the press (${e.path} ${Math.round(timing.press - e.startTime)} ms early)`);
         }
+        console.log(`Studio: PDF press ${Math.round(timing.press)}, first export request ${Math.round(Math.min(...timing.entries.map(e => e.startTime)))}`);
         mark('the PDF file on disk');
         const pdfPath = await file.path();
         mark('reading the PDF');
