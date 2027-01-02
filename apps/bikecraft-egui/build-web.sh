@@ -81,7 +81,7 @@ msgs=$(mktemp)
 # BIKECRAFT_EXPORT_SMOKE=1 links the browser export smoke driver (?export_smoke=1,
 # app/tests/export-web.cjs); the release build leaves it out.
 smoke_feature=""
-[ -n "$BIKECRAFT_EXPORT_SMOKE" ] && smoke_feature="--features export-smoke"
+[ "$BIKECRAFT_EXPORT_SMOKE" = "1" ] && smoke_feature="--features export-smoke"
 cargo build --config "paths = ['$eframe_patch', '$resvg_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
   $smoke_feature \
   --message-format=json-render-diagnostics > "$msgs"
