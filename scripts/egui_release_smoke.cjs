@@ -148,8 +148,16 @@ async function clickNamed(page, mark, role, name, label, exact = false, beforePr
             `(${JSON.stringify(first)} then ${JSON.stringify(second)})`);
     }
     mark(`clicking the "${label}" control`);
-    beforePress?.();
-    await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2, { delay: 75 });
+    const x = second.x + second.width / 2, y = second.y + second.height / 2;
+    if (beforePress) {
+        await page.mouse.move(x, y);
+        beforePress();
+        await page.mouse.down();
+        await new Promise(r => setTimeout(r, 75));
+        await page.mouse.up();
+    } else {
+        await page.mouse.click(x, y, { delay: 75 });
+    }
 }
 
 // Download through the named button: the download event is the evidence that

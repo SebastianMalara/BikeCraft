@@ -9,7 +9,8 @@ const base = process.argv[2];
 const dataPath = /\/parts\/drive_config_v1\.[0-9a-f]{12}\.json$/, oldPath = /\/parts\/drive_config_v1\.json$/;
 const snippetPath = /\/snippets\/[^/]+\/[^/]+\.js$/;
 async function main() {
-    let asked = { hashed: 0, alternate: 0 }, wrong = false, oldIndex = false, hashed = '';
+    const asked = { hashed: 0, alternate: 0 };
+    let wrong = false, oldIndex = false, hashed = '';
     const server = http.createServer(async (req, res) => {
         const path = new URL(req.url, base).pathname;
         let url = req.url.slice(1);
@@ -41,6 +42,7 @@ async function main() {
         const failed = p => p.waitForFunction(() => /could not be loaded/i.test(document.querySelector('[role=alert]')?.textContent || ''), null, { timeout: 60000 });
         const retry = p => p.locator('#studio-tree [aria-label="Try again"]').first().evaluate(e => e.click());
         await chain(await open()); // cold open: module and data load, the configurator opens
+        assert.deepEqual(asked, { hashed: 1, alternate: 0 }, 'cold open one fetch');
         wrong = true; // wrong body: the real file plus one newline, then Retry
         const page = await open();
         await failed(page);
