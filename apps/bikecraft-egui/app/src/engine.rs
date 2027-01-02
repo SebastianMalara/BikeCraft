@@ -277,6 +277,10 @@ impl Engine {
         let mut db = usvg::fontdb::Database::new();
         db.load_font_data(drawing_font().to_vec());
         db.set_sans_serif_family("DejaVu Sans");
+        // usvg tries the named families, then the generic ones, then serif last;
+        // answer that too, or a family this table does not hold (system-ui)
+        // drops the text without a word.
+        db.set_serif_family("DejaVu Sans");
         let options = usvg::Options { font_family: "DejaVu Sans".into(), fontdb: Arc::new(db), ..Default::default() };
         Ok(Self { last: Default::default(), resources, tubes, options })
     }
