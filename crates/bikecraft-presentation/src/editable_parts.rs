@@ -363,12 +363,17 @@ fn components(parts: &mut Value, doc: &Value, g: &Value) {
         }
         let brake = &doc["brakes"][side];
         if brake["kind"] == "rim" {
+            let fields: &[&str] = if brake["bridge_mount"].is_null() {
+                &["mount_radius_mm", "pad_drop_mm"]
+            } else {
+                &["pad_drop_mm"]
+            };
             add(
                 &format!("brake:{side}"),
                 "brakes",
                 &format!("brake-{side}-rim-"),
                 brake,
-                &["mount_radius_mm", "pad_drop_mm"],
+                fields,
                 &["pad_gap"],
             );
         } else {

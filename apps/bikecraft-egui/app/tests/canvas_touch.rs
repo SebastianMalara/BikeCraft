@@ -179,10 +179,6 @@ fn expected(drivers: &[String]) -> Option<(&'static str, Id)> {
     })
 }
 
-/// Component handles whose panel has no field for the number: the saddle handle
-/// reports the post's exposed length, the stem handle the spacers under it.
-const NO_FIELD: [(&str, &str); 2] = [("saddle", "exposed_length_mm"), ("stem", "spacer_stack_mm")];
-
 /// The tube of a handle that no panel has a field for: a finger's tap opens the tube's panel,
 /// where it is the nearest handle.
 fn tube_of(id: &str) -> Option<&str> {
@@ -203,23 +199,25 @@ fn wanted(h: &mut Harness<'static, State>, id: &str) -> Option<Want> {
     let (component, drivers) = drivers(h, id);
     let Some(component) = component else { return expected(&drivers).map(|(cmd, field)| (cmd, Some(field))) };
     let kind = component.split(':').next().unwrap_or_default();
-    let cmd = match kind {
-        "fork" => "fork",
-        "headset" => "headset",
-        "stem" => "stem",
-        "handlebar" => "handlebar",
-        "saddle" => "saddle",
-        "post" => "seatpost",
-        "wheel.front" | "wheel.rear" => "wheels",
-        "brake" => "brakes",
-        "crankset" => "cranks",
-        "chain" => "chain",
-        "pedals" => "pedals",
-        "chainring" | "cassette" => "chainrings",
-        other => panic!("{id}: no panel listed here for {other}"),
-    };
     let key = id.rsplit('/').next().unwrap_or_default();
-    Some((cmd, (!NO_FIELD.contains(&(kind, key))).then(|| Id::NULL.with(("form-field", key)))))
+    let cmd = match (kind, key) {
+        ("saddle", "exposed_length_mm") => "seatpost",
+        ("stem", "spacer_stack_mm") => "headset",
+        ("fork", _) => "fork",
+        ("headset", _) => "headset",
+        ("stem", _) => "stem",
+        ("handlebar", _) => "handlebar",
+        ("saddle", _) => "saddle",
+        ("post", _) => "seatpost",
+        ("wheel.front" | "wheel.rear", _) => "wheels",
+        ("brake", _) => "brakes",
+        ("crankset", _) => "cranks",
+        ("chain", _) => "chain",
+        ("pedals", _) => "pedals",
+        ("chainring" | "cassette", _) => "chainrings",
+        _ => panic!("{id}: no panel listed here for {kind}"),
+    };
+    Some((cmd, Some(Id::NULL.with(("form-field", key)))))
 }
 
 /// The open panel and focused field are `want`, and the field is in view.

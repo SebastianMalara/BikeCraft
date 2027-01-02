@@ -42,6 +42,9 @@ enum Gap {
 /// Drag writes `special_frame`; the panel's Apply saves that one study number.
 const BUCKET_HEIGHT: Gap = Gap::Differs("special_frame.configuration.bucket_height_mm studies.long_john.configuration.bucket_height_mm");
 const BUCKET_LENGTH: Gap = Gap::Differs("special_frame.configuration.bucket_length_mm studies.long_john.configuration.bucket_length_mm");
+const LJ_FORK_LENGTH: Gap = Gap::Differs("special_frame.configuration.fork_length_mm studies.long_john.configuration.fork_length_mm");
+const LJ_FORK_OFFSET: Gap = Gap::Differs("special_frame.configuration.fork_offset_mm studies.long_john.configuration.fork_offset_mm");
+const LJ_TIRE_RADIUS: Gap = Gap::Differs("special_frame.configuration.front_tire_radius_mm studies.long_john.configuration.front_tire_radius_mm");
 /// Drag writes the frame's deck; the panel's Apply saves that one study number.
 const DECK_BACK: Gap = Gap::Differs(
     "evidence.longtail.note evidence.topology.note geometry.longtail.deck_length_mm geometry.topology.joints.2.position_mm.0 geometry.topology.joints.3.position_mm.0 studies.longtail.project.configuration.deck_length_mm",
@@ -64,22 +67,16 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("mounted", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("mounted", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("mounted", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("mounted", "component/saddle/exposed_length_mm", Gap::NoField("saddle"), "step 2 (3.5)"),
-    ("mounted", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
     ("mounted", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("mounted", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
     // rider-shown
     ("rider-shown", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("rider-shown", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("rider-shown", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("rider-shown", "component/saddle/exposed_length_mm", Gap::NoField("saddle"), "step 2 (3.5)"),
-    ("rider-shown", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
     ("rider-shown", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("rider-shown", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
     // step-through
-    ("step-through", "top_head_joint", Gap::NoField("special"), "step 2 (3.5)"),
     ("step-through", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("step-through", "top_seat_joint", Gap::NoField("special"), "step 2 (3.5)"),
     // longtail (also covers hosted stays on bb_shell and seat_tube)
     ("longtail", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("longtail", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
@@ -94,10 +91,10 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("longtail", "joint:longtail-back-left", DECK_BACK, "unplanned (reported)"),
     ("longtail", "joint:longtail-front-drive", DECK_FRONT, "unplanned (reported)"),
     ("longtail", "joint:longtail-front-left", DECK_FRONT, "unplanned (reported)"),
-    // long-john (rear wheel closed by step 3; front/fork wait for step 2)
-    ("long-john", "component/fork/fork_length_mm", Gap::NoField("fork"), "step 2 (3.5)"),
-    ("long-john", "component/fork/fork_offset_mm", Gap::NoField("fork"), "step 2 (3.5)"),
-    ("long-john", "component/wheel.front/front_tire_radius_mm", Gap::NoField("wheels"), "step 2 (3.5)"),
+    // long-john (step 2 routed fork/front wheel to the study; write parity matches bucket)
+    ("long-john", "component/fork/fork_length_mm", LJ_FORK_LENGTH, "unplanned (reported)"),
+    ("long-john", "component/fork/fork_offset_mm", LJ_FORK_OFFSET, "unplanned (reported)"),
+    ("long-john", "component/wheel.front/front_tire_radius_mm", LJ_TIRE_RADIUS, "unplanned (reported)"),
     ("long-john", "component/bucket/bucket_height_mm", BUCKET_HEIGHT, "unplanned (reported)"),
     ("long-john", "component/bucket/bucket_length_mm", BUCKET_LENGTH, "unplanned (reported)"),
     // two-bridges
@@ -132,10 +129,6 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("cables", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("cables", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("cables", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("cables", "component/saddle/exposed_length_mm", Gap::NoField("saddle"), "step 2 (3.5)"),
-    ("cables", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
-    ("cables", "component/guide:g1/distance_mm", Gap::NoField("routing"), "step 2 (3.5)"),
-    ("cables", "component/route:r1/diameter_mm", Gap::NoField("routing"), "step 2 (3.5)"),
     ("cables", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("cables", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
     // bridge-caliper
@@ -153,9 +146,6 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("bridge-caliper", "bridge:seat_bridge:start", Gap::OpensNothing, "step 7 (3.3)"),
     ("bridge-caliper", "bridge:seat_bridge:end", Gap::OpensNothing, "step 7 (3.3)"),
     ("bridge-caliper", "bend:seat_bridge:0", Gap::OpensNothing, "step 7 (3.3)"),
-    ("bridge-caliper", "component/saddle/exposed_length_mm", Gap::NoField("saddle"), "step 2 (3.5)"),
-    ("bridge-caliper", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
-    ("bridge-caliper", "component/brake:rear/mount_radius_mm", Gap::NoField("brakes"), "step 2 (3.5)"),
     ("bridge-caliper", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("bridge-caliper", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
     // custom-joints (exact lasting exceptions from section 3.4)
@@ -169,11 +159,9 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("position-control-height", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("position-control-height", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("position-control-height", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("position-control-height", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
     ("position-control-xy", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("position-control-xy", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("position-control-xy", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("position-control-xy", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
     ("position-control-xy", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("position-control-xy", "component/wheel.rear/rim_bsd_mm", RIM, "unplanned (reported)"),
     ("position-control-height", "component/wheel.front/rim_bsd_mm", RIM, "unplanned (reported)"),
@@ -183,8 +171,6 @@ const KNOWN_GAPS: &[(&str, &str, Gap, &str)] = &[
     ("position-control-off", "top_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("position-control-off", "down_head_joint", Gap::OpensNothing, "step 4 (3.1)"),
     ("position-control-off", "top_seat_joint", Gap::OpensNothing, "step 4 (3.1)"),
-    ("position-control-off", "component/saddle/exposed_length_mm", Gap::NoField("saddle"), "step 2 (3.5)"),
-    ("position-control-off", "component/stem/spacer_stack_mm", Gap::NoField("stem"), "step 2 (3.5)"),
 ];
 
 fn harness(size: Vec2) -> Harness<'static, State> {
@@ -440,7 +426,6 @@ fn fixtures(engine: &Engine) -> Vec<Fixture> {
                 "bridge:seat_bridge:end",
                 "bend:seat_bridge:0",
                 "component/brake:front/rotor_diameter_mm",
-                "component/brake:rear/mount_radius_mm",
             ],
         ),
         fixture(2, "position-control-height", pos_height, &["component/saddle/height_mm"]),
@@ -704,8 +689,8 @@ fn expected_target(app: &BikeCraftApp, node_id: &str) -> Target {
     targets.swap_remove(0)
 }
 
-/// Document paths whose values differ; numbers within `tolerance(a, b)` are equal.
-fn differences(a: &Value, b: &Value, path: &str, tolerance: fn(f64, f64) -> f64, out: &mut Vec<String>) {
+/// Document paths whose values differ; numbers within `tolerance(path, a, b)` are equal.
+fn differences(a: &Value, b: &Value, path: &str, tolerance: fn(&str, f64, f64) -> f64, out: &mut Vec<String>) {
     let join = |key: &str| if path.is_empty() { key.to_owned() } else { format!("{path}.{key}") };
     match (a, b) {
         (Value::Object(x), Value::Object(y)) => {
@@ -723,7 +708,7 @@ fn differences(a: &Value, b: &Value, path: &str, tolerance: fn(f64, f64) -> f64,
         }
         _ => {
             let equal = match (a.as_f64(), b.as_f64()) {
-                (Some(x), Some(y)) => (x - y).abs() <= tolerance(x, y),
+                (Some(x), Some(y)) => (x - y).abs() <= tolerance(path, x, y),
                 _ => a == b,
             };
             if !equal {
@@ -734,14 +719,14 @@ fn differences(a: &Value, b: &Value, path: &str, tolerance: fn(f64, f64) -> f64,
 }
 
 /// The same number given to both sides: only the solver's noise may differ.
-fn exact(_: f64, _: f64) -> f64 {
+fn exact(_: &str, _: f64, _: f64) -> f64 {
     0.001
 }
 
 /// A node drag has more decimals than its field shows: one in millimetres,
 /// one of a percentage for a fraction.
-fn solved(a: f64, b: f64) -> f64 {
-    if a.abs().max(b.abs()) <= 1.0 { 0.001 } else { 0.051 }
+fn solved(path: &str, a: f64, b: f64) -> f64 {
+    if path.ends_with("fraction") || (a.abs().max(b.abs()) <= 1.0 && !path.ends_with("_mm")) { 0.001 } else { 0.051 }
 }
 
 fn leak(text: String) -> &'static str {
@@ -788,7 +773,7 @@ fn write_gap(a: &mut BikeCraftApp, node_id: &str, want: &Target, what: &str) -> 
         assert!(field.enabled, "{what}: field {key} must be enabled");
         (index, field.unit().unwrap_or_else(|| panic!("{what}: {key} is no number")), field.value.clone())
     };
-    let tolerance: fn(f64, f64) -> f64;
+    let tolerance: fn(&str, f64, f64) -> f64;
     let expected = match want.route(component.as_deref(), &before).mode {
         Mode::Primary | Mode::Reading => {
             tolerance = exact;
@@ -862,7 +847,7 @@ fn write_gap(a: &mut BikeCraftApp, node_id: &str, want: &Target, what: &str) -> 
             let dragged = number(&expected, format!("/geometry/longtail/{key}"))
                 .or_else(|| number(&expected, format!("/special_frame/configuration/{key}")));
             let (saved, dragged) = (saved.expect(what), dragged.expect(what));
-            assert!((saved - dragged).abs() <= tolerance(saved, dragged), "{what}: {path} holds {saved}, typed {dragged}");
+            assert!((saved - dragged).abs() <= tolerance(path, saved, dragged), "{what}: {path} holds {saved}, typed {dragged}");
         }
         (!paths.is_empty()).then(|| Gap::Differs(leak(paths.join(" "))))
     } else {
@@ -1166,4 +1151,154 @@ fn inventory_phone_finger_pass() {
         touch_tap(&mut h, pos);
         assert_eq!(app(&mut h).panel().map(|p| p.cmd), None, "lasting exception {id} must open nothing");
     }
+}
+
+#[test]
+fn step_2_routing_selects_item_prompts_and_writes_nothing() {
+    let engine = Engine::new().expect("engine");
+    let fixture_doc = |name: &str| fixtures(&engine).into_iter().find(|f| f.name == name).expect(name).doc;
+
+    // Two guides and two routes: tapping the second switches view and item.
+    let cables = engine
+        .operation(
+            "assembly.cables",
+            json!({
+                "document": example("gravel-seating"),
+                "changes": {
+                    "guides": [
+                        {"id": "g0", "tube": "down_tube", "reference": "start", "distance_mm": 90.0},
+                        {"id": "g1", "tube": "down_tube", "reference": "start", "distance_mm": 190.0}
+                    ],
+                    "routes": [
+                        {"id": "r0", "waypoints": [[0.0, -50.0, 100.0], [220.0, -20.0, 220.0]], "diameter_mm": 4.0, "bend_radius_mm": 40.0},
+                        {"id": "r1", "waypoints": [[20.0, 50.0, 120.0], [260.0, 20.0, 260.0]], "diameter_mm": 5.0, "bend_radius_mm": 40.0}
+                    ]
+                }
+            }),
+        )
+        .expect("two cables");
+
+    for (size, touch) in [(vec2(1440.0, 900.0), false), (vec2(390.0, 844.0), true)] {
+        let mut h = harness(size);
+        h.step();
+        for (id, start_view, start_item, want_item, want_field) in [
+            ("component/guide:g1/distance_mm", "boss", "g:g0", "g:g1", "g.distance_mm"),
+            ("component/route:r1/diameter_mm", "steering", "r:r0", "r:r1", "r.diameter_mm"),
+        ] {
+            load_doc(&mut h, cables.clone(), "two-cables", false);
+            let before = app(&mut h).doc().document.clone();
+            let step = app(&mut h).doc().history.current();
+            app(&mut h).open_command("routing");
+            app(&mut h).form_select("view", start_view.into());
+            app(&mut h).form_select("item", start_item.into());
+            settle(&mut h);
+            let pos = handle_at(&h, id);
+            // At 390x844 the open modal window can cover the handle: close first on the narrow sheet.
+            if touch && app(&mut h).probe.window.is_some_and(|w| w.contains(pos)) {
+                app(&mut h).close_panel();
+                settle(&mut h);
+            }
+            let pos = handle_at(&h, id);
+            if touch {
+                touch_tap(&mut h, pos);
+            } else {
+                click(&mut h, pos);
+            }
+            let p = app(&mut h).panel().expect("routing panel");
+            assert_eq!(p.cmd, "routing", "{size:?} {id}");
+            assert_eq!(p.sel.get("view").map(String::as_str), Some("lines"), "{size:?} {id}");
+            assert_eq!(p.sel.get("item").map(String::as_str), Some(want_item), "{size:?} {id}");
+            let field_id = Id::NULL.with(("form-field", want_field));
+            assert_eq!(h.ctx.memory(|m| m.focused()), Some(field_id), "{size:?} {id}");
+            let r = h.ctx.read_response(field_id).expect("field drawn");
+            assert!(r.interact_rect.height() >= 8.0, "{size:?} {id}: not visible: {r:?}");
+            assert_eq!(app(&mut h).doc().document, before, "{size:?} {id}: wrote document");
+            assert_eq!(app(&mut h).doc().history.current(), step, "{size:?} {id}: added undo step");
+        }
+    }
+
+    // Pending-changes prompt and zero writes across every routed family.
+    let mut h = harness(vec2(1440.0, 900.0));
+    h.step();
+    for (fixture, id, want_cmd, want_sel, want_field) in [
+        ("mounted", "component/saddle/exposed_length_mm", "seatpost", vec![], "exposed_length_mm"),
+        ("mounted", "component/stem/spacer_stack_mm", "headset", vec![], "spacer_stack_mm"),
+        ("step-through", "top_head_joint", "topology", vec![], "st.head"),
+        ("step-through", "top_seat_joint", "topology", vec![], "st.seat"),
+        ("cables", "component/guide:g1/distance_mm", "routing", vec![("view", "lines"), ("item", "g:g1")], "g.distance_mm"),
+        ("cables", "component/route:r1/diameter_mm", "routing", vec![("view", "lines"), ("item", "r:r1")], "r.diameter_mm"),
+        ("long-john", "component/fork/fork_length_mm", "long_john", vec![], "fork_length_mm"),
+        ("long-john", "component/fork/fork_offset_mm", "long_john", vec![], "fork_offset_mm"),
+        ("long-john", "component/wheel.front/front_tire_radius_mm", "long_john", vec![], "front_tire_radius_mm"),
+    ] {
+        let doc = fixture_doc(fixture);
+        load_doc(&mut h, doc, fixture, false);
+        let before = app(&mut h).doc().document.clone();
+        let step = app(&mut h).doc().history.current();
+
+        // Direct tap: no edits, no undo step.
+        let pos = handle_at(&h, id);
+        click(&mut h, pos);
+        assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some(want_cmd), "{fixture}::{id}");
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", want_field))), "{fixture}::{id}");
+        assert_eq!(app(&mut h).doc().document, before, "{fixture}::{id}: wrote doc");
+        assert_eq!(app(&mut h).doc().history.current(), step, "{fixture}::{id}: undo step");
+
+        // Unsaved changes in an open panel trigger the usual prompt.
+        app(&mut h).close_panel();
+        app(&mut h).open_command("primary");
+        settle(&mut h);
+        app(&mut h).panel_mut().unwrap().draft[0] = "999".into();
+        let mut pos = handle_at(&h, id);
+        if let Some(params) = app(&mut h).probe.layout.and_then(|l| l.params).filter(|r| r.contains(pos)) {
+            if let Some(view) = app(&mut h).doc_mut().views[0].as_mut() {
+                view.pan(vec2(params.left() - pos.x - 40.0, 0.0));
+                settle(&mut h);
+                pos = handle_at(&h, id);
+            }
+        }
+        click(&mut h, pos);
+        assert_eq!(app(&mut h).pending_cmd, Some(want_cmd), "{fixture}::{id}: missing prompt");
+        app(&mut h).answer_pending(None);
+        settle(&mut h);
+        assert_eq!(app(&mut h).panel().map(|p| p.cmd), Some("primary"), "{fixture}::{id}: cancel lost panel");
+        assert_eq!(app(&mut h).panel().unwrap().draft[0], "999", "{fixture}::{id}: cancel lost draft");
+
+        let pos = handle_at(&h, id);
+        click(&mut h, pos);
+        assert_eq!(app(&mut h).pending_cmd, Some(want_cmd), "{fixture}::{id}: missing second prompt");
+        app(&mut h).answer_pending(Some(false));
+        settle(&mut h);
+        let p = app(&mut h).panel().expect("target panel");
+        assert_eq!(p.cmd, want_cmd, "{fixture}::{id}: discard wrong panel");
+        for (k, v) in want_sel {
+            assert_eq!(p.sel.get(k).map(String::as_str), Some(v), "{fixture}::{id}: selector {k}");
+        }
+        assert_eq!(h.ctx.memory(|m| m.focused()), Some(Id::NULL.with(("form-field", want_field))), "{fixture}::{id}: discard focus");
+        assert_eq!(app(&mut h).doc().document, before, "{fixture}::{id}: prompt wrote doc");
+        assert_eq!(app(&mut h).doc().history.current(), step, "{fixture}::{id}: prompt undo step");
+    }
+
+    // Bridge-mounted rim brake hides mount_radius_mm; free rim brake keeps it.
+    load_doc(&mut h, fixture_doc("bridge-caliper"), "bridge-caliper", false);
+    assert!(
+        !app(&mut h).doc().drawing.scene["editable_parts"]["brake:rear"]["primary"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["key"] == "mount_radius_mm"),
+        "bridge-mounted rim brake must not expose mount_radius_mm"
+    );
+    let free_rim = engine
+        .operation("assembly.brakes", json!({"document": example("gravel-seating"), "changes": {"rear": {"kind": "rim"}}}))
+        .expect("free rim");
+    load_doc(&mut h, free_rim, "free-rim", false);
+    assert!(
+        app(&mut h).doc().drawing.scene["editable_parts"]["brake:rear"]["primary"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|row| row["key"] == "mount_radius_mm"),
+        "free rim brake must still expose mount_radius_mm"
+    );
 }
