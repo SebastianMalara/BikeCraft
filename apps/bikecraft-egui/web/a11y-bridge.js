@@ -19,6 +19,8 @@ const status = region("status", "polite");
 const alert = region("alert", "assertive");
 const nodes = new Map();
 const elements = new Map();
+// Ms a spoken line stays in its region; what is true stands in the mirrored tree (react-aria: 7 s).
+const said = new Map(), timers = new Map(), EXPIRY = 10000;
 const domId = id => "studio-" + id;
 
 function attr(el, key, value) {
@@ -121,8 +123,18 @@ export function update(delta) {
   if (document.documentElement.lang !== lang) document.documentElement.lang = lang;
   for (const n of changes) {
     nodes.set(n.id, n);
-    if (n.role === "status") text(status, n.label || "");
-    if (n.role === "alert") text(alert, n.label || "");
+    if (n.role !== "status" && n.role !== "alert") continue;
+    const el = n.role === "status" ? status : alert, label = n.label || "";
+    // Key is node, role and label: a resent node stays silent, a node promoted
+    // from status to alert still speaks, and a qualifying line really changes the
+    // region (add or drop one U+200B) even when it already holds the same words.
+    const last = said.get(n.id);
+    if (last && last.role === n.role && last.label === label) continue;
+    said.set(n.id, { role: n.role, label });
+    if (!label.replace(/\u200b/g, "")) continue;
+    text(el, el.textContent === label ? (label.endsWith("\u200b") ? label.slice(0, -1) : label + "\u200b") : label);
+    clearTimeout(timers.get(el));
+    timers.set(el, setTimeout(() => text(el, ""), EXPIRY));
   }
 
   // egui sends a complete root with child lists. Keep background data for
@@ -138,30 +150,34 @@ export function update(delta) {
     n.children.forEach(visit);
   }
   visit(root);
-  for (const id of nodes.keys()) if (!alive.has(id)) nodes.delete(id);
+  for (const id of nodes.keys()) if (!alive.has(id)) { nodes.delete(id); said.delete(id); }
 
   const shown = new Set();
   const bounds = canvas.getBoundingClientRect();
   const positions = new Map();
   function render(id, parent) {
     const n = nodes.get(id);
-    if (!n || shown.has(id) || n.role === "status" || n.role === "alert") return;
-    if (!n.role) {
+    if (!n || shown.has(id)) return;
+    // A visible note (a place on screen) is mirrored as ordinary text while it
+    // exists; the app's announcer nodes have no place and stay out of the tree.
+    if ((n.role === "status" || n.role === "alert") && !n.rect) return;
+    const role = n.role === "status" || n.role === "alert" ? "text" : n.role;
+    if (!role) {
       for (const child of n.children) render(child, parent);
       return;
     }
     shown.add(id);
     let el = elements.get(id);
-    if (!el || el.dataset.role !== n.role) {
+    if (!el || el.dataset.role !== role) {
       el?.remove();
-      el = document.createElement(tags[n.role] || "div");
+      el = document.createElement(tags[role] || "div");
       el.id = domId(id);
       el.dataset.node = id;
-      el.dataset.role = n.role;
+      el.dataset.role = role;
       elements.set(id, el);
     }
     if (el.widget !== n) {
-      configure(el, n);
+      configure(el, { ...n, role });
       el.widget = n;
     }
     if (n.rect) {
