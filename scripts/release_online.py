@@ -361,8 +361,9 @@ def check_staged(build: str, env: dict) -> None:
                         # local server only: a cold configurator open and a wrong
                         # body answered by Retry.
                         run(["node", "scripts/egui_drive_data_gate.cjs", url], env=env)
-                        # The stale live-region regression, against this local server only.
-                        run(["node", "apps/bikecraft-egui/app/tests/stale-status-web.cjs", url], env=env)
+                        # The stale live-region regression, against this local server only;
+                        # no inherited filter: the gate always runs the whole suite.
+                        run(["node", "apps/bikecraft-egui/app/tests/stale-status-web.cjs", url], env={**env, "ONLY": ""})
                         return
                     time.sleep(1)
                 log.seek(0)

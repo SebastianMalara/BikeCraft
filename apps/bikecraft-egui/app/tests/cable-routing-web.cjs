@@ -123,8 +123,9 @@ async function save(page) {
         if (shots) await page.screenshot({ path: path.join(shots, 'cables-edited.png') });
         console.log('PASS edit saved as the native core computes it');
 
+        const alertBefore = await page.locator('[role=alert]').textContent();
         await choose(page, await file('invalid.json', invalid));
-        const alert = await page.locator('[role=alert]').textContent();
+        const alert = await page.waitForFunction(b => { const t = document.querySelector('[role=alert]')?.textContent || ''; return t !== b ? t : false; }, alertBefore, { polling: 100, timeout: 15000 }).then(h => h.jsonValue());
         assert.match(alert, /invalid\.json: .*transition/, 'the refusal names the file and the transition');
         same(edited, await save(page));
         if (shots) await page.screenshot({ path: path.join(shots, 'cables-refused.png') });

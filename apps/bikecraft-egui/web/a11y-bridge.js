@@ -125,12 +125,14 @@ export function update(delta) {
     nodes.set(n.id, n);
     if (n.role !== "status" && n.role !== "alert") continue;
     const el = n.role === "status" ? status : alert, label = n.label || "";
-    // A node speaks only when its label changed: a node resent after scrolling or
-    // resizing keeps its label and stays silent once the region has emptied.
-    if (label === said.get(n.id)) continue;
-    said.set(n.id, label);
-    if (!label) continue;
-    text(el, label);
+    // Key is node, role and label: a resent node stays silent, a node promoted
+    // from status to alert still speaks, and a qualifying line really changes the
+    // region (add or drop one U+200B) even when it already holds the same words.
+    const last = said.get(n.id);
+    if (last && last.role === n.role && last.label === label) continue;
+    said.set(n.id, { role: n.role, label });
+    if (!label.replace(/\u200b/g, "")) continue;
+    text(el, el.textContent === label ? (label.endsWith("\u200b") ? label.slice(0, -1) : label + "\u200b") : label);
     clearTimeout(timers.get(el));
     timers.set(el, setTimeout(() => text(el, ""), EXPIRY));
   }
@@ -155,23 +157,27 @@ export function update(delta) {
   const positions = new Map();
   function render(id, parent) {
     const n = nodes.get(id);
-    if (!n || shown.has(id) || n.role === "status" || n.role === "alert") return;
-    if (!n.role) {
+    if (!n || shown.has(id)) return;
+    // A visible note (a place on screen) is mirrored as ordinary text while it
+    // exists; the app's announcer nodes have no place and stay out of the tree.
+    if ((n.role === "status" || n.role === "alert") && !n.rect) return;
+    const role = n.role === "status" || n.role === "alert" ? "text" : n.role;
+    if (!role) {
       for (const child of n.children) render(child, parent);
       return;
     }
     shown.add(id);
     let el = elements.get(id);
-    if (!el || el.dataset.role !== n.role) {
+    if (!el || el.dataset.role !== role) {
       el?.remove();
-      el = document.createElement(tags[n.role] || "div");
+      el = document.createElement(tags[role] || "div");
       el.id = domId(id);
       el.dataset.node = id;
-      el.dataset.role = n.role;
+      el.dataset.role = role;
       elements.set(id, el);
     }
     if (el.widget !== n) {
-      configure(el, n);
+      configure(el, { ...n, role });
       el.widget = n;
     }
     if (n.rect) {
