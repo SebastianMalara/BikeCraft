@@ -151,6 +151,7 @@ async function clickNamed(page, mark, role, name, label, exact = false, beforePr
     const x = second.x + second.width / 2, y = second.y + second.height / 2;
     if (beforePress) {
         await page.mouse.move(x, y);
+        await page.waitForTimeout(250); // hover reactions come a frame later and their request event later still
         beforePress();
         await page.mouse.down();
         await new Promise(r => setTimeout(r, 75));
