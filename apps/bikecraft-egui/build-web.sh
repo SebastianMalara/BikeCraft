@@ -78,7 +78,12 @@ resvg_patch=$copy
 # Cargo's JSON messages name the build script's OUT_DIR, where build.rs writes the
 # language files fetched on demand (web-i18n/lang.<code>.json).
 msgs=$(mktemp)
+# BIKECRAFT_EXPORT_SMOKE=1 links the browser export smoke driver (?export_smoke=1,
+# app/tests/export-web.cjs); the release build leaves it out.
+smoke_feature=""
+[ -n "$BIKECRAFT_EXPORT_SMOKE" ] && smoke_feature="--features export-smoke"
 cargo build --config "paths = ['$eframe_patch', '$resvg_patch']" --locked -p bikecraft-egui --bin bikecraft --profile release-wasm --target wasm32-unknown-unknown \
+  $smoke_feature \
   --message-format=json-render-diagnostics > "$msgs"
 gen=$(sed -n 's/.*"reason":"build-script-executed".*#bikecraft-egui@[^"]*".*"out_dir":"\([^"]*\)".*/\1/p' "$msgs" | tail -1)
 rm -f "$msgs"
@@ -132,12 +137,20 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   # call comes from a guarded door or another moved function.
   sh tools/parts-doors-test.sh
   awk -f tools/parts-doors.awk "$graph" >> "$out/parts.txt"
-  if ! grep -q lazy_compare "$out/parts.txt" || ! grep -q 'lazy_drive::window' "$out/parts.txt"; then
+  if ! grep -q 'lazy_compare::' "$out/parts.txt" || ! grep -q 'lazy_drive::window$' "$out/parts.txt"; then
     echo "build-web.sh: guarded comparison or drivetrain functions are missing" >&2
     exit 1
   fi
-  if ! grep -q 'lazy_member_mass::report' "$out/parts.txt"; then
+  if ! grep -q 'lazy_member_mass::report$' "$out/parts.txt"; then
     echo "build-web.sh: guarded member_mass report is missing from the deferred module" >&2
+    exit 1
+  fi
+  if ! grep -q 'lazy_ispezione::build$' "$out/parts.txt"; then
+    echo "build-web.sh: guarded ispezione build is missing from the deferred module (called past forms::ispezione_door, or inlined into a startup caller?)" >&2
+    exit 1
+  fi
+  if ! grep -q 'lazy_tavola::paper$' "$out/parts.txt"; then
+    echo "build-web.sh: guarded tavola paper is missing from the deferred module (called past forms::tavola_door, or inlined into a startup caller?)" >&2
     exit 1
   fi
   for entry in build action control legend; do
@@ -163,6 +176,18 @@ if [ -z "$BIKECRAFT_NO_WASM_OPT" ] && command -v wasm-opt >/dev/null && command 
   for entry in workshop miter cnc bag joint_table workshop_action miter_action cnc_action bag_action miter_instant; do
     if ! grep -q "lazy_officina::${entry}\$" "$out/parts.txt"; then
       echo "build-web.sh: guarded officina $entry is missing from the deferred module (called past forms::officina_door, or inlined into a startup caller?)" >&2
+      exit 1
+    fi
+  done
+  for entry in build save action; do
+    if ! grep -q "lazy_ispezione::${entry}\$" "$out/parts.txt"; then
+      echo "build-web.sh: guarded ispezione $entry is missing from the deferred module (called past forms::ispezione_door, or inlined into a startup caller?)" >&2
+      exit 1
+    fi
+  done
+  for entry in paper title collection apply_settings collection_action; do
+    if ! grep -q "lazy_tavola::${entry}\$" "$out/parts.txt"; then
+      echo "build-web.sh: guarded tavola $entry is missing from the deferred module (called past forms::tavola_door, or inlined into a startup caller?)" >&2
       exit 1
     fi
   done

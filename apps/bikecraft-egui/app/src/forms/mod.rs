@@ -31,7 +31,10 @@ pub use diagram::{miter_angle_deg, miter_quarter_words, miter_quarter_words_for_
 pub mod features;
 pub(crate) mod record_names;
 pub mod giunzioni;
-pub mod ispezione;
+#[path = "ispezione.rs"]
+pub mod lazy_ispezione;
+pub use lazy_ispezione as ispezione;
+pub(crate) mod ispezione_door;
 mod panel_diagram;
 pub mod studi;
 pub mod telaio;
@@ -55,7 +58,10 @@ pub mod modello;
 pub mod officina;
 pub(crate) mod officina_door;
 pub mod quote;
-pub mod tavola;
+#[path = "tavola.rs"]
+pub mod lazy_tavola;
+pub use lazy_tavola as tavola;
+pub(crate) mod tavola_door;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
@@ -543,7 +549,7 @@ pub const REGISTRY: &[&[Panel]] = &[
 /// The Disegno and 3D panels (U4), one table per package. A panel's command may
 /// live in another workspace's ribbon (`miters`, Tubi › Officina, is in `officina`).
 pub const OUTPUT: &[&[Panel]] =
-    &[tavola::PANELS, quote::PANELS, compare_door::PANELS, officina_door::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
+    &[tavola_door::PANELS, quote::PANELS, compare_door::PANELS, officina_door::PANELS, esporta::PANELS, modello::PANELS, genera::PANELS];
 
 fn all_panels() -> impl Iterator<Item = &'static Panel> {
     REGISTRY.iter().chain(OUTPUT.iter()).flat_map(|t| t.iter())
@@ -604,7 +610,7 @@ pub fn tree_groups(app: &BikeCraftApp) -> Vec<TreeGroup> {
 pub fn output_tree_groups(app: &BikeCraftApp, env: crate::commands::Env) -> Vec<TreeGroup> {
     use crate::commands::Env;
     let hooks: &[fn(&BikeCraftApp) -> Vec<TreeGroup>] = match env {
-        Env::Disegno => &[tavola::tree, quote::tree, compare_door::tree, officina::tree, esporta::tree],
+        Env::Disegno => &[tavola_door::tree, quote::tree, compare_door::tree, officina::tree, esporta::tree],
         Env::Model => &[modello::tree, genera::tree],
         Env::Progetto | Env::App => &[],
     };

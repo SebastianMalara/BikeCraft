@@ -1,32 +1,40 @@
-//! Disegno's sheet panels and view commands. Paper and title block follow the
-//! controls in Studio's drawing-sheet.js, with session settings per project tab.
+//! Disegno's sheet panel editors. Paper and title block follow the controls in
+//! Studio's drawing-sheet.js, with session settings per project tab. Deferred
+//! to the shared late module on the web (dt3-slim3); the door is
+//! [`super::tavola_door`], which keeps the navigator's Sheets group, the view
+//! commands' tiny canvas form and their no-op Apply in startup.
 
-use super::{no_action, no_instant, Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Panel, TreeGroup, TreeRow, Unit};
+use super::{Behaviour, Ctx, Draft, Field, Form, Kind, Outcome, Unit};
 use crate::app::BikeCraftApp;
 use crate::sheet::{self, Options, View, MAX_PAGES, VIEWS};
 
-pub const PANELS: &[Panel] = &[
-    Panel { cmd: "paper", frame_lock: false, build: paper, apply: apply_settings, instant: no_instant, action: no_action },
-    Panel { cmd: "title_block", frame_lock: false, build: title, apply: apply_settings, instant: no_instant, action: no_action },
-    Panel { cmd: "multi_sheet", frame_lock: false, build: collection, apply: no_apply, instant: no_instant, action: collection_action },
-    command("view_side"),
-    command("view_chainstay"),
-    command("view_seatstay"),
-    command("view_cockpit"),
-    command("separate_window"),
-];
-
-const fn command(cmd: &'static str) -> Panel {
-    Panel { cmd, frame_lock: false, build: canvas_command, apply: no_apply, instant: no_instant, action: no_action }
-}
-
-fn canvas_command(c: &Ctx) -> Form {
-    // The canvas consumes the command as soon as it is active. The window flag
-    // keeps the transient command from reserving space during the first Fit.
-    Form { window: true, notes: vec![c.t("sheet.help")], ..Form::default() }
-}
-
-fn no_apply(_: &Draft) -> Outcome {
+#[inline(never)]
+pub(crate) fn apply_settings(d: &Draft) -> Outcome {
+    let mut options = Options::for_app(d.app);
+    for (field, value) in &d.edits {
+        let text = || value.as_str().unwrap_or_default().to_owned();
+        match field.key.as_str() {
+            "paper" => options.paper = text(),
+            "orientation" => options.orientation = text(),
+            "units" => options.units = text(),
+            "title" => options.title = text(),
+            "subtitle" => options.subtitle = text(),
+            "language" => options.language = text(),
+            "font" => options.font = text(),
+            "grid" => options.grid = value.as_bool().unwrap_or(false),
+            "scale" => {
+                options.scale = if value.is_null() {
+                    None
+                } else {
+                    let scale = value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=200.0).contains(n));
+                    Some(scale.ok_or_else(|| d.field_error("scale", d.app.lang().t("sheet.invalidScale").into()))? as u16)
+                };
+            }
+            _ => {}
+        }
+    }
+    sheet::apply_options(d.app, options)?;
+    d.app.doc().sheet.refresh_draft.set(true);
     Ok(None)
 }
 
@@ -34,7 +42,8 @@ fn choices(c: &Ctx, values: &[(&str, &str)]) -> Vec<(String, String)> {
     values.iter().map(|(value, key)| (value.to_string(), c.t(key))).collect()
 }
 
-fn paper(c: &Ctx) -> Form {
+#[inline(never)]
+pub(crate) fn paper(c: &Ctx) -> Form {
     let options = Options::for_app(c.app);
     let mut f = Form { transient_draft: true, ..Form::default() };
     f.push(c.choice(
@@ -67,7 +76,8 @@ fn paper(c: &Ctx) -> Form {
     f
 }
 
-fn title(c: &Ctx) -> Form {
+#[inline(never)]
+pub(crate) fn title(c: &Ctx) -> Form {
     let options = Options::for_app(c.app);
     let mut f = Form { transient_draft: true, ..Form::default() };
     f.push(Field::new("title", c.t("sheet.title"), Kind::Text, options.title));
@@ -96,35 +106,6 @@ fn title(c: &Ctx) -> Form {
     f
 }
 
-fn apply_settings(d: &Draft) -> Outcome {
-    let mut options = Options::for_app(d.app);
-    for (field, value) in &d.edits {
-        let text = || value.as_str().unwrap_or_default().to_owned();
-        match field.key.as_str() {
-            "paper" => options.paper = text(),
-            "orientation" => options.orientation = text(),
-            "units" => options.units = text(),
-            "title" => options.title = text(),
-            "subtitle" => options.subtitle = text(),
-            "language" => options.language = text(),
-            "font" => options.font = text(),
-            "grid" => options.grid = value.as_bool().unwrap_or(false),
-            "scale" => {
-                options.scale = if value.is_null() {
-                    None
-                } else {
-                    let scale = value.as_f64().filter(|n| n.fract() == 0.0 && (1.0..=200.0).contains(n));
-                    Some(scale.ok_or_else(|| d.field_error("scale", d.app.lang().t("sheet.invalidScale").into()))? as u16)
-                };
-            }
-            _ => {}
-        }
-    }
-    sheet::apply_options(d.app, options)?;
-    d.app.doc().sheet.refresh_draft.set(true);
-    Ok(None)
-}
-
 const ADD_FILE: &str = "tavola.add_file";
 
 fn button(c: &Ctx, key: &str, label: &str, enabled: bool) -> Field {
@@ -135,7 +116,8 @@ fn view_choices(c: &Ctx) -> Vec<(String, String)> {
     VIEWS.into_iter().map(|view| (view.id().into(), view.label(c.lang).into())).collect()
 }
 
-fn collection(c: &Ctx) -> Form {
+#[inline(never)]
+pub(crate) fn collection(c: &Ctx) -> Form {
     let state = &c.app.doc().sheet;
     let mut f = Form { window: true, ..Form::default() };
     let view = c.sel("view", state.view.id());
@@ -194,7 +176,8 @@ pub fn import(app: &mut BikeCraftApp, name: String, bytes: &[u8], view: View) ->
     Ok(())
 }
 
-fn collection_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
+#[inline(never)]
+pub(crate) fn collection_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     if key == ADD_FILE {
         if let Some((name, bytes)) = app.take_panel_file() {
             let view = app
@@ -230,22 +213,4 @@ fn collection_action(app: &mut BikeCraftApp, key: &str) -> Outcome {
     };
     app.form_select("page", next.to_string());
     Ok(None)
-}
-
-pub fn tree(app: &BikeCraftApp) -> Vec<TreeGroup> {
-    let lang = app.lang();
-    let state = &app.doc().sheet;
-    let options = Options::for_app(app);
-    let row = |label: String, value: String, cmd| TreeRow { label, value, cmd, sel: Vec::new(), eye: None };
-    let mut rows = vec![row(lang.t("cmd.paper").into(), options.paper_label().into(), "paper")];
-    rows.extend(VIEWS.into_iter().map(|view| {
-        let value = if view == state.view { lang.t("tavola.active").into() } else { String::new() };
-        row(view.label(lang).into(), value, view.command())
-    }));
-    let mut shop = row(lang.t("shop.tubeSheets").into(), String::new(), "cut_list");
-    shop.sel.push(("view".into(), "tube_sheets".into()));
-    rows.push(shop);
-    rows.push(row(lang.t("cmd.title_block").into(), String::new(), "title_block"));
-    rows.push(row(lang.t("cmd.multi_sheet").into(), (state.imported().len() + 1).to_string(), "multi_sheet"));
-    vec![TreeGroup { icon: "bc-drawing-sheet", label: lang.t("sheets").into(), rows }]
 }

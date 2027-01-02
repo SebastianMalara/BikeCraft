@@ -12,7 +12,7 @@
 // runs through the DevTools protocol, to compare transfer-bound first frames when
 // the server sends the .br files; STARTUP_ONLY=1 skips the export runs.
 //
-// Usage: serve web-dist (build-web.sh), then
+// Usage: serve web-dist (BIKECRAFT_EXPORT_SMOKE=1 sh build-web.sh), then
 //   NODE_PATH=<node_modules with playwright> node app/tests/export-web.cjs \
 //     http://127.0.0.1:8799/ <out-dir> [reference-dir|reference.json]
 // Prints one JSON report; exits 1 on a mismatch, a page error or a failed export.
