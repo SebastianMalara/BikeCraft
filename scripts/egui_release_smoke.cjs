@@ -132,7 +132,7 @@ async function ready(page, options = {}) {
 // overlay painted on the canvas, so visibility here proves nothing about
 // hit-testing: the step's result (the evidence each caller waits for) is what
 // catches a covered control. The 75 ms press-to-release delay is unchanged.
-async function clickNamed(page, mark, role, name, label, exact = false) {
+async function clickNamed(page, mark, role, name, label, exact = false, beforePress) {
     mark(`the "${label}" control`);
     const locator = page.locator('#studio-tree').getByRole(role, exact ? { name, exact: true } : { name });
     await locator.waitFor({ timeout: 0 });
@@ -148,6 +148,7 @@ async function clickNamed(page, mark, role, name, label, exact = false) {
             `(${JSON.stringify(first)} then ${JSON.stringify(second)})`);
     }
     mark(`clicking the "${label}" control`);
+    beforePress?.();
     await page.mouse.click(second.x + second.width / 2, second.y + second.height / 2, { delay: 75 });
 }
 
@@ -496,13 +497,14 @@ async function exercise(page) {
     await command(page, 'pdf', { role: 'button', name: PDF_NAME, exact: true, label: `the "${PDF_NAME}" button` });
     await shot(page, '05-pdf-panel');
     const pdfPhase = await phase(page, 'pdf', PDF_MS, async mark => {
-        mark('no export-worker or export-module request before the press');
-        assert.equal(exportRequests.length, 0,
-            `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
         const downloaded = page.waitForEvent('download', { timeout: 0 });
         downloaded.catch(() => {}); // observed: a deadline during the click must not crash the process
-        await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true);
-        pdfPressed = true;
+        await clickNamed(page, mark, 'button', PDF_NAME, PDF_NAME, true, () => {
+            mark('no export-worker or export-module request before the press');
+            assert.equal(exportRequests.length, 0,
+                `the pdf phase: export requested before the press (saw ${exportRequests.join(', ') || 'none'})`);
+            pdfPressed = true;
+        });
         mark(`the download from the "${PDF_NAME}" control`);
         const file = await downloaded;
         mark('the PDF file on disk');
